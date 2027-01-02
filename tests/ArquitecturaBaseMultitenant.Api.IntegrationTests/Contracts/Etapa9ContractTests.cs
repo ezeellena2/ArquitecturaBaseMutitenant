@@ -36,7 +36,8 @@ public sealed class Etapa9ContractTests(ApiFactory factory)
         "post /api/platform/settings/integrations/jira/test", "put /api/platform/settings/integrations/jira",
         "post /api/platform/settings/integrations/openrouter/test", "put /api/platform/settings/integrations/openrouter",
         "put /api/platform/modules/{key}", "post /api/platform/modules/requests/{id}/approve",
-        "post /api/platform/modules/requests/{id}/reject",
+        "post /api/platform/modules/requests/{id}/reject", "post /api/platform/modules/{key}/prices",
+        "put /api/platform/tenants/{id}/limits/{key}", "delete /api/platform/tenants/{id}/limits/{key}",
     ];
 
     private static readonly string[] RateLimitProfiles =

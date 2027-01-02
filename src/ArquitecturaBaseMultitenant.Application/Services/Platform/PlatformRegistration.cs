@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -37,6 +38,12 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformAccountStateService, PlatformAccountStateService>();
         services.AddScoped<IPlatformAccountDeletionService, PlatformAccountDeletionService>();
         services.AddScoped<IPlatformModuleService, PlatformModuleService>();
+        services.AddScoped<PlatformModuleDetailBuilder>();
+        services.AddScoped<PlatformLimitListBuilder>();
+        services.AddScoped<IModulePriceService, ModulePriceService>();
+        services.AddScoped<ModulePriceWriter>();
+        services.AddScoped<IModuleOverrideService, ModuleOverrideService>();
+        services.AddScoped<ModuleOverrideWriter>();
         services.AddScoped<IPlatformModuleRequestService, PlatformModuleRequestService>();
         services.AddScoped<IPlatformModuleRequestDecisionService, PlatformModuleRequestDecisionService>();
         services.AddScoped<ModuleRequestDecisionWriter>();

@@ -108,6 +108,9 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<OrganizationBrandRevision> OrganizationBrandRevisions => Set<OrganizationBrandRevision>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<ModuleRequest> ModuleRequests => Set<ModuleRequest>();
+    public DbSet<ModuleTrial> ModuleTrials => Set<ModuleTrial>();
+    public DbSet<ModulePrice> ModulePrices => Set<ModulePrice>();
+    public DbSet<TenantLimitOverride> TenantLimitOverrides => Set<TenantLimitOverride>();
     public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();
     public DbSet<PublicPage> PublicPages => Set<PublicPage>();
     public DbSet<PlatformSettings> PlatformSettings => Set<PlatformSettings>();

@@ -116,6 +116,9 @@ internal static class TenantIsolationModelValidator
         type == typeof(PlatformJiraConnection) ||
         type == typeof(ModuleRequest) ||
         type == typeof(ModuleOffer) ||
+        type == typeof(ModuleTrial) ||
+        type == typeof(ModulePrice) ||
+        type == typeof(TenantLimitOverride) ||
         type == typeof(TenantFeature) ||
         type == typeof(PlatformPermissionAssignment) ||
         type == typeof(AccountRecoveryRequest) ||

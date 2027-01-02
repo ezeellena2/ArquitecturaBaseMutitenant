@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 /// <summary>El catálogo de la organización usa una consulta por conjunto. El último pedido nunca trae el motivo privado.</summary>
 internal sealed class OrganizationModuleStateReader(ApplicationDbContext context, ITenantContext tenant, IFeatureCatalog catalog,
     ITenantFeatureReader features, ITenantSettingsReader settings, ModuleTexts texts, IFeatureEmergencySwitch emergency,
-    ITimeZoneService timeZones) : IOrganizationModuleStateReader
+    ITimeZoneService timeZones, IModulePriceReader priceReader, TimeProvider clock) : IOrganizationModuleStateReader
 {
     public Task<string?> FindRequestKeyAsync(Guid id, CancellationToken ct) =>
         context.ModuleRequests.AsNoTracking().Where(row => row.TenantId == tenant.RequiredTenantId && row.Id == id)
@@ -28,9 +28,15 @@ internal sealed class OrganizationModuleStateReader(ApplicationDbContext context
         var installed = catalog.All.Where(module => module.Supports(TenantKind.Business)).ToArray();
         if (installed.Length == 0) return [];
         var keys = installed.Select(module => module.Key).ToArray();
-        var offered = await context.ModuleOffers.AsNoTracking()
-            .Where(row => row.IsOffered && keys.Contains(row.FeatureKey))
-            .Select(row => row.FeatureKey).ToHashSetAsync(ct);
+        var offers = await context.ModuleOffers.AsNoTracking()
+            .Where(row => keys.Contains(row.FeatureKey))
+            .Select(row => new { row.FeatureKey, row.IsOffered, row.AllowsRequest, row.AllowsTrial })
+            .ToDictionaryAsync(row => row.FeatureKey, ct);
+        var trials = await context.ModuleTrials.AsNoTracking()
+            .Where(row => row.TenantId == tenantId && keys.Contains(row.FeatureKey))
+            .Select(row => new { row.FeatureKey, Trial = new ModuleTrialResponse(row.Id, row.StartedAtUtc, row.Days, row.TimeZoneId, row.EndsOn, row.EndsAtUtc) })
+            .ToDictionaryAsync(row => row.FeatureKey, row => row.Trial, ct);
+        var (terms, prices) = await priceReader.ListAsync(keys, clock.GetUtcNow().UtcDateTime, ct);
         var grants = (await features.ListAsync(tenantId, ct)).ToLookup(row => row.Key, StringComparer.Ordinal);
         var requests = await context.ModuleRequests.AsNoTracking()
             .Where(row => row.TenantId == tenantId && keys.Contains(row.FeatureKey))
@@ -47,8 +53,16 @@ internal sealed class OrganizationModuleStateReader(ApplicationDbContext context
         if (preferences is null) return [];
         var culture = CultureInfo.CurrentUICulture;
         return installed.Select(module => new OrganizationModuleStateRow(module, texts.Name(module.Key, culture),
-            texts.Description(module.Key, culture), texts.WhenOff(module.Key, culture), offered.Contains(module.Key),
+            texts.Description(module.Key, culture), texts.WhenOff(module.Key, culture), offers.GetValueOrDefault(module.Key)?.IsOffered ?? false,
             emergency.IsDisabled(module.Key), grants[module.Key].ToArray(), requests.GetValueOrDefault(module.Key),
-            preferences.DefaultTimeZoneId)).ToArray();
+            preferences.DefaultTimeZoneId)
+        {
+            AllowsRequest = offers.GetValueOrDefault(module.Key)?.AllowsRequest ?? true,
+            AllowsTrial = offers.GetValueOrDefault(module.Key)?.AllowsTrial ?? false,
+            TrialDays = terms.TrialDays,
+            Trial = trials.GetValueOrDefault(module.Key),
+            CurrentPrice = prices.GetValueOrDefault(module.Key).Current,
+            NextPrice = prices.GetValueOrDefault(module.Key).Next,
+        }).ToArray();
     }
 }

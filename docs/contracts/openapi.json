@@ -219553,6 +219553,545 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/limits": {
+      "get": {
+        "tags": [
+          "Topes de una organización"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformLimitResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformLimitResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformLimitResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
+      }
+    },
+    "/api/platform/tenants/{id}/limits/{key}": {
+      "put": {
+        "tags": [
+          "Topes de una organización"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModuleLimitHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModuleLimitHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModuleLimitHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-recent-authentication": true
+      },
+      "delete": {
+        "tags": [
+          "Topes de una organización"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveModuleLimitHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveModuleLimitHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveModuleLimitHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-recent-authentication": true
+      }
+    },
     "/api/platform/modules": {
       "get": {
         "tags": [
@@ -219724,6 +220263,366 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden; Auth.Platform.ReauthenticationRequired",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Auth.Platform.ReauthenticationRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 403,
+                      "detail": "Confirmá que sos vos para continuar.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  },
+                  "Auth.Platform.ReauthenticationRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 403,
+                      "detail": "Confirm it's you to continue.",
+                      "code": "Auth.Platform.ReauthenticationRequired",
+                      "traceId": "example-trace-id"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 403,
+            "code": "Auth.Platform.ReauthenticationRequired",
+            "field": null,
+            "es": "Confirmá que sos vos para continuar.",
+            "en": "Confirm it's you to continue."
+          }
+        ],
+        "x-recent-authentication": true
+      },
+      "get": {
+        "tags": [
+          "Módulos de Plataforma"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "enum": [
+                10,
+                20,
+                50,
+                100
+              ],
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformModuleDetailResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformModuleDetailResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformModuleDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          }
+        ]
+      }
+    },
+    "/api/platform/modules/{key}/prices": {
+      "post": {
+        "tags": [
+          "Módulos de Plataforma"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishModulePriceHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishModulePriceHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishModulePriceHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModulePricePublishedResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModulePricePublishedResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModulePricePublishedResponse"
                 }
               }
             }
@@ -236379,6 +237278,281 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModuleRequestedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Security.RateLimit.Exceeded",
+            "headers": {
+              "Retry-After": {
+                "description": "Opcional: segundos iguales a retryAfter cuando la respuesta incluye esa metadata entera. Identity.Account.LockedOut no incluye plazo ni este encabezado.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Security.RateLimit.Exceeded.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 429,
+                      "detail": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  },
+                  "Security.RateLimit.Exceeded.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 429,
+                      "detail": "You made too many requests in a row. Wait a moment and try again.",
+                      "code": "Security.RateLimit.Exceeded",
+                      "traceId": "example-trace-id",
+                      "retryAfter": 60
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Tenancy.Tenant.Maintenance; Tenancy.Tenant.ReloadRequired; Tenancy.Tenant.DataUnavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "Tenancy.Tenant.Maintenance.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.Maintenance.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes.",
+                      "code": "Tenancy.Tenant.Maintenance",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.ReloadRequired.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "The organization went through maintenance. Open it again to continue.",
+                      "code": "Tenancy.Tenant.ReloadRequired",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.es": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Solicitud rechazada",
+                      "status": 503,
+                      "detail": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Organización de ejemplo",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  },
+                  "Tenancy.Tenant.DataUnavailable.en": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Request rejected",
+                      "status": 503,
+                      "detail": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved.",
+                      "code": "Tenancy.Tenant.DataUnavailable",
+                      "traceId": "example-trace-id",
+                      "organizationName": "Example organization",
+                      "tenantId": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-error-codes": [
+          {
+            "status": 429,
+            "code": "Security.RateLimit.Exceeded",
+            "field": null,
+            "es": "Hiciste muchos pedidos seguidos. Esperá un momento y volvé a intentar.",
+            "en": "You made too many requests in a row. Wait a moment and try again."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.Maintenance",
+            "field": null,
+            "es": "La organización está en mantenimiento. No se puede consultar ni guardar por ahora. Probá de nuevo en unos minutos.",
+            "en": "The organization is under maintenance. You can't view or save anything right now. Try again in a few minutes."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.ReloadRequired",
+            "field": null,
+            "es": "Hubo un mantenimiento en la organización. Volvé a entrar para seguir.",
+            "en": "The organization went through maintenance. Open it again to continue."
+          },
+          {
+            "status": 503,
+            "code": "Tenancy.Tenant.DataUnavailable",
+            "field": null,
+            "es": "No pudimos acceder a los datos de la organización. Probá de nuevo en unos minutos. Si era un cambio, fijate antes si quedó guardado.",
+            "en": "We couldn't reach the organization's data. Try again in a few minutes. If it was a change, check first whether it was saved."
+          }
+        ]
+      }
+    },
+    "/api/organization/modules/{key}/trial": {
+      "post": {
+        "tags": [
+          "Módulos de la organización"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartModuleTrialHttpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartModuleTrialHttpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartModuleTrialHttpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleTrialResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleTrialResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleTrialResponse"
                 }
               }
             }
@@ -277987,6 +279161,93 @@
           "string"
         ]
       },
+      "ModuleLimitRangeResponse": {
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "maximum"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maximum": {
+            "$ref": "#/components/schemas/ModuleLimitValue"
+          }
+        },
+        "description": "Entre qué valores puede fijarse un tope. Un presupuesto no tiene mínimo."
+      },
+      "ModuleLimitResponse": {
+        "required": [
+          "key",
+          "name",
+          "unit",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ModuleLimitValue"
+          }
+        },
+        "description": "Un tope con el nombre y la unidad que declara su módulo, en el idioma de quien mira."
+      },
+      "ModuleLimitSource": {
+        "enum": [
+          "Platform",
+          "Plan",
+          "Override"
+        ],
+        "type": "string",
+        "description": "De dónde sale el tope que rige para la organización."
+      },
+      "ModuleLimitValue": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          }
+        },
+        "description": "El máximo de la plataforma que lee un módulo: Count o Amount, uno solo cargado según la clase del tope."
+      },
       "ModuleOfferChange": {
         "required": [
           "atUtc",
@@ -278041,6 +279302,117 @@
             "format": "date"
           }
         }
+      },
+      "ModulePriceHistoryResponse": {
+        "required": [
+          "price",
+          "reason",
+          "publishedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "price": {
+            "$ref": "#/components/schemas/ModulePriceResponse"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "publishedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleRequestActor"
+              }
+            ]
+          }
+        }
+      },
+      "ModulePriceLimitInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleLimitValue"
+              }
+            ]
+          }
+        }
+      },
+      "ModulePricePublishedResponse": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ModulePriceResponse": {
+        "required": [
+          "id",
+          "amount",
+          "startsOn",
+          "startsAtUtc",
+          "timeZoneId",
+          "noticeDays",
+          "noticeDueAtUtc",
+          "limits"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "startsAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "noticeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noticeDueAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleLimitResponse"
+            }
+          }
+        },
+        "description": "Un precio publicado con su día de vigencia, igual para todas las organizaciones, y los topes que incluye."
       },
       "ModuleRequestActor": {
         "required": [
@@ -278144,7 +279516,8 @@
         "enum": [
           "Platform",
           "Courtesy",
-          "Request"
+          "Request",
+          "Trial"
         ],
         "type": "string"
       },
@@ -278165,6 +279538,70 @@
             "format": "date"
           }
         }
+      },
+      "ModuleTrialOfferResponse": {
+        "required": [
+          "today",
+          "days",
+          "timeZoneId",
+          "endsOn"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "description": "Lo que se promete antes de confirmar la prueba. `Today` solo se muestra: la hora la pone el servidor al confirmar."
+      },
+      "ModuleTrialResponse": {
+        "required": [
+          "id",
+          "startedAtUtc",
+          "days",
+          "timeZoneId",
+          "endsOn",
+          "endsAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "La prueba usada, con el día y la zona que se prometieron."
       },
       "Money": {
         "required": [
@@ -278977,6 +280414,56 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "allowsRequest": {
+            "type": "boolean",
+            "description": "Plataforma acepta pedidos de este módulo. Un módulo puede ofrecerse solo para probarlo."
+          },
+          "currentPrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModulePriceResponse"
+              }
+            ]
+          },
+          "nextPrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModulePriceResponse"
+              }
+            ]
+          },
+          "trialOffer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleTrialOfferResponse"
+              }
+            ]
+          },
+          "selfTrial": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleTrialResponse"
+              }
+            ]
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleLimitResponse"
             }
           }
         },
@@ -281345,6 +282832,46 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/IntegrationRoleOption"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasPrevious": {
+            "type": "boolean"
+          },
+          "hasNext": {
+            "type": "boolean"
+          }
+        },
+        "description": "Representa una página y el total de resultados para que el consumidor pueda mostrar navegación anterior y siguiente."
+      },
+      "PagedResultOfModulePriceHistoryResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModulePriceHistoryResponse"
             }
           },
           "page": {
@@ -284267,6 +285794,13 @@
             ],
             "format": "uint32"
           },
+          "selfTrialVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
           "rows": {
             "type": "array",
             "items": {
@@ -284681,6 +286215,160 @@
           }
         }
       },
+      "PlatformLimitResponse": {
+        "required": [
+          "key",
+          "module",
+          "moduleName",
+          "name",
+          "unit",
+          "platformMax",
+          "effective",
+          "source",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "platformMax": {
+            "$ref": "#/components/schemas/ModuleLimitValue"
+          },
+          "planValue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleLimitValue"
+              }
+            ]
+          },
+          "override": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleLimitValue"
+              }
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effective": {
+            "$ref": "#/components/schemas/ModuleLimitValue"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ModuleLimitSource"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          }
+        },
+        "description": "Un tope de una organización como lo ve Plataforma: el máximo general, lo que incluye su plan, su excepción y lo que rige. Sin\nexcepción, la versión es cero."
+      },
+      "PlatformModuleDetailResponse": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "currency",
+          "earliestStartsOn",
+          "timeZoneId",
+          "noticeDays",
+          "limits",
+          "prices"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "currentPrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModulePriceResponse"
+              }
+            ]
+          },
+          "nextPrice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModulePriceResponse"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "earliestStartsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "timeZoneId": {
+            "type": "string"
+          },
+          "noticeDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleLimitRangeResponse"
+            }
+          },
+          "prices": {
+            "$ref": "#/components/schemas/PagedResultOfModulePriceHistoryResponse"
+          }
+        },
+        "description": "La ficha de un módulo para Plataforma: su oferta, el precio que rige y el que viene, lo que hace falta para publicar otro y la serie\npor páginas."
+      },
       "PlatformModuleRequestResponse": {
         "required": [
           "id",
@@ -284849,6 +286537,12 @@
                 "$ref": "#/components/schemas/ModuleOfferChange"
               }
             ]
+          },
+          "allowsRequest": {
+            "type": "boolean"
+          },
+          "allowsTrial": {
+            "type": "boolean"
           }
         },
         "description": "Catálogo y pedidos de Plataforma. Los motivos internos solo se devuelven al operador autorizado."
@@ -285326,6 +287020,14 @@
             ]
           },
           "integrationFeedbackRetentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moduleTrialDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "modulePriceNoticeDays": {
             "type": "integer",
             "format": "int32"
           },
@@ -286371,6 +288073,44 @@
         },
         "description": "Una versión nueva: tipo, fecha civil de vigencia (aaaa-mm-dd) y el texto en cada cultura habilitada."
       },
+      "PublishModulePriceHttpRequest": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "limits": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ModulePriceLimitInput"
+            }
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RateLimitQuotaInput": {
         "required": [
           "permitLimit",
@@ -286507,6 +288247,25 @@
             "format": "uint32"
           },
           "publicReason": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RemoveModuleLimitHttpRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "reason": {
             "maxLength": 500,
             "type": [
               "null",
@@ -287743,6 +289502,42 @@
           }
         }
       },
+      "SetModuleLimitHttpRequest": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ModuleLimitValue"
+              }
+            ]
+          },
+          "expiresOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "reason": {
+            "maxLength": 500,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetPublicPagePublicationHttpRequest": {
         "type": "object",
         "properties": {
@@ -287864,6 +289659,32 @@
           }
         },
         "description": "Exactamente uno de email/phone. Sin channel se conserva correo; email exige channel=email o ausente. Phone exige canal registrado de tipo Phone. País ISO desde referencias; número se interpreta como celular y se normaliza a E.164."
+      },
+      "StartModuleTrialHttpRequest": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "timeZoneId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        },
+        "description": "La promesa que revisó la persona antes de confirmar: cuántos días, en qué zona y el último día incluido."
       },
       "StopAssistantTurnHttpRequest": {
         "type": "object"
@@ -289606,6 +291427,18 @@
               "null",
               "string"
             ]
+          },
+          "allowsRequest": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "allowsTrial": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -290007,6 +291840,13 @@
               "integer"
             ],
             "format": "uint32"
+          },
+          "selfTrialVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
           }
         },
         "description": "Recibe el cambio de vigencia y las versiones de las vías que el operador revisó en la ficha."
@@ -290131,6 +291971,24 @@
           },
           "integrationFeedbackRetentionDays": {
             "maximum": 3650,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "moduleTrialDays": {
+            "maximum": 90,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "modulePriceNoticeDays": {
+            "maximum": 90,
             "minimum": 1,
             "type": [
               "null",
@@ -294868,6 +296726,9 @@
     },
     {
       "name": "Documentos legales de Plataforma"
+    },
+    {
+      "name": "Topes de una organización"
     },
     {
       "name": "Operadores de Plataforma"

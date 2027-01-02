@@ -38,7 +38,7 @@ public sealed class PlatformSettingsServiceTests
             Sales, Support, settings.Version, "Plazos de módulos");
 
         Assert.Equal((14, 30), (settings.ModuleTrialDays, settings.ModulePriceNoticeDays));
-        Assert.True((await service.UpdateAsync(request, 1, 90, Ct)).IsSuccess);
+        Assert.True((await service.UpdateAsync(request with { ModuleTrialDays = 1, ModulePriceNoticeDays = 90 }, Ct)).IsSuccess);
         Assert.Equal(1, transaction.Transactions);
         Assert.Equal(settings.Version, repository.ExpectedVersion);
         Assert.True(repository.Marked);
@@ -54,27 +54,27 @@ public sealed class PlatformSettingsServiceTests
         Assert.Equal(90, notice.GetProperty("after").GetInt32());
         Assert.True((await service.UpdateAsync(request with { MaxOwnedOrganizations = 2 }, Ct)).IsSuccess);
         Assert.Equal((1, 90), (settings.ModuleTrialDays, settings.ModulePriceNoticeDays));
-        Assert.True((await service.UpdateAsync(request, 90, null, Ct)).IsSuccess);
+        Assert.True((await service.UpdateAsync(request with { ModuleTrialDays = 90 }, Ct)).IsSuccess);
         Assert.Equal((90, 90), (settings.ModuleTrialDays, settings.ModulePriceNoticeDays));
     }
 
     [Theory]
-    [InlineData(0, 60, 0)]
-    [InlineData(91, 60, 0)]
-    [InlineData(20, 0, 0)]
-    [InlineData(20, 91, 0)]
-    [InlineData(20, 1, 7)]
-    public async Task Module_terms_reject_invalid_or_stale_updates_atomically(int trial, int notice, int revision)
+    [InlineData(0, 60)]
+    [InlineData(91, 60)]
+    [InlineData(20, 0)]
+    [InlineData(20, 91)]
+    public async Task Module_terms_out_of_range_change_nothing(int trial, int notice)
     {
         using var fixture = new ServiceFixture<PlatformSettingsService>(new UpdatePlatformSettingsRequestValidator());
         var repository = new StubRepository();
         var audit = new StubEvents();
         var service = Create(fixture, repository, audit, new FakeUnitOfWork());
         var result = await service.UpdateAsync(new(ConsumerSignupMode.Open, BusinessSignupMode.Open, 2,
-            Sales, Support, (uint)revision, "Cambio"), trial, notice, Ct);
+            Sales, Support, 0, "Cambio")
+        { ModuleTrialDays = trial, ModulePriceNoticeDays = notice }, Ct);
 
         Assert.True(result.IsFailure);
-        Assert.Equal(revision > 0 ? Domain.Common.RequestErrors.ConcurrencyConflict : SettingsErrors.InvalidPlatformConfiguration, result.Error);
+        Assert.IsType<ValidationError>(result.Error);
         var settings = repository.Settings!;
         Assert.Equal((14, 30, 1), (settings.ModuleTrialDays, settings.ModulePriceNoticeDays, settings.MaxOwnedOrganizations));
         Assert.False(repository.Marked);

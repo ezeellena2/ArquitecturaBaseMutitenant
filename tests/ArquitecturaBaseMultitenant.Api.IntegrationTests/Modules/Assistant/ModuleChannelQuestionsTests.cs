@@ -169,6 +169,7 @@ public sealed class ModuleChannelQuestionsTests
         public Task<Result<ModuleRequestFilterCounts>> CountRequestsAsync(ListModuleRequestsRequest request, CancellationToken ct) =>
             throw new NotSupportedException();
         public Task<Result<ModuleRequestedResponse>> RequestAsync(string key, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<ModuleTrialResponse>> StartTrialAsync(string key, StartModuleTrialRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> CancelAsync(Guid id, uint? version, CancellationToken ct) => throw new NotSupportedException();
     }
 }

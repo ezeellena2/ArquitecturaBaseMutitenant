@@ -55,6 +55,9 @@ public sealed class DataClassificationTests
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.TenantCounters", // Agregados globales técnicos mantenidos por triggers; no contiene filas privadas.
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.PendingTenantOwner", // Contacto global del Dueño invitado por Plataforma; un trigger lo borra cuando la invitación deja de estar pendiente.
         typeof(ReservedTenantSlug).FullName!, // Reservas globales que impiden colisiones de dominios entre organizaciones.
+        typeof(ModuleTrial).FullName!, // Pruebas usadas por organización: registro comercial de Plataforma.
+        typeof(ModulePrice).FullName!, // Precios del catálogo, iguales para todas.
+        typeof(TenantLimitOverride).FullName!, // Excepciones que da Plataforma, leídas con la organización del contexto.
         typeof(ModuleRequest).FullName!, // Pedidos por organización con lectura global de Plataforma.
         typeof(TenantDomain).FullName!, // Verificación de dominios global, administrada desde cada organización.
         typeof(PlatformSettings).FullName!,

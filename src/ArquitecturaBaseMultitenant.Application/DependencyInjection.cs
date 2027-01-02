@@ -66,7 +66,12 @@ public static class DependencyInjection
         services.AddScoped<IWindowQuotaCounter, WindowQuotaCounter>();
         services.AddSingleton<WindowQuotaWindowResolver>();
         // Los topes de los módulos (ADR 0069 §4): cada módulo suma su IModuleLimitContributor en su propio registro.
-        services.AddScoped<ModuleLimitResolver>();
+        services.AddScoped<Interfaces.Persistence.IOrganizationModuleLimitReader, OrganizationModuleLimitResolver>();
+        services.AddScoped(provider => new ModuleLimitResolver(provider.GetServices<Interfaces.Integrations.Features.IModuleLimitContributor>(),
+            provider.GetRequiredService<Interfaces.Persistence.IOrganizationModuleLimitReader>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddScoped<ModuleCalendarPolicy>();
+        services.AddScoped<ModulePriceResolver>();
+        services.AddScoped<ModuleOfferBuilder>();
         services.AddScoped<TenantFeatureWriter>();
         services.AddScoped<OrganizationModuleResolver>();
         services.AddSingleton<Resources.ModuleTexts>();

@@ -52,6 +52,9 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 |---|---|---|---|---|
 | `platform.Tenants` | central | Registro de organizaciones y espacios personales. Cada operativa necesita solo su **ancla** | `empresa` · quién la registró | Organizaciones |
 | `platform.TenantCounters`, `platform.PendingTenantOwners` | central | Resúmenes que mantienen los triggers de miembros, empresas e invitaciones | `empresa` · contacto del Dueño invitado | Organizaciones |
+| `platform.ModulePrices` | central | Precios publicados de cada módulo | — | Módulos |
+| `platform.ModuleTrials` | central | La única prueba gratis de cada organización y módulo | — | Módulos |
+| `platform.TenantLimitOverrides` | central | Excepciones de topes que Plataforma da a una organización | — | Módulos |
 | `platform.ModuleRequests` | central | Pedidos de cada organización y decisión de Plataforma sobre su derecho de uso | — | Módulos? |
 | `platform.ReservedTenantSlugs`, `platform.TenantDomains` | central | Dirección pública y dominio, únicos en todo el sistema | — | Organizaciones |
 | `platform.ModuleOffers` | central | Oferta global de Plataforma por módulo, con motivo y autoría | — | Oferta |

@@ -143,7 +143,7 @@ public sealed class ModulePriceStorageTests
     {
         var actor = new Operator();
         var work = new FakeUnitOfWork();
-        var service = new ModulePriceService(actor, Writer, actor, actor, actor, actor, work, clock, NullLogger<ModulePriceService>.Instance);
+        var service = new ModulePriceService(actor, Writer, actor, actor, actor, actor, work, null!, null!, clock, NullLogger<ModulePriceService>.Instance);
         Assert.True((await service.PublishAsync(Module.Key, Amount, Start, [], "Sin acceso", Ct)).IsFailure);
         actor.Allowed = true;
         Assert.True((await service.PublishAsync(Module.Key, Amount, Start, [], " ", Ct)).IsFailure);
@@ -194,6 +194,10 @@ public sealed class ModulePriceStorageTests
 
         public void Add(ModulePublishedPriceRow publication, string reason) => Prices.Add((publication, reason));
 
+        public Task<(ModuleTermsRow Terms, IReadOnlyDictionary<string, (ModulePublishedPriceRow? Current, ModulePublishedPriceRow? Next)> Prices)>
+            ListAsync(IReadOnlyCollection<string> keys, DateTime nowUtc, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Application.Common.Pagination.PagedResult<ModulePriceHistoryRow>> ListHistoryAsync(string key,
+            Application.Common.Pagination.PagedRequest page, CancellationToken ct) => throw new NotSupportedException();
         public Task<ModulePriceSnapshotRow> ReadAsync(string key, DateTime nowUtc, CancellationToken ct)
         {
             Reads++;

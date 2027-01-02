@@ -270,4 +270,6 @@
   <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>Usaste tus consultas de hoy.</value></data>
   <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>La organización llegó al tope de consultas de este mes.</value></data>
   <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>No se pudo recibir la pregunta. Probá en un rato.</value></data>
+  <data name="Features.Trial.NotAllowed" xml:space="preserve"><value>Ahora no podés probar este módulo.</value></data>
+  <data name="Features.Trial.AlreadyUsed" xml:space="preserve"><value>Tu organización ya usó la prueba gratis de este módulo.</value></data>
 </root>

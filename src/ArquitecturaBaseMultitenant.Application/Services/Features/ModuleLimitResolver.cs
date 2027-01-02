@@ -16,7 +16,7 @@ internal sealed class ModuleLimitResolver
 
     private readonly (IOrganizationModuleLimitReader Reader, TimeProvider Clock)? organizationLimits;
 
-    // La composición actual conserva el constructor público hasta que exista el lector persistente de E2.
+    /// <summary>El que usa la aplicación. El otro resuelve solo máximos de Plataforma.</summary>
     internal ModuleLimitResolver(IEnumerable<IModuleLimitContributor> contributors, IOrganizationModuleLimitReader reader,
         TimeProvider clock) : this(contributors) => organizationLimits = (reader, clock);
 
@@ -69,6 +69,10 @@ internal sealed class ModuleLimitResolver
         }
         return result;
     }
+
+    /// <summary>Las claves que declara un módulo, en el orden de su aporte.</summary>
+    internal IReadOnlyList<string> KeysOf(string featureKey) =>
+        [.. limits.Keys.Where(key => ModuleLimitDefinition.BelongsTo(key, featureKey))];
 
     internal ModuleLimitDefinition? FindForModule(string featureKey, string key) =>
         ModuleLimitDefinition.BelongsTo(key, featureKey) && limits.TryGetValue(key, out var item) ? item.Definition : null;

@@ -14,6 +14,10 @@ internal sealed class ModuleCalendarPolicy(ITimeZoneService zones, ITimeZoneCata
     private static readonly ResourceManager PriceData = new(
         "ArquitecturaBaseMultitenant.Application.Models.Features.ModulePriceData", typeof(ModuleCalendarPolicy).Assembly);
 
+    /// <summary>Solo mira si hoy se puede probar. Un corte técnico no deja gastar la única prueba.</summary>
+    internal bool CanTry(OrganizationModuleStateRow current) =>
+        ModuleTrialPolicy.IsCommerciallyAvailable(current, commercialTrialUsed: false, clock.GetUtcNow().UtcDateTime);
+
     internal ModuleTrialPreview? Preview(OrganizationModuleStateRow current, bool used, int days) =>
         PreviewAt(current, used, days, clock.GetUtcNow().UtcDateTime);
 

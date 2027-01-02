@@ -238,6 +238,12 @@ internal static class PersistenceRegistration
         services.AddScoped<IOrganizationModuleRequestRepository, OrganizationModuleRequestRepository>();
         services.AddScoped<IModuleOfferRepository, ModuleOfferRepository>();
         services.AddScoped<IModuleOfferReader, ModuleOfferReader>();
+        services.AddScoped<IModulePriceReader, ModulePriceReader>();
+        services.AddScoped<IModulePriceRepository, ModulePriceRepository>();
+        services.AddScoped<IModuleTrialRepository, ModuleTrialRepository>();
+        services.AddScoped<ITenantLimitOverrideRepository, TenantLimitOverrideRepository>();
+        services.AddScoped<IModuleLimitDataReader, ModuleLimitDataReader>();
+        services.AddScoped<IModuleCoverageReader, ModuleCoverageReader>();
         services.AddScoped<IPlatformModuleRequestReader, PlatformModuleRequestReader>();
         services.AddScoped<IPlatformModuleRequestRepository, PlatformModuleRequestRepository>();
     }

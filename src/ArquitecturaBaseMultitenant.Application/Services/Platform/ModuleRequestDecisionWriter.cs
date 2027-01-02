@@ -37,7 +37,7 @@ internal sealed class ModuleRequestDecisionWriter(ITenantFeatureRepository featu
         {
             var approved = rows.SingleOrDefault(row => row.Source == TenantFeatureSource.Approved);
             var saved = await writer.WriteAsync(tenantId, module.Key, true, TenantFeatureSource.Approved,
-                expiresOn, approved?.Version ?? 0, reason, null, ct);
+                expiresOn, approved?.Version ?? 0, reason, seen: default, ct);
             if (saved.IsFailure) return saved.Error;
         }
         var decision = approve

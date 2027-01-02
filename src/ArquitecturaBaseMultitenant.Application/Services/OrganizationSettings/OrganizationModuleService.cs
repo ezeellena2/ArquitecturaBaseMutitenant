@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
@@ -16,7 +17,8 @@ namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 
 /// <summary>Consulta y pedidos del acceso activo. La habilitación y la oferta se releen bajo los bloqueos de escritura.</summary>
 internal sealed class OrganizationModuleService(OrganizationModuleResolver resolver, IOrganizationModuleStateReader reader,
-    IFeatureCatalog catalog, OrganizationModuleWriter writer, IUnitOfWork unitOfWork,
+    IFeatureCatalog catalog, OrganizationModuleWriter writer, OrganizationModuleTrialWriter trials, ITenantContext tenant,
+    IRequestValidator validator, IUnitOfWork unitOfWork,
     TimeProvider clock, ILogger<OrganizationModuleService> logger) : IOrganizationModuleService
 {
     public Task<Result<IReadOnlyList<OrganizationModuleResponse>>> ListAsync(string? key, CancellationToken ct) =>
@@ -39,6 +41,24 @@ internal sealed class OrganizationModuleService(OrganizationModuleResolver resol
             catch (UniqueConstraintViolationException error) when (error.ConstraintName == UniqueKeys.PendingModuleRequest)
             {
                 return ModuleRequestErrors.AlreadyPending;
+            }
+        });
+
+    public Task<Result<ModuleTrialResponse>> StartTrialAsync(string key, StartModuleTrialRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<ModuleTrialResponse>(logger, clock, "StartOrganizationModuleTrial", async () =>
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
+            if (!IsInstalled(key)) return TenantFeatureErrors.NotFound;
+            var reviewed = new ModuleTrialOffer(request.Days!.Value, request.TimeZoneId!, request.EndsOn!.Value);
+            try
+            {
+                return await unitOfWork.ExecuteInTransactionAsync(token => trials.StartAsync(tenant.RequiredTenantId, key, reviewed, token),
+                    CommitPolicy.OnSuccess, ct);
+            }
+            catch (UniqueConstraintViolationException error) when (error.ConstraintName == UniqueKeys.ModuleTrial)
+            {
+                return ModuleTrialErrors.AlreadyUsed;
             }
         });
 

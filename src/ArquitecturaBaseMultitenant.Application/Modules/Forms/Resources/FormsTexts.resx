@@ -795,4 +795,18 @@
   <data name="Proposal.Empty" xml:space="preserve"><value>Sin valor</value></data>
   <data name="Folder.Assigned" xml:space="preserve"><value>Con asignación</value></data>
   <data name="Folder.Unassigned" xml:space="preserve"><value>Sin asignación</value></data>
+  <data name="Limit.forms.maxFileMiB.Name" xml:space="preserve"><value>Tamaño de cada archivo</value></data>
+  <data name="Limit.forms.maxFileMiB.Unit" xml:space="preserve"><value>MiB</value></data>
+  <data name="Limit.forms.loadsPerSpreadsheet.Name" xml:space="preserve"><value>Cargas por planilla</value></data>
+  <data name="Limit.forms.loadsPerSpreadsheet.Unit" xml:space="preserve"><value>cargas</value></data>
+  <data name="Limit.forms.pdfPages.Name" xml:space="preserve"><value>Páginas por PDF</value></data>
+  <data name="Limit.forms.pdfPages.Unit" xml:space="preserve"><value>páginas</value></data>
+  <data name="Limit.forms.rereadsPerPersonPerDay.Name" xml:space="preserve"><value>Relecturas por persona y día</value></data>
+  <data name="Limit.forms.rereadsPerPersonPerDay.Unit" xml:space="preserve"><value>relecturas</value></data>
+  <data name="Limit.forms.similarDocumentsToSuggest.Name" xml:space="preserve"><value>Documentos parecidos para sugerir un formulario</value></data>
+  <data name="Limit.forms.similarDocumentsToSuggest.Unit" xml:space="preserve"><value>documentos</value></data>
+  <data name="Limit.forms.proposedExpiryDays.Name" xml:space="preserve"><value>Días para revisar una carga propuesta</value></data>
+  <data name="Limit.forms.proposedExpiryDays.Unit" xml:space="preserve"><value>días</value></data>
+  <data name="Limit.forms.discardedRetentionDays.Name" xml:space="preserve"><value>Días que se guarda un documento descartado</value></data>
+  <data name="Limit.forms.discardedRetentionDays.Unit" xml:space="preserve"><value>días</value></data>
 </root>

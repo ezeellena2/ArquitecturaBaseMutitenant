@@ -42,7 +42,7 @@ public sealed class ModuleOverrideStorageTests : IDisposable
 
     private ModuleOverrideService Service => new(new PlatformActionGuard(store, store, store),
         new ModuleOverrideWriter(store, new ModuleLimitResolver([store]), store, store, new TimeZoneService(clock), store, store, clock),
-        work, clock, NullLogger<ModuleOverrideService>.Instance);
+        null!, null!, work, clock, NullLogger<ModuleOverrideService>.Instance);
 
     [Fact]
     public async Task Unknown_target_missing_reason_and_denied_permission_never_reach_storage()

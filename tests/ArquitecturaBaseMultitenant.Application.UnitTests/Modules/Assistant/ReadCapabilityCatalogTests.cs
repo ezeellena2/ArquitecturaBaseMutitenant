@@ -39,8 +39,8 @@ public sealed class ReadCapabilityCatalogTests
         var capabilities = Registered().SelectMany(descriptor => Instance(descriptor.ImplementationType!).Capabilities).ToArray();
 
         Assert.Equal(capabilities.Length, capabilities.Select(capability => (capability.Key, capability.Version)).Distinct().Count());
-        Assert.Equal(45, capabilities.Count(capability => capability.Access == Access.Business));
-        Assert.Equal(18, capabilities.Count(capability => capability.Access == Access.Platform));
+        Assert.Equal(46, capabilities.Count(capability => capability.Access == Access.Business));
+        Assert.Equal(20, capabilities.Count(capability => capability.Access == Access.Platform));
         Assert.Equal(3, capabilities.Count(capability => capability.Access == Access.Consumer));
         Assert.Single(capabilities, capability => capability.Key == "help_article" && capability.Access is null);
         Assert.Single(capabilities, capability => capability.Key == "assistant_catalog" && capability.Access is null);
@@ -50,12 +50,12 @@ public sealed class ReadCapabilityCatalogTests
              "org_form_missing_topics", "org_form_record", "org_form_record_columns", "org_form_record_search", "org_form_records_overview", "org_form_settings", "org_forms", "org_helpdesk_limits", "org_helpdesk_request", "org_helpdesk_requests", "org_invitations",
              "org_modules", "org_pending", "org_role_members", "org_roles", "org_user", "org_users", "org_whatsapp_assistants", "org_whatsapp_attention",
              "org_whatsapp_settings", "org_whatsapp_teams", "org_whatsapp_unanswered_topics", "platform_account", "platform_accounts", "platform_assistant_usage",
-             "platform_find_organization", "platform_helpdesk_requests", "platform_helpdesk_settings", "platform_helpdesk_summary", "platform_job", "platform_jobs", "platform_module_requests", "platform_modules", "platform_organization", "platform_organization_modules", "platform_organizations", "platform_queues",
+             "platform_find_organization", "platform_helpdesk_requests", "platform_helpdesk_settings", "platform_helpdesk_summary", "platform_job", "platform_jobs", "platform_module_prices", "platform_module_requests", "platform_modules", "platform_organization", "platform_organization_limits", "platform_organization_modules", "platform_organizations", "platform_queues",
              "platform_recoveries", "platform_security", "platform_stuck_work"],
             capabilities.Select(capability => capability.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
         Assert.All(capabilities, capability =>
         {
-            if (capability.Key is "org_form_record" or "org_form_record_search")
+            if (capability.Key is "org_form_record" or "org_form_record_search" or "org_modules")
                 Assert.Contains(capability.Version, new[] { 1, 2 });
             else Assert.Equal(1, capability.Version);
             Assert.Equal(capability.Parameters.Count, capability.Parameters.Select(parameter => parameter.Name).Distinct(StringComparer.Ordinal).Count());
@@ -69,7 +69,7 @@ public sealed class ReadCapabilityCatalogTests
             Assert.False(fields.TryGetProperty("sql", out _));
             if (fields.TryGetProperty("pageSize", out var size)) Assert.Equal(CapabilityLimits.PageRows, size.GetProperty("maximum").GetInt32());
         });
-        Assert.Equal(["modules.read"], capabilities.Single(capability => capability.Key == "org_modules").Permissions);
+        Assert.All(capabilities.Where(capability => capability.Key == "org_modules"), capability => Assert.Equal(["modules.read"], capability.Permissions));
         Assert.Equal(["platform.modules.read"], capabilities.Single(capability => capability.Key == "platform_module_requests").Permissions);
         Assert.Equal(["roles.read", "users.read"], capabilities.Single(capability => capability.Key == "org_role_members").Permissions);
         Assert.All(capabilities.Where(capability => capability.Key.StartsWith("org_form", StringComparison.Ordinal)), capability =>

@@ -197,4 +197,6 @@
   <data name="Value.OrganizationBrand.Font.poppins" xml:space="preserve"><value>Poppins</value></data>
   <data name="Channel.Linked" xml:space="preserve"><value>por un chat vinculado</value></data>
   <data name="Channel.Mcp" xml:space="preserve"><value>por MCP</value></data>
+  <data name="Entity.ModuleTrial" xml:space="preserve"><value>una prueba gratis de módulo</value></data>
+  <data name="Field.EndsOn" xml:space="preserve"><value>Último día</value></data>
 </root>

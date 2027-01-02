@@ -39,7 +39,8 @@ internal sealed class PlatformFeatureListBuilder(ITenantReader tenants, ITenantF
                 Name = texts.Name(definition.Key, CultureInfo.CurrentUICulture),
                 On = on,
                 EndsOn = end,
-                ApprovedVersion = rows.FirstOrDefault(row => row.Source == TenantFeatureSource.Approved && row.IsEnabledAt(nowUtc))?.Version,
+                ApprovedVersion = ActiveVersion(TenantFeatureSource.Approved),
+                SelfTrialVersion = ActiveVersion(TenantFeatureSource.SelfTrial),
                 Rows = rows.Select(row => new PlatformModuleSourceResponse(
                     OrganizationModuleStatePolicy.DescribeSource(row.Source), row.IsEnabledAt(nowUtc),
                     row.EnabledSinceUtc is { } since ? DateOnly.FromDateTime(zones.ConvertToLocal(since, zone)) : null,
@@ -47,6 +48,9 @@ internal sealed class PlatformFeatureListBuilder(ITenantReader tenants, ITenantF
                     row.EndedAtUtc is null ? row.ExpiresOn : null)).ToArray(),
                 Can = OrganizationModuleStatePolicy.SheetActions(manage, tenant.Status, on),
             };
+
+            uint? ActiveVersion(TenantFeatureSource source) =>
+                rows.FirstOrDefault(row => row.Source == source && row.IsEnabledAt(nowUtc))?.Version;
         }).ToArray();
     }
 }

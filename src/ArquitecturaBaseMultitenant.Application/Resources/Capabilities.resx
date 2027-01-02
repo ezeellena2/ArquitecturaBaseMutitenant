@@ -309,4 +309,23 @@
   <data name="Read.org_brand_preview@1.Description" xml:space="preserve"><value>Simula colores (#RRGGBB o auto) y letra sin guardar.</value></data>
   <data name="Read.org_brand_preview@1.Subject" xml:space="preserve"><value>la vista previa de la marca</value></data>
   <data name="Read.org_brand_preview@1.Example" xml:space="preserve"><value>¿Cómo quedan los botones amarillos?</value></data>
+  <data name="Read.org_modules@2.Description" xml:space="preserve"><value>Consulta los módulos de la organización, su uso, vigencia, precio por mes en pesos, el precio que viene, la prueba gratis, los topes, el último pedido y su motivo público. Podés elegir uno por su clave en module. Sin precio no inventes uno. Nada se cobra desde acá. La prueba y los pedidos se confirman en la pantalla. Si no hay filas, no hay módulos a la vista. Si falla, avisá que no pudiste consultarlos.</value></data>
+  <data name="Read.org_modules@2.Subject" xml:space="preserve"><value>módulos de la organización</value></data>
+  <data name="Read.org_modules@2.Example" xml:space="preserve"><value>¿Cuánto sale WhatsApp y hasta cuándo lo tengo?</value></data>
+  <data name="Read.org_modules@2.Area" xml:space="preserve"><value>Módulos</value></data>
+  <data name="Read.org_modules@2.Prompt" xml:space="preserve"><value>Uso, vigencia, precio, prueba gratis y topes de los módulos.</value></data>
+  <data name="Read.org_modules@2.Keywords" xml:space="preserve"><value>usar sirve disponible hasta sumar quiero contratar pedir cancelar habilitar aparece precio costo sale cobrar cargo probar prueba gratis tope límite máximo</value></data>
+  <data name="Read.org_modules@2.CatalogDescription" xml:space="preserve"><value>Consultá qué módulos podés usar, hasta cuándo, cuánto salen, qué topes tienen y cómo va tu último pedido.</value></data>
+  <data name="Read.platform_module_prices@1.Description" xml:space="preserve"><value>Consulta la serie de precios por mes de un módulo por su clave, cuál rige, cuál viene, sus topes y desde qué día se puede publicar otro. La vigencia empieza a las 00:00 en la zona indicada.</value></data>
+  <data name="Read.platform_module_prices@1.Subject" xml:space="preserve"><value>precios de un módulo</value></data>
+  <data name="Read.platform_module_prices@1.Example" xml:space="preserve"><value>¿Qué precio de WhatsApp rige y cuál viene?</value></data>
+  <data name="Read.platform_module_prices@1.Area" xml:space="preserve"><value>Módulos</value></data>
+  <data name="Read.platform_module_prices@1.Prompt" xml:space="preserve"><value>Precios publicados de un módulo.</value></data>
+  <data name="Read.platform_module_prices@1.CatalogDescription" xml:space="preserve"><value>Muestra los precios publicados de un módulo, desde cuándo rigen y qué topes incluyen.</value></data>
+  <data name="Read.platform_organization_limits@1.Description" xml:space="preserve"><value>Consulta los topes de una organización con el identificador que da la búsqueda de organizaciones. Muestra el máximo general, el del plan, la excepción con su último día y el que rige.</value></data>
+  <data name="Read.platform_organization_limits@1.Subject" xml:space="preserve"><value>topes de una organización</value></data>
+  <data name="Read.platform_organization_limits@1.Example" xml:space="preserve"><value>¿Qué topes tiene Grupo Delta?</value></data>
+  <data name="Read.platform_organization_limits@1.Area" xml:space="preserve"><value>Módulos</value></data>
+  <data name="Read.platform_organization_limits@1.Prompt" xml:space="preserve"><value>Topes de una organización.</value></data>
+  <data name="Read.platform_organization_limits@1.CatalogDescription" xml:space="preserve"><value>Muestra qué tope rige en una organización y si sale del máximo general, del plan o de una excepción.</value></data>
 </root>

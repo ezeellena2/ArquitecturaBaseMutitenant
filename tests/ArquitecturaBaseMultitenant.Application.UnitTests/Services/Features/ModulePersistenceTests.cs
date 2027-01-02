@@ -9,7 +9,6 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
-using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Configurations.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +32,7 @@ public sealed class ModulePersistenceTests
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql();
         options.UseOpenIddict<Guid>();
         using var context = new ApplicationDbContext(options.Options, new NoTenant(),
-            [.. PersistenceModelContributors.Discover(), new CommercialMapping()]);
+            PersistenceModelContributors.Discover());
         var prices = context.Model.FindEntityType(typeof(ModulePrice))!;
         Assert.True(prices.FindProperty("Version")!.IsConcurrencyToken);
         var sql = new ModulePriceReader(context).Query("fixture", Start).ToQueryString();
@@ -64,7 +63,7 @@ public sealed class ModulePersistenceTests
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql();
         options.UseOpenIddict<Guid>();
         using var context = new ApplicationDbContext(options.Options, new NoTenant(),
-            [.. PersistenceModelContributors.Discover(), new CommercialMapping()]);
+            PersistenceModelContributors.Discover());
         var special = context.Model.FindEntityType(typeof(TenantLimitOverride))!;
         var currency = special.FindProperty("Currency")!;
         Assert.True(currency.IsNullable);
@@ -126,22 +125,6 @@ public sealed class ModulePersistenceTests
         public Guid RequiredTenantId => throw new NotSupportedException();
     }
 
-    private sealed class CommercialMapping : IPersistenceModelContributor
-    {
-        public string ConfigurationNamespace => typeof(ModulePriceConfiguration).Namespace!;
-        public IReadOnlyDictionary<Type, string> GlobalEntities { get; } = new Dictionary<Type, string>
-        {
-            [typeof(ModulePrice)] = "platform",
-            [typeof(TenantLimitOverride)] = "platform",
-        };
-
-        public void Configure(ModelBuilder builder)
-        {
-            ModulePriceConfiguration.Configure(builder.Entity<ModulePrice>());
-            TenantLimitOverrideConfiguration.Configure(builder.Entity<TenantLimitOverride>());
-        }
-    }
-
     private sealed class Source(ModulePriceRow accepted) : IModuleCoverageReader, IModuleLimitDataReader
     {
         internal Guid TenantId { get; set; } = Owner;
@@ -160,6 +143,9 @@ public sealed class ModulePersistenceTests
             Lookups++;
             return Task.FromResult<IReadOnlyList<ModulePriceRow>>([accepted]);
         }
+
+        public Task<IReadOnlyList<Application.Models.Platform.ModuleOverrideDetailRow>> ListOverrideDetailsAsync(Guid organizationId, CancellationToken ct) =>
+            throw new NotSupportedException();
 
         public Task<IReadOnlyList<ModuleOverrideRow>> ListOverridesAsync(Guid organizationId, IReadOnlyCollection<string> keys, CancellationToken ct)
         {

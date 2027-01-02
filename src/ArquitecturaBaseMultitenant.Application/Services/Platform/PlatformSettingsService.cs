@@ -33,6 +33,8 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                 {
                     IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
                     OutboxValidity = settings.OutboxValidity,
+                    ModuleTrialDays = settings.ModuleTrialDays,
+                    ModulePriceNoticeDays = settings.ModulePriceNoticeDays,
                 };
         });
 
@@ -44,14 +46,7 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
         });
 
     public Task<Result<VersionResponse>> UpdateAsync(UpdatePlatformSettingsRequest request,
-        CancellationToken cancellationToken) => UpdateCoreAsync(request, null, null, cancellationToken);
-
-    internal Task<Result<VersionResponse>> UpdateAsync(UpdatePlatformSettingsRequest request,
-        int? moduleTrialDays, int? modulePriceNoticeDays, CancellationToken cancellationToken) =>
-        UpdateCoreAsync(request, moduleTrialDays, modulePriceNoticeDays, cancellationToken);
-
-    private Task<Result<VersionResponse>> UpdateCoreAsync(UpdatePlatformSettingsRequest request,
-        int? moduleTrialDays, int? modulePriceNoticeDays, CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdatePlatformSettings", async () =>
@@ -66,16 +61,8 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                 var settings = await repository.GetForUpdateAsync(request.Version!.Value, ct);
                 if (settings is null) return SettingsErrors.NotFound;
                 var changes = new SecurityEventChanges();
-                if (moduleTrialDays.HasValue || modulePriceNoticeDays.HasValue)
-                {
-                    if (settings.Version != request.Version) return Domain.Common.RequestErrors.ConcurrencyConflict;
-                    var trial = moduleTrialDays ?? settings.ModuleTrialDays;
-                    var notice = modulePriceNoticeDays ?? settings.ModulePriceNoticeDays;
-                    changes.AddCount("moduleTrialDays", settings.ModuleTrialDays, trial);
-                    changes.AddCount("modulePriceNoticeDays", settings.ModulePriceNoticeDays, notice);
-                    var terms = settings.UpdateModuleTerms(trial, notice);
-                    if (terms.IsFailure) return terms.Error;
-                }
+                var terms = UpdateModuleTerms(changes, settings, request);
+                if (terms.IsFailure) return terms.Error;
                 changes.AddEnum("consumerSignup", settings.ConsumerSignup, request.ConsumerSignup!.Value);
                 changes.AddEnum("businessSignup", settings.BusinessSignup, request.BusinessSignup!.Value);
                 changes.AddCount("maxOwnedOrganizations", settings.MaxOwnedOrganizations, request.MaxOwnedOrganizations);
@@ -132,6 +119,17 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
             changes.AddCount(key + ".permitLimit", before.For(profile).PermitLimit, after.For(profile).PermitLimit);
             changes.AddCount(key + ".windowSeconds", before.For(profile).WindowSeconds, after.For(profile).WindowSeconds);
         }
+    }
+
+    /// <summary>Los plazos de los módulos. Cambiarlos no toca una prueba empezada ni un precio publicado.</summary>
+    private static Result UpdateModuleTerms(SecurityEventChanges changes, PlatformSettings settings, UpdatePlatformSettingsRequest request)
+    {
+        if (request.ModuleTrialDays is null && request.ModulePriceNoticeDays is null) return Result.Success();
+        var trial = request.ModuleTrialDays ?? settings.ModuleTrialDays;
+        var notice = request.ModulePriceNoticeDays ?? settings.ModulePriceNoticeDays;
+        changes.AddCount("moduleTrialDays", settings.ModuleTrialDays, trial);
+        changes.AddCount("modulePriceNoticeDays", settings.ModulePriceNoticeDays, notice);
+        return settings.UpdateModuleTerms(trial, notice);
     }
 
     private static Result UpdateOutboxValidity(SecurityEventChanges changes, PlatformSettings settings, OutboxValidityInput? input)

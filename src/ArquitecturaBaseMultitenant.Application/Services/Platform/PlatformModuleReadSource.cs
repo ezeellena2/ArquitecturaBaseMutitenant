@@ -13,7 +13,7 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
 /// <summary>El catálogo no lleva datos de operadores. La bandeja y la ficha de cada organización quedan en la web.</summary>
 internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, IPlatformModuleRequestService requests,
-    IPlatformFeatureService features)
+    IPlatformFeatureService features, IModulePriceService prices, IModuleOverrideService limits)
     : IReadCapabilitySource
 {
     public ResourceManager Texts => CapabilityTexts.ResourceManager;
@@ -41,6 +41,20 @@ internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, I
             Routes = ["GET api/platform/tenants/{id}/features"],
             Screen = "platform.organizations.detail",
         },
+        new("platform_module_prices", 1, Access.Platform, [PlatformPermissions.Modules.Read], null,
+            [new("module", "string", true), CapabilityParameter.Page])
+        {
+            Exposure = CapabilityExposure.PlatformWithoutPeople,
+            Routes = ["GET api/platform/modules/{key}"],
+            Screen = "platform.modules",
+        },
+        new("platform_organization_limits", 1, Access.Platform, [PlatformPermissions.Tenants.Read], null,
+            [new("organizationId", "uuid", true)])
+        {
+            Exposure = CapabilityExposure.Platform,
+            Routes = ["GET api/platform/tenants/{id}/limits"],
+            Screen = "platform.organizations.detail",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments,
@@ -53,6 +67,8 @@ internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, I
             "platform_modules" => await CatalogAsync(cancellationToken),
             "platform_module_requests" => await RequestsAsync(arguments, cancellationToken),
             "platform_organization_modules" => await OrganizationAsync(arguments.Id("organizationId")!.Value, cancellationToken),
+            "platform_module_prices" => await PricesAsync(arguments, cancellationToken),
+            "platform_organization_limits" => await LimitsAsync(arguments.Id("organizationId")!.Value, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(capability)),
         };
     }
@@ -141,6 +157,56 @@ internal sealed class PlatformModuleReadSource(IPlatformModuleService modules, I
                     grant.Since,
                     grant.EndsOn,
                 }).ToArray(),
+            }).ToArray(),
+            Partial = false,
+        };
+        return CapabilityValue.Of(data, new CapabilityAssistantProjection(data, Array.Empty<CapabilitySubject>()));
+    }
+
+    /// <summary>Sin quién publicó cada precio ni por qué: eso queda en la ficha.</summary>
+    private async Task<Result<CapabilityData>> PricesAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var result = await prices.GetAsync(arguments.Text("module")!, new ListModulePricesRequest
+        {
+            Page = arguments.Page,
+            PageSize = CapabilityLimits.PageRows,
+        }, ct);
+        if (result.IsFailure) return result.Error;
+        var module = result.Value;
+        var data = new
+        {
+            module.Key,
+            module.Name,
+            CurrentPriceId = module.CurrentPrice?.Id,
+            NextPriceId = module.NextPrice?.Id,
+            module.EarliestStartsOn,
+            module.TimeZoneId,
+            module.NoticeDays,
+            Items = module.Prices.Items.Take(CapabilityLimits.PageRows).Select(row => row.Price).ToArray(),
+            module.Prices.TotalCount,
+            module.Prices.HasNext,
+            Partial = false,
+        };
+        return CapabilityValue.Of(data, new CapabilityAssistantProjection(data, Array.Empty<CapabilitySubject>()));
+    }
+
+    private async Task<Result<CapabilityData>> LimitsAsync(Guid organizationId, CancellationToken ct)
+    {
+        var result = await limits.ListAsync(organizationId, ct);
+        if (result.IsFailure) return result.Error;
+        var data = new
+        {
+            Items = result.Value.Select(row => new
+            {
+                row.ModuleName,
+                row.Name,
+                row.Unit,
+                row.PlatformMax,
+                row.PlanValue,
+                row.Override,
+                row.ExpiresOn,
+                row.Effective,
+                Source = row.Source.ToString(),
             }).ToArray(),
             Partial = false,
         };

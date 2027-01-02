@@ -40,6 +40,8 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.LoginCodeRetentionDays,
                 settings.ClosedInvitationRetentionDays,
                 settings.IntegrationFeedbackRetentionDays,
+                settings.ModuleTrialDays,
+                settings.ModulePriceNoticeDays,
                 OutboxValidity = new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
                     settings.OutboxChatAndTemplatesHours, settings.OutboxBroadcastsHours,
                     settings.OutboxAccountNoticesAndAlertsHours, settings.OutboxMandatoryLegalNoticesHours),
@@ -55,6 +57,8 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 LoginCodeRetentionDays = direct.LoginCodeRetentionDays,
                 ClosedInvitationRetentionDays = direct.ClosedInvitationRetentionDays,
                 IntegrationFeedbackRetentionDays = direct.IntegrationFeedbackRetentionDays,
+                ModuleTrialDays = direct.ModuleTrialDays,
+                ModulePriceNoticeDays = direct.ModulePriceNoticeDays,
                 OutboxValidity = direct.OutboxValidity,
                 AppName = direct.AppName,
                 SenderName = direct.SenderName,
@@ -68,6 +72,8 @@ internal sealed class PlatformSettingsReader(SharedCache cache, ApplicationDbCon
                 settings.AppName, settings.SenderName, settings.EmailLogoUrl)
         {
             IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+            ModuleTrialDays = settings.ModuleTrialDays,
+            ModulePriceNoticeDays = settings.ModulePriceNoticeDays,
             OutboxValidity = new OutboxValidityResponse(settings.OutboxBotAutoReplyMinutes,
                         settings.OutboxChatAndTemplatesHours, settings.OutboxBroadcastsHours,
                         settings.OutboxAccountNoticesAndAlertsHours, settings.OutboxMandatoryLegalNoticesHours),

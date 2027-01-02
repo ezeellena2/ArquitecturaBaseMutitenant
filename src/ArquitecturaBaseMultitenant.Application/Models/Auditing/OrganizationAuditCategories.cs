@@ -18,6 +18,6 @@ public static class OrganizationAuditCategories
             ["roles"] = [nameof(Role), nameof(RoleAssignment)],
             ["companies"] = [nameof(Company), nameof(CompanyMembership)],
             ["settings"] = [nameof(TenantSettings), nameof(TenantDomain), nameof(OrganizationBrand)],
-            ["organization"] = [nameof(PublicPage), nameof(Tenant), nameof(ModuleRequest)],
+            ["organization"] = [nameof(PublicPage), nameof(Tenant), nameof(ModuleRequest), nameof(ModuleTrial)],
         }.AsReadOnly();
 }

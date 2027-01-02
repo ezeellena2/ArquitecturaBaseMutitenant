@@ -32,7 +32,11 @@ internal sealed class PlatformModuleService(IRequestValidator validator, IFeatur
                 var key = module.Key;
                 var row = rows[key];
                 return new PlatformModuleResponse(key, texts.Name(key, culture), texts.Description(key, culture),
-                    row.Offered, row.OrganizationsOn, row.PendingRequests, row.Version, row.LastChange);
+                    row.Offered, row.OrganizationsOn, row.PendingRequests, row.Version, row.LastChange)
+                {
+                    AllowsRequest = row.AllowsRequest,
+                    AllowsTrial = row.AllowsTrial,
+                };
             }).OrderBy(row => row.Name, StringComparer.Create(culture, false)).ThenBy(row => row.Key, StringComparer.Ordinal).ToArray();
         });
 
@@ -61,19 +65,23 @@ internal sealed class PlatformModuleService(IRequestValidator validator, IFeatur
         var expected = request.Version!.Value;
         if ((offer?.Version ?? 0) != expected) throw new ConcurrencyConflictException();
         var previous = offer?.IsOffered;
+        var (previousRequest, previousTrial) = (offer?.AllowsRequest ?? true, offer?.AllowsTrial ?? false);
+        var (allowsRequest, allowsTrial) = (request.AllowsRequest ?? previousRequest, request.AllowsTrial ?? previousTrial);
         if (offer is null)
         {
-            offer = ModuleOffer.Create(module, request.Offered!.Value, request.Reason!);
+            offer = ModuleOffer.Create(module, request.Offered!.Value, request.Reason!, allowsRequest, allowsTrial);
             offers.Add(offer);
         }
         else
         {
-            offer.Update(request.Offered!.Value, request.Reason!);
+            offer.Update(request.Offered!.Value, request.Reason!, allowsRequest, allowsTrial);
             offers.MarkUpdated(offer, expected);
         }
         var changes = new SecurityEventChanges();
         changes.AddSubject("moduleOffers." + module.Key, offer.Id);
         changes.AddBoolean("moduleOffers." + module.Key + ".offered", previous, offer.IsOffered);
+        changes.AddBoolean("moduleOffers." + module.Key + ".allowsRequest", previousRequest, offer.AllowsRequest);
+        changes.AddBoolean("moduleOffers." + module.Key + ".allowsTrial", previousTrial, offer.AllowsTrial);
         audit.RecordModuleOffer(offer.Reason, changes);
         return offer;
     }

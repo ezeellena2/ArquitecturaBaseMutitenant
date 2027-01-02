@@ -1,20 +1,33 @@
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Features;
 
 /// <summary>Calcula el tope con las lecturas de una misma organización. Conserva la elección propia en ModuleLimitCeiling.Effective.</summary>
 internal static class ModuleLimitPolicy
 {
+    /// <summary>De dónde sale el tope. El máximo de Plataforma lo recorta igual.</summary>
+    internal static ModuleLimitSource SourceOf(OrganizationModuleLimitRow row, DateTime nowUtc) => SourceOf(row.Plan, row.Special, nowUtc);
+
+    private static ModuleLimitSource SourceOf((ModuleLimitCeiling Limit, DateTime PaidThroughUtc, DateTime? GraceUntilUtc)? plan,
+        (ModuleLimitCeiling Limit, DateTime? ExpiresAtUtc)? special, DateTime nowUtc)
+    {
+        if (special is { } active && (active.ExpiresAtUtc is null || nowUtc < active.ExpiresAtUtc)) return ModuleLimitSource.Override;
+        return plan is { } subscription && (nowUtc < subscription.PaidThroughUtc || nowUtc < subscription.GraceUntilUtc)
+            ? ModuleLimitSource.Plan : ModuleLimitSource.Platform;
+    }
+
     internal static ModuleLimitCeiling Resolve(ModuleLimitDefinition definition, ModuleLimitCeiling maximum,
         (ModuleLimitCeiling Limit, DateTime PaidThroughUtc, DateTime? GraceUntilUtc)? plan,
         (ModuleLimitCeiling Limit, DateTime? ExpiresAtUtc)? special, DateTime nowUtc)
     {
-        var selected = maximum;
-        if (special is { } active && (active.ExpiresAtUtc is null || nowUtc < active.ExpiresAtUtc))
-            selected = active.Limit;
-        else if (plan is { } subscription && (nowUtc < subscription.PaidThroughUtc || nowUtc < subscription.GraceUntilUtc))
-            selected = subscription.Limit;
+        var selected = SourceOf(plan, special, nowUtc) switch
+        {
+            ModuleLimitSource.Override => special!.Value.Limit,
+            ModuleLimitSource.Plan => plan!.Value.Limit,
+            _ => maximum,
+        };
 
         // Una lectura incoherente es un error del lector. Nunca se sustituye por un tope más permisivo.
         if (definition.Key != maximum.Key || definition.Key != selected.Key)

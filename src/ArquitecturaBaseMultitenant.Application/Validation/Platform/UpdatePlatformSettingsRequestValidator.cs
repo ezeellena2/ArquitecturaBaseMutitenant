@@ -34,6 +34,10 @@ internal sealed class UpdatePlatformSettingsRequestValidator : AbstractValidator
             .InclusiveBetween(PlatformSettingsLimits.MinIntegrationFeedbackRetentionDays,
                 PlatformSettingsLimits.MaxIntegrationFeedbackRetentionDays)
             .WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.ModuleTrialDays)
+            .InclusiveBetween(PlatformSettings.MinModuleTermDays, PlatformSettings.MaxModuleTermDays).WithMessage(_ => ValidationTexts.NumberRange);
+        RuleFor(request => request.ModulePriceNoticeDays)
+            .InclusiveBetween(PlatformSettings.MinModuleTermDays, PlatformSettings.MaxModuleTermDays).WithMessage(_ => ValidationTexts.NumberRange);
         When(request => request.OutboxValidity is not null, () =>
         {
             RuleFor(request => request.OutboxValidity!.BotAutoReplyMinutes).ValidOutboxValidity(

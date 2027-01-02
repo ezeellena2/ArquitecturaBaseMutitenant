@@ -7,9 +7,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Configurations.Platform;
 
 /// <summary>Una excepción por organización y clave, en el plano comercial de Plataforma.</summary>
-internal static class TenantLimitOverrideConfiguration
+internal sealed class TenantLimitOverrideConfiguration : IEntityTypeConfiguration<TenantLimitOverride>
 {
-    internal static void Configure(EntityTypeBuilder<TenantLimitOverride> builder)
+    public void Configure(EntityTypeBuilder<TenantLimitOverride> builder)
     {
         builder.ToTable("TenantLimitOverrides", Schemas.Platform);
         builder.HasKey(row => row.Id);

@@ -10,7 +10,8 @@ public sealed class ModuleTrialPolicyTests
     private static readonly DateTime EndUtc = new(2027, 2, 1, 3, 0, 0, DateTimeKind.Utc);
     private static readonly TenantFeatureRow Courtesy = new("fixture", true, TenantFeatureSource.Trial, EndUtc, 1);
     private static readonly OrganizationModuleStateRow Offered = new(new("fixture", FeatureScope.Business, false),
-        "Fixture", "", "", true, false, [Courtesy], null, "UTC");
+        "Fixture", "", "", true, false, [Courtesy], null, "UTC")
+    { AllowsTrial = true };
 
     [Fact]
     public void Courtesy_prevents_overlap_but_does_not_consume_the_commercial_trial()
@@ -44,6 +45,9 @@ public sealed class ModuleTrialPolicyTests
         var personal = Offered with { Module = Offered.Module with { Scope = FeatureScope.Consumer } };
         Assert.False(ModuleTrialPolicy.IsCommerciallyAvailable(Offered with { Offered = false }, false, EndUtc));
         Assert.False(ModuleTrialPolicy.IsCommerciallyAvailable(personal, false, EndUtc));
+        Assert.False(ModuleTrialPolicy.IsCommerciallyAvailable(Offered with { AllowsTrial = false }, false, EndUtc));
+        // Durante un corte técnico no se gasta la única prueba.
+        Assert.False(ModuleTrialPolicy.IsCommerciallyAvailable(Offered with { Emergency = true }, false, EndUtc));
     }
 
     [Fact]

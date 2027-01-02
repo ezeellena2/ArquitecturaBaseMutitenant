@@ -1265,4 +1265,8 @@ No guardé nada.</value>
   <data name="Person.Action.Taken" xml:space="preserve">
     <value>Ahora no puedo hacer cambios desde este chat: lo está atendiendo una persona. Fijate en la app si ya había quedado: {0}</value>
   </data>
+  <data name="Limit.whatsapp.chatRetentionDays.Name" xml:space="preserve"><value>Días que se guardan los chats</value></data>
+  <data name="Limit.whatsapp.chatRetentionDays.Unit" xml:space="preserve"><value>días</value></data>
+  <data name="Limit.whatsapp.flowSessionHours.Name" xml:space="preserve"><value>Horas para completar un formulario</value></data>
+  <data name="Limit.whatsapp.flowSessionHours.Unit" xml:space="preserve"><value>horas</value></data>
 </root>

@@ -27,8 +27,8 @@ public sealed class ModuleChannelsTests
     {
         var service = new Organization();
         var source = new OrganizationModuleReadSource(service, service);
-        var capability = Assert.Single(source.Capabilities);
-        Assert.Equal("org_modules", capability.Key);
+        Assert.Equal([1, 2], source.Capabilities.Where(item => item.Key == "org_modules").Select(item => item.Version));
+        var capability = source.Capabilities[^1];
         Assert.Contains(Permissions.Modules.Read, capability.Permissions);
         Assert.True(capability.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
         var read = await source.ExecuteAsync(capability, new(JsonSerializer.SerializeToElement(new { module = "example" })),
@@ -78,11 +78,14 @@ public sealed class ModuleChannelsTests
     [Fact]
     public void Only_the_non_personal_platform_catalog_can_leave_the_web_and_no_module_change_can_leave_it_through_mcp()
     {
-        var reads = new PlatformModuleReadSource(null!, null!, null!).Capabilities;
+        var reads = new PlatformModuleReadSource(null!, null!, null!, null!, null!).Capabilities;
         var catalog = Assert.Single(reads, capability => capability.Key == "platform_modules");
         Assert.Equal(CapabilityExposure.PlatformWithoutPeople, catalog.Exposure);
-        Assert.Equal(3, reads.Count);
-        Assert.All(reads.Except([catalog]), capability => Assert.Equal(CapabilityExposure.Platform, capability.Exposure));
+        // Los precios no nombran a quien los publicó. Los topes de una organización quedan en la web.
+        var prices = Assert.Single(reads, capability => capability.Key == "platform_module_prices");
+        Assert.Equal(CapabilityExposure.PlatformWithoutPeople, prices.Exposure);
+        Assert.Equal(5, reads.Count);
+        Assert.All(reads.Except([catalog, prices]), capability => Assert.Equal(CapabilityExposure.Platform, capability.Exposure));
         var actions = new ModuleActionSource(null!).Definitions;
         Assert.Equal(2, actions.Count);
         Assert.All(actions, action => Assert.False(action.Exposure.Allows(CapabilityChannel.Mcp, Access.Business)));
@@ -93,7 +96,7 @@ public sealed class ModuleChannelsTests
     {
         var ct = TestContext.Current.CancellationToken;
         var service = new Platform();
-        var source = new PlatformModuleReadSource(service, service, null!);
+        var source = new PlatformModuleReadSource(service, service, null!, null!, null!);
         var catalog = await source.ExecuteAsync(source.Capabilities.Single(item => item.Key == "platform_modules"),
             new(JsonSerializer.SerializeToElement(new { })), ct);
         var visible = JsonSerializer.Serialize(catalog.Value.AssistantProjection!.Data);
@@ -162,6 +165,7 @@ public sealed class ModuleChannelsTests
             Task.FromResult<TenantSettingsRow?>(new(Guid.NewGuid(), "es-AR", "America/Argentina/Buenos_Aires", "ARS"));
 
         public Task<Result<ModuleRequestedResponse>> RequestAsync(string key, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Result<ModuleTrialResponse>> StartTrialAsync(string key, StartModuleTrialRequest request, CancellationToken ct) => throw new NotSupportedException();
         public Task<Result> CancelAsync(Guid id, uint? version, CancellationToken ct) => throw new NotSupportedException();
     }
 }

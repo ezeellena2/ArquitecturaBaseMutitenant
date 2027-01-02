@@ -14,6 +14,7 @@ internal sealed class ModuleOfferConfiguration : IEntityTypeConfiguration<Module
         builder.ToTable("ModuleOffers", Schemas.Platform);
         builder.HasKey(row => row.Id);
         builder.Property(row => row.FeatureKey).HasMaxLength(TextLimits.ShortName);
+        builder.Property(row => row.AllowsRequest).HasDefaultValue(true).HasSentinel(true);
         builder.Property(row => row.Reason).HasMaxLength(TextLimits.Description);
         builder.HasIndex(row => row.FeatureKey).IsUnique().HasDatabaseName(UniqueKeys.ModuleOffer);
     }

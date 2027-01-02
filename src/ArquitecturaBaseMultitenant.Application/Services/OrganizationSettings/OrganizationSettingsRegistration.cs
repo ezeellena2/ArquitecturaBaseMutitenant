@@ -17,6 +17,7 @@ internal static class OrganizationSettingsRegistration
         services.AddScoped<IOrganizationSettingsService, OrganizationSettingsService>();
         services.AddScoped<IOrganizationModuleService, OrganizationModuleService>();
         services.AddScoped<OrganizationModuleWriter>();
+        services.AddScoped<OrganizationModuleTrialWriter>();
         services.AddScoped<IOrganizationDomainService, OrganizationDomainService>();
         services.AddScoped<OrganizationDomainRegistrar>();
         services.AddScoped<OrganizationDomainVerifier>();

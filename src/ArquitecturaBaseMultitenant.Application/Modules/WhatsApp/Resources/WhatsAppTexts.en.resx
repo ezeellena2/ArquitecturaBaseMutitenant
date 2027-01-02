@@ -1265,4 +1265,8 @@ I saved nothing.</value>
   <data name="Person.Action.Taken" xml:space="preserve">
     <value>I can't make changes from this chat right now: a person is attending it. Check in the app whether it was already done: {0}</value>
   </data>
+  <data name="Limit.whatsapp.chatRetentionDays.Name" xml:space="preserve"><value>Days chats are kept</value></data>
+  <data name="Limit.whatsapp.chatRetentionDays.Unit" xml:space="preserve"><value>days</value></data>
+  <data name="Limit.whatsapp.flowSessionHours.Name" xml:space="preserve"><value>Hours to complete a form</value></data>
+  <data name="Limit.whatsapp.flowSessionHours.Unit" xml:space="preserve"><value>hours</value></data>
 </root>

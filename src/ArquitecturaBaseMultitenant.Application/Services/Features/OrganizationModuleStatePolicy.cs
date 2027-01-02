@@ -20,6 +20,7 @@ internal static partial class OrganizationModuleStatePolicy
     {
         TenantFeatureSource.Approved => ModuleSource.Request,
         TenantFeatureSource.Trial => ModuleSource.Courtesy,
+        TenantFeatureSource.SelfTrial => ModuleSource.Trial,
         _ => ModuleSource.Platform,
     };
 
@@ -27,7 +28,7 @@ internal static partial class OrganizationModuleStatePolicy
 
     internal static Error? RequestError(OrganizationModuleResponse row)
     {
-        if (!row.Offered) return ModuleRequestErrors.NotAllowed;
+        if (!row.Offered || !row.AllowsRequest) return ModuleRequestErrors.NotAllowed;
         if (row.Request?.State == ModuleRequestState.Pending) return ModuleRequestErrors.AlreadyPending;
         if (row.State == OrganizationModuleState.On && row.EndsOn is null) return ModuleRequestErrors.AlreadyOn;
         return null;
@@ -60,7 +61,11 @@ internal static partial class OrganizationModuleStatePolicy
         var sources = visible.Select(row => new ModuleSourceResponse(DescribeSource(row.Source), row.ExpiresOn))
             .Distinct().ToArray();
         var response = new OrganizationModuleResponse(item.Module.Key, item.Name, item.Description, item.WhenOff,
-            item.Offered, state, !on || !item.Emergency, endsOn, endedOn, endedBy, sources, item.Request, []);
+            item.Offered, state, !on || !item.Emergency, endsOn, endedOn, endedBy, sources, item.Request, [])
+        {
+            AllowsRequest = item.AllowsRequest,
+            SelfTrial = item.Trial,
+        };
         if (!manage) return response;
         if (item.Request?.State == ModuleRequestState.Pending) return response with { Can = ["cancelRequest"] };
         return CanRequest(response) ? response with { Can = ["request"] } : response;

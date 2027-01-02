@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Settings;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.OrganizationSettings;
 
@@ -27,11 +28,19 @@ internal sealed class OrganizationModuleReadSource(IOrganizationModuleService mo
             Routes = ["GET api/organization/modules"],
             Screen = "business.modules",
         },
+        // Suma precio, prueba y topes. La 1 sigue para los clientes que ya la usan.
+        new("org_modules", 2, Access.Business, [Permissions.Modules.Read], null, [new("module", "string")])
+        {
+            Exposure = CapabilityExposure.Organization,
+            Routes = ["GET api/organization/modules"],
+            Screen = "business.modules",
+        },
     ];
 
     public async Task<Result<CapabilityData>> ExecuteAsync(ReadCapability capability, CapabilityArguments arguments,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(capability);
         ArgumentNullException.ThrowIfNull(arguments);
         var result = await modules.ListAsync(arguments.Text("module"), cancellationToken);
         if (result.IsFailure) return result.Error;
@@ -63,9 +72,39 @@ internal sealed class OrganizationModuleReadSource(IOrganizationModuleService mo
                     request.DecidedAtUtc,
                     request.PublicReason,
                 } : null,
+                Offer = capability.Version < 2 ? null : Offer(row),
             }).ToArray(),
             Partial = false,
         };
         return CapabilityValue.Of(data, new CapabilityAssistantProjection(data, Array.Empty<CapabilitySubject>()));
     }
+
+    /// <summary>Lo que cuesta, lo que incluye y si se puede probar. La prueba se confirma siempre en la pantalla.</summary>
+    private static object Offer(OrganizationModuleResponse row) => new
+    {
+        row.AllowsRequest,
+        MonthlyPrice = Price(row.CurrentPrice),
+        NextMonthlyPrice = Price(row.NextPrice),
+        FreeTrial = new
+        {
+            CanStartInTheApp = row.Can.Contains("trial"),
+            AlreadyUsed = row.SelfTrial is not null,
+            Days = row.TrialOffer?.Days ?? row.SelfTrial?.Days,
+            LastDay = row.TrialOffer?.EndsOn ?? row.SelfTrial?.EndsOn,
+        },
+        Limits = Limits(row.Limits),
+    };
+
+    private static object? Price(ModulePriceResponse? price) => price is null ? null : new
+    {
+        price.Amount,
+        price.StartsOn,
+        price.TimeZoneId,
+        IncludedLimits = Limits(price.Limits),
+    };
+
+    private static ModuleLimitView[] Limits(IReadOnlyList<ModuleLimitResponse> limits) =>
+        [.. limits.Select(limit => new ModuleLimitView(limit.Name, limit.Unit, limit.Value.Count, limit.Value.Amount))];
+
+    private sealed record ModuleLimitView(string Name, string Unit, int? Count, Money? Amount);
 }

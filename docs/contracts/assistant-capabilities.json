@@ -1169,6 +1169,33 @@
       ]
     },
     {
+      "key": "org_modules",
+      "version": 2,
+      "access": "business",
+      "permissions": [
+        "modules.read"
+      ],
+      "routes": [
+        "GET api/organization/modules"
+      ],
+      "screen": "business.modules",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "org_pending",
       "version": 1,
       "access": "business",
@@ -1713,6 +1740,33 @@
       ]
     },
     {
+      "key": "platform_module_prices",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.modules.read"
+      ],
+      "routes": [
+        "GET api/platform/modules/{key}"
+      ],
+      "screen": "platform.modules",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "platform_module_requests",
       "version": 1,
       "access": "platform",
@@ -1778,6 +1832,35 @@
       ],
       "routes": [
         "GET api/platform/tenants/{id}"
+      ],
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Lo de Plataforma que nombra personas queda solo en la web."
+        }
+      ]
+    },
+    {
+      "key": "platform_organization_limits",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "routes": [
+        "GET api/platform/tenants/{id}/limits"
       ],
       "screen": "platform.organizations.detail",
       "exposure": "platform",

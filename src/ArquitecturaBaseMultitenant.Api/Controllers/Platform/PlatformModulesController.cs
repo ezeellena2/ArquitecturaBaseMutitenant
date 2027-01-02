@@ -20,7 +20,7 @@ namespace ArquitecturaBaseMultitenant.Api.Controllers.Platform;
 [Tags("Módulos de Plataforma")]
 [Access(Access.Platform)]
 public sealed class PlatformModulesController(IPlatformModuleService service, IPlatformModuleRequestService requests,
-    IPlatformModuleRequestDecisionService decisions) : ControllerBase
+    IPlatformModuleRequestDecisionService decisions, IModulePriceService prices) : ControllerBase
 {
     [HttpGet]
     [HasPlatformPermission(PlatformPermissions.Modules.Read)]
@@ -40,6 +40,31 @@ public sealed class PlatformModulesController(IPlatformModuleService service, IP
     [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Update(string key, [FromBody] UpdateModuleOfferHttpRequest request, CancellationToken ct) =>
         (await service.UpdateAsync(key, request.ToModel(), ct)).ToActionResult(this);
+
+    [HttpGet("{key}")]
+    [HasPlatformPermission(PlatformPermissions.Modules.Read)]
+    [ProducesResponseType<PlatformModuleDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(string key, [FromQuery] ModulePricesQuery query, CancellationToken ct) =>
+        (await prices.GetAsync(key, query.ToModel(), ct)).ToActionResult(this);
+
+    [HttpPost("{key}/prices")]
+    [HasPlatformPermission(PlatformPermissions.Modules.Manage)]
+    [Idempotent]
+    [ProducesResponseType<ModulePricePublishedResponse>(StatusCodes.Status201Created)]
+    [ProducesProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PublishPrice(string key, [FromBody] PublishModulePriceHttpRequest request, CancellationToken ct)
+    {
+        var result = await prices.PublishAsync(key, request.ToModel(), ct);
+        return result.IsSuccess ? CreatedAtAction(nameof(Get), new { key, priceId = result.Value.Id }, result.Value) : result.ToActionResult(this);
+    }
 
     [HttpGet("requests/paged")]
     [HasPlatformPermission(PlatformPermissions.Modules.Read)]

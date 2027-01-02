@@ -22,6 +22,8 @@ public sealed record PlatformSettingsRow(
     string? EmailLogoUrl = null)
 {
     public int IntegrationFeedbackRetentionDays { get; init; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+    public int ModuleTrialDays { get; init; } = PlatformSettings.DefaultModuleTrialDays;
+    public int ModulePriceNoticeDays { get; init; } = PlatformSettings.DefaultModulePriceNoticeDays;
     public OutboxValidityResponse OutboxValidity { get; init; } = OutboxValidityResponse.Default;
 }
 

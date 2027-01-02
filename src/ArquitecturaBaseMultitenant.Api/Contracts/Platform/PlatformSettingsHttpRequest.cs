@@ -13,6 +13,8 @@ public sealed record UpdatePlatformSettingsHttpRequest(ConsumerSignupMode? Consu
     int? ClosedInvitationRetentionDays = null, string? AppName = null, string? SenderName = null, string? EmailLogoUrl = null)
 {
     public int? IntegrationFeedbackRetentionDays { get; init; }
+    public int? ModuleTrialDays { get; init; }
+    public int? ModulePriceNoticeDays { get; init; }
     public OutboxValidityInput? OutboxValidity { get; init; }
 
     public override string ToString() => nameof(UpdatePlatformSettingsHttpRequest);
@@ -24,6 +26,8 @@ public sealed record UpdatePlatformSettingsHttpRequest(ConsumerSignupMode? Consu
             LoginCodeRetentionDays = LoginCodeRetentionDays,
             ClosedInvitationRetentionDays = ClosedInvitationRetentionDays,
             IntegrationFeedbackRetentionDays = IntegrationFeedbackRetentionDays,
+            ModuleTrialDays = ModuleTrialDays,
+            ModulePriceNoticeDays = ModulePriceNoticeDays,
             OutboxValidity = OutboxValidity,
             AppName = AppName,
             SenderName = SenderName,

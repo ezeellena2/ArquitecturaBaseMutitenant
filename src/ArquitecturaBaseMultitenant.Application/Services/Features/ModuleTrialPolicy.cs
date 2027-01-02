@@ -8,6 +8,6 @@ internal static class ModuleTrialPolicy
 {
     // Solo la existencia de ModuleTrials para esta organización y módulo consume la prueba, aunque ya haya terminado.
     internal static bool IsCommerciallyAvailable(OrganizationModuleStateRow current, bool commercialTrialUsed, DateTime nowUtc) =>
-        !commercialTrialUsed && current.Offered && current.Module.Supports(TenantKind.Business)
+        !commercialTrialUsed && current is { Offered: true, AllowsTrial: true, Emergency: false } && current.Module.Supports(TenantKind.Business)
         && !TenantFeatureRow.IsModuleEnabled(current.Grants, current.Module.Key, current.Module.DefaultEnabled, nowUtc);
 }

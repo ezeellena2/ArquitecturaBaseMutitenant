@@ -20,6 +20,8 @@ internal sealed class ModuleOfferReader(ApplicationDbContext context) : IModuleO
             {
                 row.FeatureKey,
                 row.IsOffered,
+                row.AllowsRequest,
+                row.AllowsTrial,
                 row.Version,
                 row.Reason,
                 AtUtc = row.ModifiedAtUtc ?? row.CreatedAtUtc,
@@ -45,7 +47,7 @@ internal sealed class ModuleOfferReader(ApplicationDbContext context) : IModuleO
                 ? new ModuleOfferChange(offer.AtUtc, new ModuleRequestActor(id, offer.Name), offer.Reason)
                 : null;
             return new ModuleOfferRow(offer?.IsOffered ?? false, offer?.Version ?? 0, change, counts.GetValueOrDefault(key),
-                pending.GetValueOrDefault(key));
+                pending.GetValueOrDefault(key), offer?.AllowsRequest ?? true, offer?.AllowsTrial ?? false);
         }, StringComparer.Ordinal);
     }
 }

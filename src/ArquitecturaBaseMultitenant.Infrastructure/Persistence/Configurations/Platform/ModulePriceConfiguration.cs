@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Configurations.Platform;
 
-/// <summary>Modelo explícito de E2 hasta el turno común de registro. La fecha civil identifica la revisión.</summary>
-internal static class ModulePriceConfiguration
+/// <summary>Serie de precios que nunca se edita. La fecha civil identifica la revisión de cada módulo.</summary>
+internal sealed class ModulePriceConfiguration : IEntityTypeConfiguration<ModulePrice>
 {
-    internal static void Configure(EntityTypeBuilder<ModulePrice> builder)
+    public void Configure(EntityTypeBuilder<ModulePrice> builder)
     {
         builder.ToTable("ModulePrices", Schemas.Platform);
         builder.HasKey(row => row.Id);

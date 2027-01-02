@@ -18,7 +18,8 @@ public sealed class ModuleCalendarPolicyTests
     private const string BuenosAires = "America/Argentina/Buenos_Aires";
     private static readonly DateTimeOffset NewYear = new(2027, 1, 1, 3, 0, 0, TimeSpan.Zero);
     private static readonly OrganizationModuleStateRow Offered = new(new("fixture", FeatureScope.Business, false),
-        "Fixture", "", "", true, false, [], null, BuenosAires);
+        "Fixture", "", "", true, false, [], null, BuenosAires)
+    { AllowsTrial = true };
     private readonly FakeTimeProvider clock = new(NewYear);
 
     private ModuleCalendarPolicy Calendar => new(new TimeZoneService(clock), new JsonReferenceDataCatalog(), clock);

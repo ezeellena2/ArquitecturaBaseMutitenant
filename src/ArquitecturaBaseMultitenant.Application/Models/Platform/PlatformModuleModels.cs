@@ -6,7 +6,11 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Platform;
 
 /// <summary>Catálogo y pedidos de Plataforma. Los motivos internos solo se devuelven al operador autorizado.</summary>
 public sealed record PlatformModuleResponse(string Key, string Name, string Description, bool Offered, int OrganizationsOn,
-    int PendingRequests, uint Version, ModuleOfferChange? LastChange);
+    int PendingRequests, uint Version, ModuleOfferChange? LastChange)
+{
+    public bool AllowsRequest { get; init; } = true;
+    public bool AllowsTrial { get; init; }
+}
 public sealed record ModuleOfferChange(DateTime AtUtc, ModuleRequestActor By, string Reason);
 public sealed record ModuleRequestActor(Guid Id, string? Name);
 public sealed record ModulePreviousDecision(ModuleRequestState State, DateTime DecidedAtUtc, string? Reason,
@@ -28,6 +32,7 @@ public sealed record ModuleRequestFilterCounts(int Total, IReadOnlyList<ModuleRe
     IReadOnlyList<ModuleRequestKeyCount> Modules);
 public sealed record ModuleRequestStatusCount(ModuleRequestState Status, int Count);
 public sealed record ModuleRequestKeyCount(string Key, int Count);
-public sealed record UpdateModuleOfferRequest(bool? Offered, uint? Version, string? Reason);
+/// <summary>Un cliente anterior no envía cómo se consigue el módulo: se conserva lo guardado.</summary>
+public sealed record UpdateModuleOfferRequest(bool? Offered, uint? Version, string? Reason, bool? AllowsRequest = null, bool? AllowsTrial = null);
 public sealed record ApproveModuleRequest(uint? Version, string? Reason, DateOnly? ExpiresOn);
 public sealed record RejectModuleRequest(uint? Version, string? PublicReason);

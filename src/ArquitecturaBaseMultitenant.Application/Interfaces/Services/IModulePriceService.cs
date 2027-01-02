@@ -1,13 +1,11 @@
-using System.Collections.Immutable;
-using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 
-/// <summary>Publicación de un precio desde Plataforma. No cambia la cobertura de ningún contrato.</summary>
-internal interface IModulePriceService
+/// <summary>La ficha de un módulo en Plataforma y la publicación de su precio. Publicar no cambia la cobertura de ningún contrato.</summary>
+public interface IModulePriceService
 {
-    Task<Result<Guid>> PublishAsync(string key, Money amount, DateOnly startsOn, ImmutableArray<ModuleLimitCeiling> limits,
-        string reason, CancellationToken ct);
+    Task<Result<PlatformModuleDetailResponse>> GetAsync(string key, ListModulePricesRequest request, CancellationToken ct);
+    Task<Result<ModulePricePublishedResponse>> PublishAsync(string key, PublishModulePriceRequest request, CancellationToken ct);
 }

@@ -1,13 +1,13 @@
 using ArquitecturaBaseMultitenant.Application.Models.Common;
-using ArquitecturaBaseMultitenant.Application.Models.Features;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 
-/// <summary>Excepciones autorizadas desde Plataforma, con la revisión que vio el operador.</summary>
-internal interface IModuleOverrideService
+/// <summary>Los topes de una organización y sus excepciones, desde Plataforma y con la versión que vio el operador.</summary>
+public interface IModuleOverrideService
 {
-    Task<Result<VersionResponse>> SetAsync(Guid tenantId, string key, ModuleLimitValue value, DateOnly? expiresOn, uint version,
-        string reason, CancellationToken ct);
-    Task<Result> RemoveAsync(Guid tenantId, string key, uint version, string reason, CancellationToken ct);
+    Task<Result<IReadOnlyList<PlatformLimitResponse>>> ListAsync(Guid tenantId, CancellationToken ct);
+    Task<Result<VersionResponse>> SetAsync(Guid tenantId, string key, SetModuleLimitRequest request, CancellationToken ct);
+    Task<Result> RemoveAsync(Guid tenantId, string key, uint? version, string? reason, CancellationToken ct);
 }

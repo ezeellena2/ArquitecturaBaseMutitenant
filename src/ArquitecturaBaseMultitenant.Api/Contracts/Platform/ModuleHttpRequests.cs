@@ -1,6 +1,8 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Features;
+using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 
 namespace ArquitecturaBaseMultitenant.Api.Contracts.Platform;
 
@@ -27,9 +29,34 @@ public sealed class ModuleRequestsQuery
     public override string ToString() => nameof(ModuleRequestsQuery);
 }
 
-public sealed record UpdateModuleOfferHttpRequest(bool? Offered, uint? Version, string? Reason)
+/// <summary>Página de la serie de precios de un módulo.</summary>
+public sealed class ModulePricesQuery
 {
-    public UpdateModuleOfferRequest ToModel() => new(Offered, Version, Reason);
+    public int Page { get; init; } = PagedRequest.DefaultPage;
+    public int PageSize { get; init; } = PagedRequest.DefaultPageSize;
+    public ListModulePricesRequest ToModel() => new() { Page = Page, PageSize = PageSize };
+}
+
+public sealed record PublishModulePriceHttpRequest(Money? Amount, DateOnly? StartsOn, IReadOnlyList<ModulePriceLimitInput>? Limits, string? Reason)
+{
+    public PublishModulePriceRequest ToModel() => new(Amount, StartsOn, Limits, Reason);
+    public override string ToString() => nameof(PublishModulePriceHttpRequest);
+}
+
+public sealed record SetModuleLimitHttpRequest(ModuleLimitValue? Value, DateOnly? ExpiresOn, uint? Version, string? Reason)
+{
+    public SetModuleLimitRequest ToModel() => new(Value, ExpiresOn, Version, Reason);
+    public override string ToString() => nameof(SetModuleLimitHttpRequest);
+}
+
+public sealed record RemoveModuleLimitHttpRequest(uint? Version, string? Reason)
+{
+    public override string ToString() => nameof(RemoveModuleLimitHttpRequest);
+}
+
+public sealed record UpdateModuleOfferHttpRequest(bool? Offered, uint? Version, string? Reason, bool? AllowsRequest = null, bool? AllowsTrial = null)
+{
+    public UpdateModuleOfferRequest ToModel() => new(Offered, Version, Reason, AllowsRequest, AllowsTrial);
     public override string ToString() => nameof(UpdateModuleOfferHttpRequest);
 }
 

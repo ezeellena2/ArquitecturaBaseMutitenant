@@ -29,12 +29,14 @@ public sealed class PlatformSettings : Entity, IAuditable, IVersioned
     public int LoginCodeRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultLoginCodeRetentionDays;
     public int ClosedInvitationRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultClosedInvitationRetentionDays;
     public int IntegrationFeedbackRetentionDays { get; private set; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+    public const int MinModuleTermDays = 1;
+    public const int MaxModuleTermDays = 90;
     public const int DefaultModuleTrialDays = 14;
     public const int DefaultModulePriceNoticeDays = 30;
     public int ModuleTrialDays { get; private set; } = DefaultModuleTrialDays;
     public int ModulePriceNoticeDays { get; private set; } = DefaultModulePriceNoticeDays;
 
-    public static bool IsModuleTermValid(int days) => days is >= 1 and <= 90;
+    public static bool IsModuleTermValid(int days) => days is >= MinModuleTermDays and <= MaxModuleTermDays;
 
     public Result UpdateModuleTerms(int trialDays, int noticeDays)
     {

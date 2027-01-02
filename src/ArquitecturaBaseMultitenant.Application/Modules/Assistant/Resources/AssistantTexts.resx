@@ -256,4 +256,14 @@
   <data name="Proposal.Message" xml:space="preserve"><value>Al guardar se envía un mensaje.</value></data>
   <data name="Proposal.WhatsApp" xml:space="preserve"><value>Al guardar cambia lo publicado en WhatsApp.</value></data>
   <data name="Runtime.PersonChannelActions" xml:space="preserve"><value>La pregunta llegó por WhatsApp. Contestá en pocas líneas de texto simple, sin tablas, títulos ni enlaces: el sistema agrega el enlace a la conversación. Mostrá como mucho cinco filas y el total, por ejemplo «Te muestro 5 de 34». Nombrá la empresa cuando el dato sea de una sola. Por este canal podés consultar, explicar cómo se hace algo y preparar los cambios de assistant_actions. Para uno de esos, preguntá lo que falte, prepará la propuesta y decí en una línea qué preparaste: el sistema muestra los datos y los botones. Prepará uno por mensaje. Nunca digas que ya quedó hecho: se guarda solo cuando la persona toca el botón, y un «sí» escrito no guarda. Si quiere que algo quede en privado, avisale antes de que siga que lo escriba en la app, porque lo que escribe acá lo puede leer quien atiende el chat. Para cualquier otro cambio, decí en qué pantalla de la app se hace y aclará que no cambiaste nada. Si te piden varias cosas, contestá la consulta y decí qué quedó sin hacer. Si entre ellas hay un aviso o un pedido para una persona, decí que no lo pasaste vos.</value></data>
+  <data name="Limit.assistant.dailyMessages.Name" xml:space="preserve"><value>Mensajes por día</value></data>
+  <data name="Limit.assistant.dailyMessages.Unit" xml:space="preserve"><value>mensajes</value></data>
+  <data name="Limit.assistant.monthlyBudget.Name" xml:space="preserve"><value>Presupuesto del mes</value></data>
+  <data name="Limit.assistant.monthlyBudget.Unit" xml:space="preserve"><value>por mes</value></data>
+  <data name="Limit.assistant.maxReplyLength.Name" xml:space="preserve"><value>Largo de cada respuesta</value></data>
+  <data name="Limit.assistant.maxReplyLength.Unit" xml:space="preserve"><value>caracteres</value></data>
+  <data name="Limit.assistant.repliesPerDay.Name" xml:space="preserve"><value>Respuestas por día en cada chat</value></data>
+  <data name="Limit.assistant.repliesPerDay.Unit" xml:space="preserve"><value>respuestas</value></data>
+  <data name="Limit.assistant.formOffersPerDay.Name" xml:space="preserve"><value>Formularios ofrecidos por día en cada chat</value></data>
+  <data name="Limit.assistant.formOffersPerDay.Unit" xml:space="preserve"><value>formularios</value></data>
 </root>

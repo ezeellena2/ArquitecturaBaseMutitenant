@@ -29,7 +29,7 @@ internal static class PlatformAuditCategories
             or SecurityEventType.PlatformOperatorInvitationResent or SecurityEventType.PlatformOperatorInvitationRevoked
             or SecurityEventType.PlatformOperatorPermissionsChanged or SecurityEventType.PlatformOperatorRemoved => Operators,
         SecurityEventType.PlatformSettingsChanged or SecurityEventType.LegalDocumentPublished
-            or SecurityEventType.ModuleOfferChanged => Settings,
+            or SecurityEventType.ModuleOfferChanged or SecurityEventType.ModulePricePublished => Settings,
         _ => Other,
     };
 
@@ -39,6 +39,7 @@ internal static class PlatformAuditCategories
             or SecurityEventType.OrganizationApproved or SecurityEventType.OrganizationCreated
             or SecurityEventType.OrganizationProvisioningRetried or SecurityEventType.PlatformTenantEntered
             or SecurityEventType.ModuleRequestApproved or SecurityEventType.ModuleRequestRejected
+            or SecurityEventType.TenantLimitOverrideChanged
             or SecurityEventType.TenantFeaturesChanged or SecurityEventType.PublicPageUnpublished
             or SecurityEventType.PublicPagePublicationAllowed or SecurityEventType.OrganizationDomainVerified
             or SecurityEventType.OrganizationDomainRemoved or SecurityEventType.OrganizationMembershipEnded

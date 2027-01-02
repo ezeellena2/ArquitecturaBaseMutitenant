@@ -18,7 +18,7 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
     IEnumerable<IModuleActivationObserver> activationObservers, IPlatformModuleRequestRepository requests, TimeProvider clock)
 {
     internal async Task<Result<TenantFeature>> WriteAsync(Guid tenantId, string key, bool enabled, TenantFeatureSource source,
-        DateOnly? expiresOn, uint expectedVersion, string reason, uint? approvedVersion, CancellationToken ct)
+        DateOnly? expiresOn, uint expectedVersion, string reason, (uint? Approved, uint? SelfTrial) seen, CancellationToken ct)
     {
         var definition = catalog.All.SingleOrDefault(row => row.Key == key);
         if (definition is not null) await features.LockForChangeAsync(tenantId, definition.Key, ct);
@@ -38,17 +38,22 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         if (feature is not null && feature.Version != expectedVersion) throw new ConcurrencyConflictException();
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
-        var replaceApproval = source.IsPlatformManaged() && (!enabled || expiresOn.HasValue);
-        var approved = replaceApproval
-            ? rows.SingleOrDefault(row => row.Source == TenantFeatureSource.Approved && row.IsEnabledAt(nowUtc)) : null;
-        if (replaceApproval && approved?.Version != approvedVersion) throw new ConcurrencyConflictException();
+        // La ficha que apaga o fija una fecha termina también la aprobación y la prueba gratis vigentes, con la versión que vio el operador.
+        var ends = new List<TenantFeature>();
+        if (source.IsPlatformManaged() && (!enabled || expiresOn.HasValue))
+            foreach (var (other, version) in new[] { (TenantFeatureSource.Approved, seen.Approved), (TenantFeatureSource.SelfTrial, seen.SelfTrial) })
+            {
+                var row = rows.SingleOrDefault(item => item.Source == other && item.IsEnabledAt(nowUtc));
+                if (row?.Version != version) throw new ConcurrencyConflictException();
+                if (row is not null) ends.Add(row);
+            }
 
         var expiry = await ResolveExpiryAsync(enabled, expiresOn, nowUtc, ct);
         if (expiry.IsFailure) return expiry.Error;
 
         var wasEnabled = TenantFeatureRow.IsModuleEnabled(rows.Select(TenantFeatureRow.From), key, definition.DefaultEnabled, nowUtc);
         var changes = new SecurityEventChanges();
-        var result = Change(tenantId, definition, feature, approved, enabled, source, expiresOn, expiry.Value, nowUtc, expectedVersion, changes);
+        var result = Change(tenantId, definition, feature, ends, enabled, source, expiresOn, expiry.Value, nowUtc, expectedVersion, changes);
         if (result.IsFailure) return result.Error;
         if (source.IsPlatformManaged()) await requests.TouchPendingAsync(tenantId, key, ct);
         audit.RecordFeatures(tenantId, reason, changes);
@@ -56,6 +61,22 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         var activated = !wasEnabled && result.Value.IsEnabledAt(nowUtc);
         await NotifyObserversAsync(tenantId, definition.Key, activated, ct);
         return result;
+    }
+
+    /// <summary>
+    /// La prueba gratis que empezó la organización, con su propia fila. Quien llama ya tiene los bloqueos y comprobó que el módulo estaba
+    /// apagado, así que siempre activa.
+    /// </summary>
+    internal async Task<Result> GrantTrialAsync(ModuleTrial trial, CancellationToken ct)
+    {
+        if (await tenants.FindByIdAsync(trial.TenantId, ct) is not { Kind: TenantKind.Business, Status: TenantStatus.Active })
+            return ModuleRequestErrors.OrganizationUnavailable;
+        var granted = TenantFeature.Create(trial.TenantId, trial.FeatureKey, true, TenantFeatureSource.SelfTrial,
+            trial.EndsAtUtc, trial.EndsOn, trial.StartedAtUtc);
+        if (granted.IsFailure) return granted.Error;
+        features.Add(granted.Value);
+        await NotifyObserversAsync(trial.TenantId, trial.FeatureKey, activated: true, ct);
+        return Result.Success();
     }
 
     private async Task<Result<DateTime?>> ResolveExpiryAsync(bool enabled, DateOnly? expiresOn, DateTime nowUtc, CancellationToken ct)
@@ -79,7 +100,7 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
     }
 
     private Result<TenantFeature> Change(Guid tenantId, FeatureDefinition definition, TenantFeature? feature,
-        TenantFeature? approved, bool enabled, TenantFeatureSource source, DateOnly? expiresOn, DateTime? expiresAtUtc,
+        List<TenantFeature> ends, bool enabled, TenantFeatureSource source, DateOnly? expiresOn, DateTime? expiresAtUtc,
         DateTime nowUtc, uint expectedVersion, SecurityEventChanges changes)
     {
         var key = definition.Key;
@@ -104,12 +125,12 @@ internal sealed class TenantFeatureWriter(ITenantReader tenants, ITenantFeatureR
         changes.AddBoolean(prefix + "enabled", previousEnabled, feature.Enabled);
         changes.AddEnum<TenantFeatureSource>(prefix + "source", previousSource, feature.Source);
         changes.AddUtc(prefix + "expiresAtUtc", previousExpiry, feature.ExpiresAtUtc);
-        if (approved is not null)
+        foreach (var other in ends)
         {
-            var end = approved.Update(false, approved.Source, null, null, nowUtc);
+            var end = other.Update(false, other.Source, null, null, nowUtc);
             if (end.IsFailure) return end.Error;
-            features.MarkUpdated(approved, approved.Version);
-            changes.AddBoolean(prefix + "approved.enabled", true, false);
+            features.MarkUpdated(other, other.Version);
+            changes.AddBoolean(prefix + (other.Source == TenantFeatureSource.Approved ? "approved.enabled" : "selfTrial.enabled"), true, false);
         }
         return feature;
     }

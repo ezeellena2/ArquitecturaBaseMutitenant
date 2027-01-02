@@ -17,6 +17,20 @@ public sealed class ModuleTexts(IEnumerable<IFeatureDefinitionContributor> contr
 
     public string WhenOff(string key, CultureInfo culture) => Find(key, "WhenOff", culture) ?? string.Empty;
 
+    /// <summary>El nombre de un tope, o null si su módulo no lo muestra.</summary>
+    public string? LimitName(string limitKey, CultureInfo culture) => FindLimit(limitKey, "Name", culture);
+
+    public string LimitUnit(string limitKey, CultureInfo culture) => FindLimit(limitKey, "Unit", culture) ?? string.Empty;
+
+    private string? FindLimit(string limitKey, string suffix, CultureInfo culture)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(limitKey);
+        ArgumentNullException.ThrowIfNull(culture);
+        var separator = limitKey.LastIndexOf('.');
+        return separator <= 0 ? null
+            : resources.GetValueOrDefault(limitKey[..separator])?.GetString($"Limit.{limitKey}.{suffix}", culture);
+    }
+
     private string? Find(string key, string suffix, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);

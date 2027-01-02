@@ -270,4 +270,6 @@
   <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>You used your queries for today.</value></data>
   <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>The organization reached its limit of queries for this month.</value></data>
   <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>The question could not be received. Try again in a while.</value></data>
+  <data name="Features.Trial.NotAllowed" xml:space="preserve"><value>You can’t try this module right now.</value></data>
+  <data name="Features.Trial.AlreadyUsed" xml:space="preserve"><value>Your organization already used the free trial for this module.</value></data>
 </root>

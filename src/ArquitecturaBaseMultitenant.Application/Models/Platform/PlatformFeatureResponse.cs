@@ -11,6 +11,7 @@ public sealed record PlatformFeatureResponse(string Key, bool Enabled, PlatformF
     public bool On { get; init; }
     public DateOnly? EndsOn { get; init; }
     public uint? ApprovedVersion { get; init; }
+    public uint? SelfTrialVersion { get; init; }
     public IReadOnlyList<PlatformModuleSourceResponse> Rows { get; init; } = [];
     public IReadOnlyList<string> Can { get; init; } = [];
 

@@ -18,3 +18,9 @@ GET api/platform/tenants/{id}/features	mcp	La ficha se consulta solo en la web. 
 GET api/platform/tenants/{id}/features	whatsapp	La ficha se consulta solo en la web. Fuera de la web se limita al estado de la organización.
 PUT api/platform/tenants/{id}/features/{featureKey}	mcp	Una credencial no cambia las habilitaciones de una organización.
 PUT api/platform/tenants/{id}/features/{featureKey}	whatsapp	Editar habilitaciones exige segundo factor y la pantalla de Plataforma.
+POST api/organization/modules/{key}/trial	todos	La prueba se usa una sola vez y la persona revisa el último día en la pantalla antes de confirmar.
+POST api/platform/modules/{key}/prices	todos	Un precio publicado no se edita ni se retira. Lo confirma un operador con segundo factor en la pantalla.
+PUT api/platform/tenants/{id}/limits/{key}	todos	La excepción exige motivo y segundo factor en la ficha de la organización.
+DELETE api/platform/tenants/{id}/limits/{key}	todos	Quitar una excepción exige motivo y segundo factor en la ficha de la organización.
+GET api/platform/tenants/{id}/limits	mcp	Los topes de una organización se consultan solo en la web.
+GET api/platform/tenants/{id}/limits	whatsapp	Los topes de una organización se consultan solo en la web.

@@ -309,4 +309,23 @@
   <data name="Read.org_brand_preview@1.Description" xml:space="preserve"><value>Previews colors (#RRGGBB or auto) and font without saving.</value></data>
   <data name="Read.org_brand_preview@1.Subject" xml:space="preserve"><value>the brand preview</value></data>
   <data name="Read.org_brand_preview@1.Example" xml:space="preserve"><value>What would yellow buttons look like?</value></data>
+  <data name="Read.org_modules@2.Description" xml:space="preserve"><value>Lists organization modules, availability, terms, monthly price in pesos, upcoming price, free trial, limits, last request and public reason. Use module for a single module key. If there is no price, do not make one up. Nothing is charged from here. Trials and requests are confirmed on the page. An empty list means no visible modules. If the call fails, say you could not check.</value></data>
+  <data name="Read.org_modules@2.Subject" xml:space="preserve"><value>organization modules</value></data>
+  <data name="Read.org_modules@2.Example" xml:space="preserve"><value>How much is WhatsApp and when does it end?</value></data>
+  <data name="Read.org_modules@2.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.org_modules@2.Prompt" xml:space="preserve"><value>Module usage, terms, price, free trial and limits.</value></data>
+  <data name="Read.org_modules@2.Keywords" xml:space="preserve"><value>use purpose available until add want subscribe request cancel enable missing price cost charge fee try trial free limit cap maximum</value></data>
+  <data name="Read.org_modules@2.CatalogDescription" xml:space="preserve"><value>Check which modules you can use, until when, their price and limits, and the status of your last request.</value></data>
+  <data name="Read.platform_module_prices@1.Description" xml:space="preserve"><value>Lists the monthly prices of a module by its key, which one applies, which one is next, their limits and the earliest day another can start. Prices start at 00:00 in the given time zone.</value></data>
+  <data name="Read.platform_module_prices@1.Subject" xml:space="preserve"><value>module prices</value></data>
+  <data name="Read.platform_module_prices@1.Example" xml:space="preserve"><value>Which WhatsApp price applies now and which is next?</value></data>
+  <data name="Read.platform_module_prices@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.platform_module_prices@1.Prompt" xml:space="preserve"><value>Published prices of a module.</value></data>
+  <data name="Read.platform_module_prices@1.CatalogDescription" xml:space="preserve"><value>See the published prices of a module, when they start and the limits they include.</value></data>
+  <data name="Read.platform_organization_limits@1.Description" xml:space="preserve"><value>Lists the limits of an organization using the identifier from the organization search. Shows the general maximum, the plan value, the exception with its last day and the one that applies.</value></data>
+  <data name="Read.platform_organization_limits@1.Subject" xml:space="preserve"><value>limits for an organization</value></data>
+  <data name="Read.platform_organization_limits@1.Example" xml:space="preserve"><value>Which limits does Grupo Delta have?</value></data>
+  <data name="Read.platform_organization_limits@1.Area" xml:space="preserve"><value>Modules</value></data>
+  <data name="Read.platform_organization_limits@1.Prompt" xml:space="preserve"><value>Limits for an organization.</value></data>
+  <data name="Read.platform_organization_limits@1.CatalogDescription" xml:space="preserve"><value>See which limit applies to an organization and whether it comes from the general maximum, the plan or an exception.</value></data>
 </root>
