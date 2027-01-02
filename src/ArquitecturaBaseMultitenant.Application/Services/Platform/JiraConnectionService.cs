@@ -43,9 +43,7 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             var (site, email) = target.Value;
             var testingCurrent = current is not null && request.ApiKey is null;
             var key = testingCurrent ? protector.TryUnprotect(current!.ProtectedKey, current.Id) : request.ApiKey;
-            if (!testingCurrent && (string.IsNullOrWhiteSpace(key) || key.Any(char.IsWhiteSpace))) return RequestErrors.InvalidRequest;
-            if (!testingCurrent && PlatformJiraConnection.NeedsServiceAccount(key!, email))
-                return FieldErrors.On(SettingsErrors.JiraServiceAccountEmailRequired, nameof(request.Email));
+            if (!testingCurrent && CheckNewKey(key, email) is { } unusable) return unusable;
             var check = key is null ? JiraAccountCheck.Rejected : await jira.CheckAsync(new(site, email, key, current?.AccountId), ct);
             var success = check.AccountId is { } account && (current is null || current.AccountId == account);
             var now = clock.GetUtcNow().UtcDateTime;
@@ -72,6 +70,13 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             }
             return new JiraConnectionTestResponse(success, site, email, now, id, version, check.Permissions);
         });
+
+    private static Error? CheckNewKey(string? key, Email email)
+    {
+        if (string.IsNullOrWhiteSpace(key) || key.Any(char.IsWhiteSpace)) return RequestErrors.InvalidRequest;
+        return PlatformJiraConnection.NeedsServiceAccount(key, email)
+            ? FieldErrors.On(SettingsErrors.JiraServiceAccountEmailRequired, nameof(TestJiraConnectionRequest.Email)) : null;
+    }
 
     private Task<Result<PlatformJiraConnection>> RecordCheckAsync(JiraConnectionGuard.Operator actor, uint version, bool success, DateTime now, CancellationToken ct) =>
         unitOfWork.ExecuteInTransactionAsync<Result<PlatformJiraConnection>>(async token =>

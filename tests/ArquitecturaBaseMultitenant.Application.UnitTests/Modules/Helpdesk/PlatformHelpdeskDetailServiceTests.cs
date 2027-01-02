@@ -165,6 +165,43 @@ public sealed class PlatformHelpdeskDetailServiceTests
         Assert.Null(scene.Active);
     }
 
+    [Fact]
+    public async Task A_status_change_between_both_reads_is_read_again_under_the_same_audited_entry()
+    {
+        using var scene = new Scene();
+        scene.OnScope = () =>
+        {
+            if (scene.ScopeReads == 1) scene.Scope = scene.Scope with { Status = HelpdeskRequestStatus.InProgress };
+        };
+        Assert.Equal(HelpdeskRequestStatus.InProgress, (await scene.Service.GetAsync(scene.Id, Ct)).Value.Request.Status);
+        Assert.Equal(2, scene.Details);
+        Assert.Single(scene.Events);
+        Assert.Null(scene.Active);
+
+        scene.OnScope = () => scene.Scope = scene.Scope with
+        {
+            Status = scene.Scope.Status == HelpdeskRequestStatus.Received ? HelpdeskRequestStatus.InProgress : HelpdeskRequestStatus.Received,
+        };
+        Assert.Equal(HelpdeskRequestErrors.NotFound, (await scene.Service.GetAsync(scene.Id, Ct)).Error);
+        Assert.Equal(7, scene.Details);
+        Assert.Equal(2, scene.Events.Count);
+        Assert.Null(scene.Active);
+    }
+
+    [Fact]
+    public async Task A_permission_removed_before_reading_again_withholds_the_detail()
+    {
+        using var scene = new Scene();
+        scene.OnScope = () =>
+        {
+            scene.Allowed = false;
+            if (scene.ScopeReads == 1) scene.Scope = scene.Scope with { Status = HelpdeskRequestStatus.InProgress };
+        };
+        Assert.Equal(ErrorType.Forbidden, (await scene.Service.GetAsync(scene.Id, Ct)).Error.Type);
+        Assert.Equal(1, scene.Details);
+        Assert.Null(scene.Active);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -206,6 +243,7 @@ public sealed class PlatformHelpdeskDetailServiceTests
         public int ScopeReads { get; private set; }
         public int Details { get; private set; }
         public Action? OnRead { get; set; }
+        public Action? OnScope { get; set; }
         public MemoryStream? Stream { get; private set; }
         public StoredFileReadTarget Target { get; private set; }
         public StoredFileVariant Variant { get; private set; }
@@ -236,9 +274,11 @@ public sealed class PlatformHelpdeskDetailServiceTests
             {
                 [nameof(IHelpdeskRequestReader.FindScopeAsync)] = args => FindScope((Guid)args[0]!, null),
                 [nameof(IHelpdeskRequestReader.FindCaptureScopeAsync)] = args => FindScope((Guid)args[0]!, (Guid)args[1]!),
-                [nameof(IHelpdeskRequestReader.FindDetailAsync)] = _ =>
+                [nameof(IHelpdeskRequestReader.FindDetailAsync)] = args =>
                 {
                     Details++;
+                    // Como la consulta real: el detalle solo sale con el estado y la visibilidad que se autorizaron.
+                    if ((HelpdeskRequestScope)args[1]! != Scope) return Task.FromResult<HelpdeskRequestDetailResponse?>(null);
                     var item = new HelpdeskRequestListItemResponse(Id, "SOP-1", HelpdeskRequestType.Problem, "Título reservado",
                         Scope.Status, now, now, true, null);
                     OnRead?.Invoke();
@@ -264,7 +304,9 @@ public sealed class PlatformHelpdeskDetailServiceTests
             Assert.Equal(Id, id);
             ScopeReads++;
             var matches = fileId is null || (Linked && (fileId == First || fileId == Second));
-            return Task.FromResult<HelpdeskRequestAccessRow?>(matches ? new(Scope) : null);
+            var row = matches ? new HelpdeskRequestAccessRow(Scope) : null;
+            OnScope?.Invoke();
+            return Task.FromResult(row);
         }
 
         public Task<Result<StoredFileResponse>> OpenAsync(string use, StoredFileReadTarget target, StoredFileVariant variant, CancellationToken ct)

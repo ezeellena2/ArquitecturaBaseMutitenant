@@ -96,6 +96,59 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         Assert.Empty(jira.ReopenChecks);
     }
 
+    [Fact]
+    public async Task A_reopening_that_Jira_rejects_stops_in_sight_and_keeps_the_reply_until_it_is_resumed()
+    {
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var jira = new SimulatedJira(clock);
+        var notices = new HelpdeskNoticeRecorder();
+        using var installed = Host(clock, jira);
+        using var host = notices.Attach(installed);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Sin transición");
+        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower: false);
+        jira.Target = new(tenant, ticket.Id);
+        Assert.Equal(HttpStatusCode.Accepted, await ConfirmAsync(client, ticket.Id, ticket.Current, false));
+
+        // Una caída pasajera se vuelve a intentar sola.
+        jira.ReopenFailure = HelpdeskTicketOutcome.Unavailable;
+        await DeliverAsync(host.Services, jira.Target);
+        Assert.Equal("Pending", await StateAsync());
+        Assert.Equal(StoredInstant.Truncate(clock.GetUtcNow().UtcDateTime.AddMinutes(1)),
+            await ChangeAsync(row => row.NextAttemptAtUtc));
+
+        jira.ReopenFailure = HelpdeskTicketOutcome.Rejected;
+        var before = notices.Count(ticket.Id, owner.UserId);
+        await DeliverAsync(host.Services, jira.Target);
+        await DeliverAsync(host.Services, jira.Target);
+        Assert.Equal(2, jira.ReopenChecks.Count);
+        Assert.Equal("Stopped", await StateAsync());
+        Assert.Equal(before + 1, notices.Count(ticket.Id, owner.UserId));
+        Assert.Empty(jira.Comments);
+
+        // Plataforma corrige el tablero y reanuda: se reabre y sale el mismo texto, una vez.
+        jira.ReopenFailure = null;
+        Assert.True(await ChangeAsync(row => row.ResumeDelivery(clock.GetUtcNow().UtcDateTime)));
+        for (var turn = 0; turn < 3; turn++) await DeliverAsync(host.Services, jira.Target);
+        Assert.Contains("Todavía falla", Assert.Single(jira.Comments).Text, StringComparison.Ordinal);
+        Assert.Equal("Delivered", await StateAsync());
+
+        async Task<string?> StateAsync() =>
+            Assert.Single(await MessagesAsync(client, ticket.Id)).GetProperty("deliveryState").GetString();
+
+        async Task<T> ChangeAsync<T>(Func<HelpdeskRequest, T> change)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+            var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync<Result<T>>(async token =>
+                change((await services.GetRequiredService<IHelpdeskSyncRepository>().LockAsync(ticket.Id, token))!),
+                CommitPolicy.OnSuccess, Ct);
+            return result.Value;
+        }
+    }
+
     private WebApplicationFactory<Program> Host(FakeTimeProvider clock, SimulatedJira jira) =>
         factory.WithWebHostBuilder(builder =>
         {
@@ -180,11 +233,15 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         public HelpdeskTicketTarget Target { get; set; }
         public List<(Guid Id, string Text)> Comments { get; } = [];
         public List<Guid> ReopenChecks { get; } = [];
+        public HelpdeskTicketOutcome? ReopenFailure { get; set; }
+        private bool reopened;
 
         public Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, CancellationToken ct)
         {
             // El ticket ya se reabrió en Jira. El adaptador devuelve el estado que leyó, sin publicar otra transición.
             ReopenChecks.Add(messageId);
+            if (ReopenFailure is { } failure) return Task.FromResult(new HelpdeskTicketResult(failure));
+            reopened = true;
             return ReadAsync(target, jiraId, ct);
         }
 
@@ -205,7 +262,7 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
             Assert.Equal(Target, target);
             Assert.Equal("731", jiraId);
             return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, jiraId, "SOP-731",
-                clock.GetUtcNow().UtcDateTime, ReopenChecks.Count == 0 ? HelpdeskRequestStatus.Resolved : HelpdeskRequestStatus.InProgress));
+                clock.GetUtcNow().UtcDateTime, reopened ? HelpdeskRequestStatus.InProgress : HelpdeskRequestStatus.Resolved));
         }
 
         public Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)

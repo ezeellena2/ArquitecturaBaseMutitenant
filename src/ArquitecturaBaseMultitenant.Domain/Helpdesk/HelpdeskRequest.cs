@@ -247,7 +247,7 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         return true;
     }
 
-    /// <summary>Un 404 o la pérdida de permiso no prueban eliminación. Se conserva el último estado confirmado.</summary>
+    /// <summary>Un 404, la pérdida de permiso o un rechazo no prueban eliminación. Se conserva el último estado confirmado.</summary>
     public void MarkInaccessible()
     {
         if (JiraId is null || Status == HelpdeskRequestStatus.Deleted

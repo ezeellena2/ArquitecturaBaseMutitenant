@@ -73,7 +73,7 @@ Antes de acortar un plazo de conservación, tené en cuenta los pedidos existent
 
 ## Clasificación con IA
 
-La IA elige la prioridad y el componente con los que cada pedido nuevo llega a Jira. Nace apagada. Para encenderla:
+La IA elige la prioridad y el componente con los que cada pedido nuevo llega a Jira. Si tu proyecto de Jira usa uno solo de esos datos, elige ese. Nace apagada. Para encenderla:
 
 1. Conectá [Jira](/manual/plataforma/configuracion#conectar-jira) desde **Integraciones**.
 2. Conectá [OpenRouter](/manual/plataforma/configuracion#conectar-openrouter) desde la misma sección.
@@ -92,6 +92,7 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
 - Si alguno de los dos topes falta, está en cero o no alcanza, el pedido entra una sola vez sin clasificación automática. No hace falta reenviarlo.
 - Si Jira rechaza el pedido solo por la prioridad o el componente sugeridos, la aplicación vuelve a enviarlo una vez sin esos dos datos. Conserva el mismo pedido y no vuelve a pedirle una clasificación a la IA. Si el rechazo incluye otros motivos o no está claro qué pasó, revisá [la entrega en la bandeja de Soporte](/manual/plataforma/soporte#revisar-una-entrega-a-jira).
 - Cada pedido reserva el costo máximo posible, menos de un centavo de dólar con el modelo inicial. Una vez por día se reemplaza por lo que cobró OpenRouter. Por eso un presupuesto muy chico puede agotarse antes de gastarse. Si algún costo no se pudo leer, la tarea diaria de Soporte figura como **Parcial** en [Trabajos](/manual/plataforma/trabajos) y lo vuelve a intentar al día siguiente.
+- Si el proyecto de Jira no ofrece prioridades ni componentes, o pasa las 50 opciones en los dos, los pedidos salen sin clasificar y sin gasto. En **Clasificación con IA** aparece el motivo y **Nuevo pedido** deja de mostrar **Lo ordena**. Después de corregirlo en Jira, el aviso puede tardar hasta dos minutos en irse.
 - Si OpenRouter no responde o devuelve algo que no sirve, el pedido sale sin clasificar. La aplicación no insiste ni cambia de cuenta, de modelo o de proveedor.
 - Si OpenRouter deja sin respuesta tres pedidos seguidos, la clasificación se detiene cinco minutos para no demorar a los demás. Mientras tanto los pedidos salen sin clasificar. Después se prueba con uno y, si responde a tiempo, sigue sola. La pausa queda registrada en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema).
 - Si OpenRouter rechaza el pedido porque la clave no es válida, falta saldo, ningún proveedor admite la configuración o hay demasiadas consultas, no hay cargo y la reserva se devuelve enseguida. Salvo el exceso de consultas, el rechazo aparece en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema), con el origen de la organización que envió el pedido y la categoría `OpenRouterClassificationTransport`. Revisá la clave y el saldo de la cuenta.
@@ -113,6 +114,9 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 
 | Mensaje | Qué hacer |
 |---|---|
+| «El proyecto de Jira no ofrece prioridades ni componentes…» | En Jira, agregá el campo **Prioridad** al alta de problemas y de mejoras, o creá al menos un componente. |
+| «Jira ofrece más de 50 opciones…» | Dejá hasta 50 prioridades o hasta 50 componentes en el proyecto. |
+| «No pudimos leer qué opciones ofrece Jira…» | Probá la [conexión con Jira](/manual/plataforma/configuracion#conectar-jira). Si responde bien, pedile a quien administra la instalación que revise los tipos de pedido. |
 | Completá los dos importes. Para pausar, ingresá cero. | Completá el presupuesto que falta. Con un tope en cero se reciben los pedidos sin clasificarlos. |
 | Tiene que ser igual o mayor que «Después de cerrado». | Revisá ambos plazos. Por ejemplo, con 365 días después del cierre, elegí 365 o más en **Sin cambios**. |
 | «Otra persona cambió la configuración de Soporte mientras la editabas. Tus cambios siguen acá.» | Revisá tu borrador antes de elegir **Volver a leer**. Si tenés cambios pendientes, confirmá **Salir sin guardar** para cargar los valores vigentes. Volvé a aplicar solo los cambios necesarios. |
@@ -134,6 +138,7 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 - En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
 - En una instalación de prueba con Jira y OpenRouter simulados, conectá solo Jira y enviá un pedido. Tiene que llegar sin prioridad sugerida y **Nuevo pedido** no debe mostrar **Lo ordena**. Conectá OpenRouter sin cargar presupuestos y repetí: el resultado es el mismo. Cargá 1 y 5 dólares, volvé a entrar en **Nuevo pedido** y comprobá que aparezca **Lo ordena: La IA de la app**. Enviá un pedido privado que incluya un correo y un teléfono. En Jira debe quedar uno solo, con prioridad y componente. En lo que recibió OpenRouter no deben figurar el correo, el teléfono, tu nombre ni la organización. Repetí con «Mi clave es Prueba1 y falla https://ejemplo.com/a?b=1». No deben figurar la clave ni la dirección. Con «No me llega el código», el texto tiene que salir completo.
 - En la misma instalación, demorá la respuesta de OpenRouter y apagá Soporte en la organización mientras el pedido espera. Comprobá que no llegue a Jira. Volvé a encenderlo y verificá que llegue una sola vez.
+- En la misma instalación, sacá los componentes del Jira simulado y enviá un pedido. Tiene que llegar con prioridad y sin componente. Sacá también las prioridades, probá la conexión con Jira y volvé a los topes: debe aparecer el aviso. Comprobá que **Nuevo pedido** no muestre **Lo ordena** y que el pedido salga sin consultar a OpenRouter.
 - En la misma instalación, hacé que OpenRouter no responda y enviá cuatro pedidos, uno después de otro. Los tres primeros esperan un minuto. El cuarto tiene que salir enseguida y sin consultar a la IA.
 - En la misma instalación, clasificá un pedido, hacé que OpenRouter no informe su costo y ejecutá la tarea diaria de Soporte. Comprobá que figure como **Parcial**. Hacé que lo informe, repetila y verificá que figure como **Completada**.
 - En la misma instalación, hacé que OpenRouter responda que falta saldo y enviá un pedido. Debe llegar sin clasificar y la falla tiene que aparecer en **Incidentes**. Los presupuestos no deben quedar con un importe reservado por ese pedido.

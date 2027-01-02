@@ -18,6 +18,13 @@ Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave n
 4. Comprobá quién ve la bandeja. La migración `PlatformOperatorHelpdeskPermissions` da `platform.helpdesk.read` y `platform.helpdesk.manage` a cada operador que ya tiene `platform.operators.manage`, con su registro en Auditoría. Un operador inicial nuevo los recibe al crearse. Los demás los reciben desde su ficha. El permiso incluye los pedidos privados: quitáselo a quien no deba verlos. Una actualización posterior no lo vuelve a dar.
 5. Habilitá Soporte solo en las organizaciones que lo necesiten. Probá con datos ficticios. Para las pruebas automatizadas usá el cliente simulado y deshabilitá el consumidor que saldría al proveedor.
 
+Un proyecto nuevo del plan gratis, administrado por el equipo, sirve con estas condiciones:
+
+- **Campos del alta.** La aplicación envía título, descripción, tipo y etiquetas. Si otro campo es obligatorio, Jira rechaza el pedido y queda **Frenado** en la bandeja.
+- **Clasificación.** Hace falta que el alta de los dos tipos ofrezca entre 1 y 50 prioridades, o entre 1 y 50 componentes. Con uno de los dos datos alcanza. Un proyecto nuevo no tiene componentes y puede no mostrar la prioridad. Los [topes de Soporte](../manual/plataforma/soporte-topes.mdx#clasificación-con-ia) avisan si falta.
+- **Columnas.** Puede haber varias en curso, o ninguna. Al reabrir se usa la primera transición a una columna en curso y, si no hay, a una por hacer.
+- **Comentarios.** Pueden llevar formato. A la persona le llega solo el texto de los que empiezan con `#cliente`.
+
 | Clave | Valor esperado |
 | --- | --- |
 | `Helpdesk:Jira:BaseUrl` | Solo para la transición desde una instalación anterior. La conexión de Plataforma tiene prioridad. Una instalación con etiqueta y tipos de SOP puede arrancar sin esta dirección. |

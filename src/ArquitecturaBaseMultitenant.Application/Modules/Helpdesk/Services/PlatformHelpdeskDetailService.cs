@@ -25,8 +25,7 @@ internal sealed class PlatformHelpdeskDetailService(PlatformHelpdeskAccessGuard 
         OperationLog.RunAsync<PlatformHelpdeskRequestDetailResponse>(logger, clock, "PlatformHelpdeskGet", () =>
             ReadAsync<PlatformHelpdeskRequestDetailResponse>(id, null, async (ticket, scope) =>
             {
-                if (await requests.FindDetailAsync(id, scope, ct) is not { } detail)
-                    return HelpdeskRequestErrors.NotFound;
+                if (await requests.FindDetailAsync(id, scope, ct) is not { } detail) return null;
                 string? author = null;
                 if (scope.AuthorId is { } authorId)
                     author = (await names.FindAsync([authorId], ct)).GetValueOrDefault(authorId);
@@ -37,11 +36,14 @@ internal sealed class PlatformHelpdeskDetailService(PlatformHelpdeskAccessGuard 
 
     public Task<Result<StoredFileResponse>> CaptureAsync(Guid id, Guid fileId, StoredFileVariant variant, CancellationToken ct) =>
         OperationLog.RunAsync<StoredFileResponse>(logger, clock, "PlatformHelpdeskCapture", () =>
-            ReadAsync(id, fileId, (ticket, _) => files.OpenAsync(HelpdeskCapture.Use,
+            ReadAsync<StoredFileResponse>(id, fileId, async (ticket, _) => await files.OpenAsync(HelpdeskCapture.Use,
                 new StoredFileReadTarget(fileId, id, ticket.OrganizationId), variant, ct), ct));
 
+    // La entrega a Jira puede escribir el pedido justo entre la autorización y el detalle.
+    private const int ReadAttempts = 5;
+
     private async Task<Result<T>> ReadAsync<T>(Guid id, Guid? fileId,
-        Func<PlatformHelpdeskRequestResponse, HelpdeskRequestScope, Task<Result<T>>> read, CancellationToken ct)
+        Func<PlatformHelpdeskRequestResponse, HelpdeskRequestScope, Task<Result<T>?>> read, CancellationToken ct)
     {
         var actor = await access.CheckAsync(ct);
         if (actor.IsFailure) return actor.Error;
@@ -58,26 +60,43 @@ internal sealed class PlatformHelpdeskDetailService(PlatformHelpdeskAccessGuard 
         if (entered.IsFailure) return entered.Error.Type == ErrorType.NotFound ? HelpdeskRequestErrors.NotFound : entered.Error;
         using var lease = entered.Value;
         if (lease.OperatorId != actor.Value) return HelpdeskAccessGuard.Forbidden;
+        return await ReadEnteredAsync(ticket, fileId, actor.Value, read, ct);
+    }
+
+    // «read» devuelve nulo si el pedido cambió desde que se leyó su alcance. Se relee con la misma entrada ya registrada.
+    private async Task<Result<T>> ReadEnteredAsync<T>(PlatformHelpdeskRequestResponse ticket, Guid? fileId, Guid operatorId,
+        Func<PlatformHelpdeskRequestResponse, HelpdeskRequestScope, Task<Result<T>?>> read, CancellationToken ct)
+    {
+        var id = ticket.Id;
         Task<HelpdeskRequestAccessRow?> FindScopeAsync() => fileId is { } file
             ? requests.FindCaptureScopeAsync(id, file, ct)
             : requests.FindScopeAsync(id, ct);
-        if (await FindScopeAsync() is not { Scope: var scope }
-            || scope.TenantId != ticket.OrganizationId || (scope.Visibility == HelpdeskVisibility.Private) != ticket.IsPrivate)
-            return HelpdeskRequestErrors.NotFound;
-
-        var result = await read(ticket, scope);
+        HelpdeskRequestScope scope;
+        Result<T>? result;
+        var attempt = 0;
+        do
+        {
+            if (attempt > 0 && await CheckSameOperatorAsync() is { } lost) return lost;
+            if (await FindScopeAsync() is not { } row || row.Scope.TenantId != ticket.OrganizationId
+                || (row.Scope.Visibility == HelpdeskVisibility.Private) != ticket.IsPrivate)
+                return HelpdeskRequestErrors.NotFound;
+            scope = row.Scope;
+            result = await read(ticket, scope);
+        }
+        while (result is null && ++attempt < ReadAttempts);
+        if (result is null) return HelpdeskRequestErrors.NotFound;
         if (result.IsFailure) return result.Error;
         var transferred = false;
         try
         {
             // La retención retira primero la fila de la bandeja. La baja puede haber quitado al autor.
-            // Un avance de la entrega o del estado no cambia quién lo ve: se muestra lo leído y la pantalla se actualiza después.
+            // En Plataforma el estado y la entrega no deciden quién lo ve. Si avanzaron, se muestra lo leído: la bandeja no recibe
+            // avisos en vivo y lo nuevo aparece al volver a abrir el pedido.
             if (await tickets.FindAsync(id, ct) is not { } latest || latest.OrganizationId != ticket.OrganizationId
                 || latest.IsPrivate != ticket.IsPrivate
                 || await FindScopeAsync() is not { Scope: var reread } || reread with { Status = scope.Status } != scope)
                 return HelpdeskRequestErrors.NotFound;
-            var current = await access.CheckAsync(ct);
-            if (current.IsFailure || current.Value != actor.Value) return HelpdeskAccessGuard.Forbidden;
+            if (await CheckSameOperatorAsync() is { } revoked) return revoked;
             transferred = true;
             return result;
         }
@@ -85,6 +104,12 @@ internal sealed class PlatformHelpdeskDetailService(PlatformHelpdeskAccessGuard 
         {
             if (!transferred && result.Value is StoredFileResponse file)
                 await file.Content.DisposeAsync();
+        }
+
+        async Task<Error?> CheckSameOperatorAsync()
+        {
+            var current = await access.CheckAsync(ct);
+            return current.IsFailure || current.Value != operatorId ? HelpdeskAccessGuard.Forbidden : null;
         }
     }
 }

@@ -86,6 +86,26 @@ public sealed class HelpdeskRequestQueryServiceTests
     }
 
     [Fact]
+    public async Task A_status_change_between_the_authorization_and_the_detail_is_read_again_with_a_limit()
+    {
+        using var scene = new Scene();
+        var changes = 0;
+        scene.OnScope = () =>
+        {
+            if (++changes == 1) scene.Scope = scene.Scope with { Status = HelpdeskRequestStatus.InProgress };
+        };
+        Assert.Equal(HelpdeskRequestStatus.InProgress, (await scene.Service.GetAsync(scene.Id, Ct)).Value.Request.Status);
+        Assert.Equal(2, scene.Reads);
+
+        scene.OnScope = () => scene.Scope = scene.Scope with
+        {
+            Status = scene.Scope.Status == HelpdeskRequestStatus.Received ? HelpdeskRequestStatus.InProgress : HelpdeskRequestStatus.Received,
+        };
+        Assert.Equal(HelpdeskRequestErrors.NotFound, (await scene.Service.GetAsync(scene.Id, Ct)).Error);
+        Assert.Equal(7, scene.Reads);
+    }
+
+    [Fact]
     public async Task A_shared_request_closed_while_opening_is_no_longer_visible_to_a_colleague()
     {
         using var scene = new Scene();
@@ -203,6 +223,7 @@ public sealed class HelpdeskRequestQueryServiceTests
         public Guid Id { get; } = Guid.CreateVersion7();
         public HelpdeskRequestScope Scope { get; set; }
         public Action? OnRead { get; set; }
+        public Action? OnScope { get; set; }
         public uint Version { get; set; }
         public int Reads { get; private set; }
         public int Names { get; private set; }
@@ -218,7 +239,12 @@ public sealed class HelpdeskRequestQueryServiceTests
                 HelpdeskRequestStatus.Received, now, now, true, null);
             var reader = InterfaceStub.Of<IHelpdeskRequestReader>(new()
             {
-                [nameof(IHelpdeskRequestReader.FindScopeAsync)] = _ => Task.FromResult<HelpdeskRequestAccessRow?>(new(Scope)),
+                [nameof(IHelpdeskRequestReader.FindScopeAsync)] = _ =>
+                {
+                    var row = new HelpdeskRequestAccessRow(Scope);
+                    OnScope?.Invoke();
+                    return Task.FromResult<HelpdeskRequestAccessRow?>(row);
+                },
                 [nameof(IHelpdeskRequestReader.ListAsync)] = args =>
                 {
                     Own = (bool)args[2]!;
@@ -226,8 +252,8 @@ public sealed class HelpdeskRequestQueryServiceTests
                     var row = new HelpdeskRequestRow(item with { Unseen = OnlyUnseen }, Scope);
                     return Read(new HelpdeskRequestPageRow(new([row], null, false), 1, OnlyUnseen ? 2 : 0));
                 },
-                [nameof(IHelpdeskRequestReader.FindDetailAsync)] = _ => Read<HelpdeskRequestDetailResponse?>(
-                    new(item, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false)) { Version = Version }),
+                [nameof(IHelpdeskRequestReader.FindDetailAsync)] = args => Read<HelpdeskRequestDetailResponse?>((HelpdeskRequestScope)args[1]! != Scope ? null
+                    : new(item with { Status = Scope.Status }, "detalle", HelpdeskRequestOrigin.Web, null, [], new(false)) { Version = Version }),
                 [nameof(IHelpdeskRequestReader.ConversationAsync)] = _ => Task.FromResult<HelpdeskConversationStateRow?>(
                     new(Scope, item.Type, Version, HelpdeskDeliveryState.Delivered, true, true, false, null, null, null)),
                 [nameof(IHelpdeskRequestReader.FindTitleAsync)] = _ => Read<string?>(item.Title),

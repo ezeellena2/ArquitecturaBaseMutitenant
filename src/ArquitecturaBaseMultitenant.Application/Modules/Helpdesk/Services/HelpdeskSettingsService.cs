@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -16,7 +17,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Guarda los topes y el evento del operador en la misma transacción de Plataforma.</summary>
 internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IHelpdeskSettingsRepository repository,
     IUnitOfWork unitOfWork, IRequestValidator validator, PlatformSettingsAuditWriter audit, TimeProvider clock,
-    ILogger<HelpdeskSettingsService> logger, HelpdeskClassificationSettingsWriter? classification = null) : IHelpdeskSettingsService
+    ILogger<HelpdeskSettingsService> logger, HelpdeskClassificationSettingsWriter? classification = null,
+    IHelpdeskClassificationIssueReader? issues = null) : IHelpdeskSettingsService
 {
     public Task<Result<HelpdeskSettingsResponse>> GetAsync(CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskSettingsResponse>(logger, clock, "HelpdeskSettingsGet", async () =>
@@ -26,7 +28,8 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
             if (access.IsFailure) return access.Error;
             var settings = await reader.FindAsync(ct) ?? Response(HelpdeskSettings.Create());
             var current = await classification.PrepareAsync(access.Value, settings.Version, null, ct);
-            return current.IsSuccess ? WithBudgets(WithTools(settings), current.Value.After) : current.Error;
+            if (current.IsFailure) return current.Error;
+            return await DeliverAsync(access.Value, settings, current.Value.After, ct);
         });
 
     public Task<Result<HelpdeskSettingsResponse>> UpdateAsync(UpdateHelpdeskSettingsRequest request, CancellationToken ct) =>
@@ -80,11 +83,20 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
             // La versión la trae el guardado. Una segunda lectura podría devolver la edición de otro operador.
             if (saved.IsFailure) return saved.Error;
             if (classification is null) return WithTools(Response(saved.Value));
-            var delivery = await classification.AuthorizeAsync(ct, actor);
-            return delivery.IsSuccess ? WithBudgets(WithTools(Response(saved.Value)), budgets?.After) : delivery.Error;
+            return await DeliverAsync(actor!, Response(saved.Value), budgets?.After, ct);
         });
 
     private HelpdeskSettingsResponse WithTools(HelpdeskSettingsResponse settings) => settings with { VideoTools = reader.VideoTools };
+
+    // La consulta a Jira puede demorar: el permiso se comprueba después, al entregar.
+    private async Task<Result<HelpdeskSettingsResponse>> DeliverAsync(OpenRouterConnectionGuard.Actor actor,
+        HelpdeskSettingsResponse settings, HelpdeskClassificationSettingsRow? budgets, CancellationToken ct)
+    {
+        var active = budgets is { Daily.Amount: > 0, Monthly.Amount: > 0 };
+        var issue = active && issues is not null ? await issues.FindAsync(ct) : null;
+        var delivery = await classification!.AuthorizeAsync(ct, actor);
+        return delivery.IsSuccess ? WithBudgets(WithTools(settings), budgets) with { ClassificationIssue = issue } : delivery.Error;
+    }
 
     private static HelpdeskSettingsResponse WithBudgets(HelpdeskSettingsResponse settings, HelpdeskClassificationSettingsRow? budgets) =>
         settings with

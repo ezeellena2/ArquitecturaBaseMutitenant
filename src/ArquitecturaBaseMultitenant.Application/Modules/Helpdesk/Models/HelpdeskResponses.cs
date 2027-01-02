@@ -26,6 +26,9 @@ public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptur
     public string? ClassificationCurrency { get; init; }
     public Money? DailyClassificationBudget { get; init; }
     public Money? MonthlyClassificationBudget { get; init; }
+    /// <summary>Con los dos presupuestos cargados, por qué Jira no puede recibir la sugerencia. Ausente si puede.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HelpdeskClassificationIssue? ClassificationIssue { get; init; }
 }
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)

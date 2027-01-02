@@ -36,6 +36,7 @@ El TTL administra espacio; no sustituye la invalidación. Los responsables inval
 | Preferencias de organización, `t:…:settings` | 5 min | preferencias de organización | Configuración/nombre de organización |
 | Configuración no sensible de Plataforma, `p:settings` | 5 min | configuración de plataforma | PlatformSettingsService y seed |
 | Monedas, países, zonas, culturas y tipos fiscales, `p:ref:<catálogo>` | 1 h | referencias | ReferenceDataSeeder/DatabaseSeeder |
+| Por qué Jira no permite clasificar, `p:helpdesk:classification:<versión>` | 2 min | ninguna: la versión de la conexión va en la clave | Probar o renovar la conexión de Jira. Un cambio hecho en Jira se ve al vencer |
 | Versiones de documentos legales, `p:legal:versions` | 5 min | documentos legales (`p:legal:documents`) | PlatformLegalService y LegalDocumentSeeder (KAN-114); la vigencia se evalúa con TimeProvider en cada uso |
 | Aceptaciones legales de una persona, `u:…:legal:acceptances` | 5 min | aceptaciones legales de la cuenta (`u:…:legal:acceptances`) | LegalAcceptanceService y alta de cuenta (KAN-114); solo `LegalDocumentId` y `Version`, sin IP ni navegador |
 

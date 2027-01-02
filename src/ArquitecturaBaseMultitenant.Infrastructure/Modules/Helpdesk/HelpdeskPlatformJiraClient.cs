@@ -14,6 +14,9 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
     IJiraConnectionRepository connections, IPayloadProtector protector)
     : IHelpdeskTicketClient, IHelpdeskConversationClient, IHelpdeskInterventionClient, IHelpdeskJiraOptionsClient
 {
+    // La espera quien abre Nuevo pedido o los topes de Soporte.
+    private static readonly TimeSpan IssueTimeout = TimeSpan.FromSeconds(5);
+
     internal HelpdeskJiraSelectionReader Selections { get; } = new(options, clock, connections);
 
     private static readonly HelpdeskTicketResult Unavailable = new(HelpdeskTicketOutcome.Unavailable);
@@ -57,10 +60,34 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
             || Open(current, requirePlatform: true) is not { } client) return null;
         var version = current.Version;
         var list = await client.ReadOptionsAsync(issueType, expiresAtUtc, ct);
-        if (list is null) return null;
+        if (list is null || list.Issue is not null) return null;
         var result = new HelpdeskJiraSelection(target, revision, type, authorizationId, version, installation, issueType,
-            expiresAtUtc, list.Value.Priorities, list.Value.Components);
+            expiresAtUtc, list.Priorities, list.Components);
         return await Selections.IsCurrentAsync(result, target, revision, type, authorizationId, ct) ? result : null;
+    }
+
+    /// <summary>Un tipo de pedido que no se puede clasificar alcanza para avisar: al abrir el formulario todavía no se eligió.</summary>
+    internal async Task<HelpdeskClassificationIssue?> FindClassificationIssueAsync(CancellationToken ct)
+    {
+        using var timeout = new CancellationTokenSource(IssueTimeout, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, ct);
+        try
+        {
+            if (await OpenAsync(linked.Token, requirePlatform: true) is not { } client) return HelpdeskClassificationIssue.Unreadable;
+            var until = clock.GetUtcNow().UtcDateTime + IssueTimeout;
+            foreach (var type in Enum.GetValues<HelpdeskRequestType>())
+            {
+                if (Selections.IssueType(type) is not { } issueType
+                    || await client.ReadOptionsAsync(issueType, until, linked.Token, describe: false) is not { } options)
+                    return HelpdeskClassificationIssue.Unreadable;
+                if (options.Issue is { } issue) return issue;
+            }
+            return null;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return HelpdeskClassificationIssue.Unreadable;
+        }
     }
 
     internal async Task<JiraTicketClient?> OpenAsync(CancellationToken ct, bool requirePlatform = false) =>

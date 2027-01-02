@@ -273324,6 +273324,18 @@
           }
         }
       },
+      "HelpdeskClassificationIssue": {
+        "enum": [
+          "NoOptions",
+          "TooManyOptions",
+          "Unreadable",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
+      },
       "HelpdeskConfirmationHttpRequest": {
         "required": [
           "resolution"
@@ -274024,6 +274036,17 @@
               },
               {
                 "$ref": "#/components/schemas/Money"
+              }
+            ]
+          },
+          "classificationIssue": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Con los dos presupuestos cargados, por qué Jira no puede recibir la sugerencia. Ausente si puede.",
+                "$ref": "#/components/schemas/HelpdeskClassificationIssue"
               }
             ]
           }

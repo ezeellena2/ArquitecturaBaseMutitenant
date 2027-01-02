@@ -16,9 +16,14 @@ internal sealed partial class JiraTicketClient
     {
         if (string.IsNullOrWhiteSpace(item.Author?.AccountId)
             || Updated(item.Created) is not { } created || Updated(item.Updated) is not { } updated || updated < created
-            || item.Body is not { Type: "doc", Version: 1, Content: { Length: > 0 } blocks }) return false;
+            || item.Body is not { Type: "doc", Version: 1 } body) return false;
+        if (item.Author.AccountId != service)
+        {
+            comments.Add(new(item.Id!, Published(PlainText(body).Trim()), created, updated, null));
+            return true;
+        }
+        if (body.Content is not { Length: > 0 } blocks) return false;
 
-        const string marker = "#cliente";
         var lines = new List<string>();
         foreach (var block in blocks)
         {
@@ -27,25 +32,37 @@ internal sealed partial class JiraTicketClient
             if (nodes.Any(n => n is not { Type: "text", Text: not null } and not { Type: "hardBreak" })) return false;
             lines.Add(string.Concat(nodes.Select(n => n.Type == "hardBreak" ? "\n" : n.Text)));
         }
-        if (item.Author.AccountId == service)
+        var joins = item.Properties?.Where(property => property?.Key == JoinProperty).Take(2).ToArray();
+        if (joins is { Length: > 0 })
         {
-            var joins = item.Properties?.Where(property => property?.Key == JoinProperty).Take(2).ToArray();
-            if (joins is { Length: > 0 })
-            {
-                if (joins.Length != 1 || !TryReadJoin(joins[0].Value, out var messageId)) return false;
-                comments.Add(new(item.Id!, null, created, updated, messageId) { JoinReceipt = true });
-                return true;
-            }
-            if (TryReadLegacyMarker(lines[0], out var id))
-                comments.Add(new(item.Id!, null, created, updated, id));
+            if (joins.Length != 1 || !TryReadJoin(joins[0].Value, out var messageId)) return false;
+            comments.Add(new(item.Id!, null, created, updated, messageId) { JoinReceipt = true });
             return true;
         }
-
-        var text = string.Join('\n', lines);
-        var published = text.StartsWith(marker, StringComparison.Ordinal) && text.Length > marker.Length
-            && char.IsWhiteSpace(text[marker.Length]) ? text[marker.Length..].Trim() : null;
-        comments.Add(new(item.Id!, string.IsNullOrEmpty(published) ? null : published, created, updated, null));
+        if (TryReadLegacyMarker(lines[0], out var id))
+            comments.Add(new(item.Id!, null, created, updated, id));
         return true;
+    }
+
+    private static string? Published(string text)
+    {
+        const string marker = "#cliente";
+        if (!text.StartsWith(marker, StringComparison.Ordinal) || text.Length == marker.Length
+            || !char.IsWhiteSpace(text[marker.Length])) return null;
+        return text[marker.Length..].Trim() is { Length: > 0 } published ? published : null;
+    }
+
+    // El equipo escribe en Jira con listas, menciones, enlaces o imágenes. Se toma el texto y lo demás se omite: una nota
+    // interna con una mención no puede frenar el estado ni las respuestas del pedido.
+    private static string PlainText(Node node)
+    {
+        if (node.Type == "hardBreak") return "\n";
+        if (node.Text is { } text) return text;
+        if (node.Attrs.ValueKind == JsonValueKind.Object && node.Type is "mention" or "emoji" or "inlineCard"
+            && node.Attrs.TryGetProperty(node.Type == "inlineCard" ? "url" : "text", out var value))
+            return value.ToString();
+        var separator = node.Type is "paragraph" or "heading" or "codeBlock" ? "" : "\n";
+        return string.Join(separator, (node.Content ?? []).Select(PlainText));
     }
 
     private static bool TryReadLegacyMarker(string header, out Guid id)
@@ -68,5 +85,5 @@ internal sealed partial class JiraTicketClient
     private sealed record Comment(string? Id, Account? Author, string? Created, string? Updated, Node? Body,
         CommentProperty[]? Properties) : IRow;
     private sealed record CommentProperty(string? Key, JsonElement Value);
-    private sealed record Node(string? Type, int? Version, Node[]? Content, string? Text);
+    private sealed record Node(string? Type, int? Version, Node[]? Content, string? Text, JsonElement Attrs);
 }

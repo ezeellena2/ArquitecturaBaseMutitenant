@@ -35,7 +35,7 @@ public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests,
     [ProducesProblem(404)]
     [ProducesProblem(500)]
     public async Task<IActionResult> Limits(CancellationToken ct) =>
-        (await requests.GetLimitsAsync(ct)).ToActionResult(this);
+        (await requests.GetFormLimitsAsync(ct)).ToActionResult(this);
 
     [HttpGet("own-requests")]
     [HasPermission(Permissions.Helpdesk.Request)]
