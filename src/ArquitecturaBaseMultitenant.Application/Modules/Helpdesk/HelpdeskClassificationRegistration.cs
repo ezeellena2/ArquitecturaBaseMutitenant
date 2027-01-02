@@ -51,6 +51,7 @@ internal static class HelpdeskClassificationRegistration
         services.AddScoped<IPlatformClassificationBudget, PlatformClassificationBudgetGuard>();
         services.AddScoped<IHelpdeskClassificationCatalog, HelpdeskClassificationCatalogGuard>();
         services.AddScoped<IHelpdeskClassificationSource, HelpdeskClassificationGuard>();
+        services.AddSingleton<PlatformClassificationOutageGuard>();
         services.AddScoped<HelpdeskClassificationRequester>();
     }
 }

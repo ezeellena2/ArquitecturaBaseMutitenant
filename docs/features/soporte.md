@@ -30,6 +30,8 @@ Con Soporte instalado, el circuito está registrado y nace sin efecto. Se ofrece
 4. El pedido va a Jira una vez, con la sugerencia si es válida. Si falta algo, vence el minuto o falla la red, va sin clasificar. El turno espera a que la consulta suelte la conexión, así la referencia de un cargo se guarda aunque haya vencido el minuto. Si el módulo se apagó o la organización se suspendió antes de llamar a Jira, el pedido vuelve a quedar pendiente sin gastar un intento.
 5. La tarea diaria `helpdesk.daily` consulta el costo de cada respuesta en la cuenta y reemplaza la reserva. Libera las que vencieron sin usarse. Una llamada sin respuesta conserva el máximo hasta el cambio de período.
 
+Cada copia atiende dos turnos de Soporte a la vez. `PlatformClassificationOutageGuard` deja de consultar cinco minutos tras tres esperas vencidas seguidas y después prueba un solo pedido. Es un circuito propio porque los clientes HTTP comunes lo tienen apagado a propósito ([ADR 0077](../decisions/0077-patrones-transversales-pre-e18.md)): ahí cada organización puede tener su cuenta, y acá la cuenta es una sola, de Plataforma.
+
 El modelo, el proveedor, los tamaños y los precios máximos son `Helpdesk:Classification:*` ([despliegue](../despliegue/ia.md#la-clasificación-de-soporte)). `HelpdeskInstalledClassificationTests` recorre la aplicación instalada con la red simulada y `HelpdeskInstalledPortsTests` falla si un puerto de Soporte queda sin registrar.
 
 ## Pedidos parecidos y seguimiento

@@ -4,9 +4,11 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 using ArquitecturaBaseMultitenant.Application.UnitTests.Services.OpenRouter;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
 
@@ -172,7 +174,8 @@ public sealed class PlatformRequestClassifierTests
             };
         });
         var requester = new HelpdeskClassificationRequester(new Source(target, grant.AuthorizationId),
-            new PlatformRequestClassifier(transport), store.Clock, bank.Replica());
+            new PlatformRequestClassifier(transport), store.Clock, bank.Replica(),
+            new(store.Clock, NullLogger<PlatformClassificationOutageGuard>.Instance));
         var tickets = new List<RequestClassification?>();
 
         var result = await requester.CreateAsync(draft, (choice, token) =>

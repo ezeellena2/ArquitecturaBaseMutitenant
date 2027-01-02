@@ -3,12 +3,14 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Structured
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Solo en el alta inicial. La clasificación opcional no reintenta el envío ni decide el permiso de entregar.</summary>
 internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSource source,
-    IRequestClassifier classifier, TimeProvider clock, IPlatformClassificationBudget? budget)
+    IRequestClassifier classifier, TimeProvider clock, IPlatformClassificationBudget? budget,
+    PlatformClassificationOutageGuard outage)
 {
     internal async Task<HelpdeskTicketResult> CreateAsync(HelpdeskTicketDraft draft,
         Func<RequestClassification?, CancellationToken, Task<HelpdeskTicketResult>> issue, CancellationToken ct)
@@ -20,7 +22,7 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         if (Blocked(initial, draft.Target) is { } early) return early;
 
         var input = Prepare(draft, initial!);
-        var choice = input is null || budget is null ? null : await ClassifyAsync(initial!, input, budget, ct);
+        var choice = input is null || budget is null || !outage.TryEnter() ? null : await ClassifyAsync(initial!, input, budget, ct);
         ct.ThrowIfCancellationRequested();
         var latest = await source.ReadAsync(draft.Target, ct);
         ct.ThrowIfCancellationRequested();
@@ -66,6 +68,9 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         && current.Target == original.Target && current.AuthorizationId == original.AuthorizationId
         && input.Priorities.SequenceEqual(current.Priorities) && input.Components.SequenceEqual(current.Components);
 
+    private static bool Offered(RequestClassificationInput input, RequestClassification? choice) =>
+        choice is not null && input.Priorities.Any(p => p.Id == choice.PriorityId) && input.Components.Any(c => c.Id == choice.ComponentId);
+
     private async Task<RequestClassification?> ClassifyAsync(HelpdeskClassificationAccess original,
         RequestClassificationInput input, IPlatformClassificationBudget platform, CancellationToken ct)
     {
@@ -98,13 +103,11 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
             // guardando la referencia de un cargo. Ese guardado tiene su propio plazo.
             var answer = await classifier.ClassifyAsync(input, BeforeAttemptAsync, token);
             if (token.IsCancellationRequested || authorized is not { } permit || answer.IsFailure) return null;
-            var choice = answer.Value;
-            if (choice is null || !input.Priorities.Any(p => p.Id == choice.PriorityId)
-                || !input.Components.Any(c => c.Id == choice.ComponentId)) return null;
+            if (!Offered(input, answer.Value)) return null;
             var target = original.Target;
             var current = await platform.CanDeliverAsync(target.OrganizationId, target.RequestId, original.AuthorizationId,
                 permit, token);
-            return current && !token.IsCancellationRequested ? choice : null;
+            return current && !token.IsCancellationRequested ? answer.Value : null;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
         catch (Exception ex) when (DatabaseFailure.IsTransient(ex)
@@ -112,6 +115,8 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         { return null; }
         finally
         {
+            // Solo cuenta lo que llegó a salir. Una cancelación de quien espera no dice nada del proveedor.
+            if (authorized is { Started: true } && !ct.IsCancellationRequested) outage.Record(timeout.IsCancellationRequested);
             await linked.CancelAsync();
         }
     }
