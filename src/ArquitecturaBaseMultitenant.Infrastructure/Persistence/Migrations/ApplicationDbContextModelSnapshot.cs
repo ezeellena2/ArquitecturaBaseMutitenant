@@ -2882,6 +2882,60 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("OrganizationBrands", "tenant");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Branding.OrganizationBrandImage", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CurrentFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("CurrentHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CurrentTone")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CurrentWidth")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PreviousFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PreviousHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PreviousTone")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PreviousWidth")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "CurrentFileId");
+
+                    b.HasIndex("TenantId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("IX_OrganizationBrandImages_TenantId_Kind");
+
+                    b.HasIndex("TenantId", "PreviousFileId");
+
+                    b.ToTable("OrganizationBrandImages", "tenant");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Branding.OrganizationBrandRevision", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -7631,6 +7685,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<string>("LogoContentType")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("LogoImageId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -14891,6 +14948,25 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Branding.OrganizationBrandImage", b =>
+                {
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CurrentFileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ArquitecturaBaseMultitenant.Domain.Files.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PreviousFileId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Branding.OrganizationBrandRevision", b =>

@@ -186,7 +186,7 @@ flowchart TD
 | `POST /api/organization/public-page/publish` · `POST /api/organization/public-page/unpublish` | `publicpage.manage` | publicar y despublicar |
 
 - La dirección se valida con `TenantSlug` y se consulta con `GET /api/public-site/slug-availability`; reservada da `Tenancy.TenantSlug.Reserved` y tomada, `Tenancy.TenantSlug.Taken` (también si dos chocan en el índice único).
-- El logo se valida por firma y tamaño (`PublicPage.MaximumLogoBytes`) y se guarda como bytes; nunca una URL. Los demás límites y textos están en `PublicPageErrors` (`PublicSite.PublicPage.*`).
+- El logo se ve acá y se cambia en [Marca](marca.md#logo-e-ícono), con `settings.manage`. Un pedido que todavía lo mande recibe `PublicSite.PublicPage.LogoMoved`. Una página nueva copia el logo vigente. Los demás límites y textos están en `PublicPageErrors` (`PublicSite.PublicPage.*`).
 - Publicar registra `PublishedAtUtc` la primera vez y después de cada retiro. Una página despublicada por Plataforma no se vuelve a publicar hasta que la habilite: 409 `PublicSite.PublicPage.PublishBlocked`.
 - Inicio muestra la página en borrador o despublicada a quien tiene `publicpage.manage` (`PublicPagePendingItems`). Lo que ve el visitante está en [sitio público](sitio-publico.md).
 

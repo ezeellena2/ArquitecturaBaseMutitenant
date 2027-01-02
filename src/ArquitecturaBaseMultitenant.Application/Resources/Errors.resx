@@ -268,4 +268,11 @@
   <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>Usaste tus consultas de hoy.</value></data>
   <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>La organización llegó al tope de consultas de este mes.</value></data>
   <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>No se pudo recibir la pregunta. Probá en un rato.</value></data>
+  <data name="Branding.Image.Invalid" xml:space="preserve"><value>La imagen no sirve. Revisá el formato y el tamaño.</value></data>
+  <data name="Branding.Image.TooLarge" xml:space="preserve"><value>La imagen es muy pesada. Probá con una de hasta 1 MB.</value></data>
+  <data name="Branding.Image.PreviousMissing" xml:space="preserve"><value>Ya no hay una imagen anterior.</value></data>
+  <data name="Branding.Image.NotFound" xml:space="preserve"><value>No se encontró la imagen.</value></data>
+  <data name="Branding.Image.UploadBusy" xml:space="preserve"><value>Ya estás subiendo una imagen. Esperá a que termine.</value></data>
+  <data name="Branding.Image.UploadQueueFull" xml:space="preserve"><value>Hay muchas imágenes subiendo a la vez. Probá de nuevo en unos segundos.</value></data>
+  <data name="PublicSite.PublicPage.LogoMoved" xml:space="preserve"><value>El logo ahora se cambia en Marca. Recargá la página.</value></data>
 </root>

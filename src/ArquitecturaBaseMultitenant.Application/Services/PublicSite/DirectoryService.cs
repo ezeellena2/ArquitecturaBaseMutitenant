@@ -10,7 +10,8 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.PublicSite;
 
-internal sealed class DirectoryService(IDirectoryReader directory, IRequestValidator validator,
+/// <summary>Lista el directorio y entrega el logo de una organización publicada.</summary>
+internal sealed class DirectoryService(IDirectoryReader directory, PublicBrandResolver brands, IRequestValidator validator,
     TimeProvider timeProvider, ILogger<DirectoryService> logger) : IDirectoryService
 {
     public Task<Result<PagedResult<DirectoryEntryRow>>> ListAsync(ListDirectoryRequest request,
@@ -27,7 +28,7 @@ internal sealed class DirectoryService(IDirectoryReader directory, IRequestValid
     public Task<Result<PublicSiteLogoResponse>> GetLogoAsync(string slug, CancellationToken cancellationToken) =>
         OperationLog.RunAsync<PublicSiteLogoResponse>(logger, timeProvider, "GetDirectoryLogo", async () =>
         {
-            var logo = await directory.FindLogoAsync(slug, cancellationToken);
+            var logo = await brands.OpenLogoAsync(await directory.FindLogoAsync(slug, cancellationToken), cancellationToken);
             return logo is null ? PublicPageErrors.NotFound : logo;
         });
 }

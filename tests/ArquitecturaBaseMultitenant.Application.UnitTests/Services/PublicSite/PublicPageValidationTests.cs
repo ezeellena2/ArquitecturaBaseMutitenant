@@ -25,8 +25,6 @@ public sealed class PublicPageValidationTests
             Name = " ",
             ContactEmail = "no-es-un-correo",
             Website = "ftp://delta.example.test",
-            LogoBase64 = "no es base64",
-            LogoContentType = "image/gif",
         }, Ct);
         var errors = invalid.Errors.ToLookup(error => RequestValidator.ToFieldName(error.PropertyName),
             error => error.ErrorMessage);
@@ -35,13 +33,11 @@ public sealed class PublicPageValidationTests
         Assert.Equal([ValidationTexts.Required], errors["name"]);
         Assert.Equal([ValidationTexts.EmailInvalid], errors["contactEmail"]);
         Assert.Equal([ValidationTexts.WebsiteInvalid], errors["website"]);
-        Assert.Equal([ValidationTexts.LogoInvalid], errors["logoBase64"]);
-        Assert.Equal([ValidationTexts.LogoInvalid], errors["logoContentType"]);
         Assert.DoesNotContain(invalid.Errors, error => error.ErrorMessage == ValidationTexts.PageInvalid);
     }
 
     [Fact]
-    public async Task Lengths_use_the_common_message_and_removing_the_logo_excludes_uploading_one()
+    public async Task Lengths_use_the_common_message()
     {
         var validator = new UpdatePublicPageRequestValidator();
 
@@ -51,9 +47,6 @@ public sealed class PublicPageValidationTests
             Description = new string('d', TextLimits.Description + 1),
             ContactPhoneNumber = new string('1', TextLimits.PhoneNumber + 1),
             Address = new string('a', TextLimits.Description + 1),
-            RemoveLogo = true,
-            LogoBase64 = "iVBORw0KGgo=",
-            LogoContentType = "image/png",
             Version = null,
         }, Ct);
         var errors = invalid.Errors.ToLookup(error => RequestValidator.ToFieldName(error.PropertyName),
@@ -64,7 +57,6 @@ public sealed class PublicPageValidationTests
         Assert.All(new[] { "description", "contactPhoneNumber", "address" }, field =>
             Assert.StartsWith(ValidationTexts.MaxLength[..ValidationTexts.MaxLength.IndexOf('{', StringComparison.Ordinal)],
                 Assert.Single(errors[field]), StringComparison.Ordinal));
-        Assert.Equal([ValidationTexts.LogoRemoveConflict], errors["logoBase64"]);
         Assert.Equal([ValidationTexts.Required], errors["version"]);
     }
 

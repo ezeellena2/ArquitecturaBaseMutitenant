@@ -1,8 +1,10 @@
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
-internal sealed record FormPdfRecord(FormPdfDesign Design, FormPdfOrganization? Organization, string Number, DateTime SubmittedAtUtc,
+/// <summary>Una respuesta con su diseño y su membrete, lista para armar el PDF en cada idioma.</summary>
+internal sealed record FormPdfRecord(FormPdfDesign Design, OrganizationLetterhead? Organization, string Number, DateTime SubmittedAtUtc,
     string TimeZoneId, IReadOnlyList<FormDraftQuestion> Questions, IReadOnlyDictionary<Guid, FormRecordValueResponse?> Values,
     IReadOnlyDictionary<Guid, FormRecordCatalogSummaryRow> Catalogs, string? Approver)
 {
@@ -11,12 +13,7 @@ internal sealed record FormPdfRecord(FormPdfDesign Design, FormPdfOrganization? 
     public override string ToString() => nameof(FormPdfRecord);
 }
 
-public sealed record FormPdfOrganization(string Name, byte[]? Logo, string? LogoType, string? Contact)
-{
-    public override string ToString() => nameof(FormPdfOrganization);
-}
-
-public sealed record FormPdfContent(string Title, string? Subtitle, FormPdfDesign Design, FormPdfOrganization? Organization,
+public sealed record FormPdfContent(string Title, string? Subtitle, FormPdfDesign Design, OrganizationLetterhead? Organization,
     IReadOnlyList<FormPdfContentSection> Sections, string? Approver)
 {
     public override string ToString() => nameof(FormPdfContent);

@@ -2333,6 +2333,36 @@
       ]
     },
     {
+      "id": "brand.image.remove",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "requirement": {
+        "kind": "organization",
+        "permission": "settings.manage"
+      },
+      "saveRoute": "DELETE api/organization/brand/images/{kind}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.brand",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un programa no puede subir el reemplazo y dejar\u00EDa a la organizaci\u00F3n sin logo."
+        }
+      ]
+    },
+    {
       "id": "catalogoptions.edit",
       "version": 1,
       "kind": "edit",

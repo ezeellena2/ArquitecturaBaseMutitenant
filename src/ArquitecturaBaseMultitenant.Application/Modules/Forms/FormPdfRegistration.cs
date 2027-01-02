@@ -7,13 +7,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms;
 
+/// <summary>Registra el diseño, el armado y la descarga del PDF de las respuestas.</summary>
 internal static class FormPdfRegistration
 {
     internal static void AddFormPdfServices(this IServiceCollection services)
     {
         services.AddScoped<IFormPdfDesignService, FormPdfDesignService>();
         services.AddScoped<IFormRecordPdfService, FormRecordPdfService>();
-        services.AddScoped<FormPdfOrganizationBuilder>();
         services.AddScoped<FormPdfPreviewIssuer>();
         services.AddScoped<FormPdfIssuer>();
         services.AddScoped<FormPdfRecordBuilder>();

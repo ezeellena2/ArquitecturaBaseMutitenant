@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 
+/// <summary>Guarda la página de la organización activa con el control de versión de quien edita.</summary>
 internal sealed class PublicPageRepository(ApplicationDbContext context, ITenantContext tenantContext)
     : IPublicPageRepository
 {
@@ -18,6 +19,13 @@ internal sealed class PublicPageRepository(ApplicationDbContext context, ITenant
         if (page is not null)
             context.Entry(page).Property(candidate => candidate.Version).OriginalValue = expectedVersion;
         return page;
+    }
+
+    public Task<PublicPage?> FindAsync(CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenantContext.RequiredTenantId;
+        return context.PublicPages.SingleOrDefaultAsync(row => row.BusinessTenantId == tenantId, cancellationToken);
     }
 
     public void Add(PublicPage page)

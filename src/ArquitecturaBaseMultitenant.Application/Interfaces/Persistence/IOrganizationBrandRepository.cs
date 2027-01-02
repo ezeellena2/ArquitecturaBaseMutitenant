@@ -9,4 +9,10 @@ public interface IOrganizationBrandRepository
     void Add(OrganizationBrand brand);
     Task SaveRevisionAsync(OrganizationBrand brand, Guid? userId, Guid? integrationCredentialId,
         DateTime atUtc, CancellationToken cancellationToken);
+
+    /// <summary>Toma el turno de las imágenes de la organización y devuelve el logo puesto: la página nueva lo copia.</summary>
+    Task<Guid?> LockLogoAsync(CancellationToken cancellationToken);
+
+    Task<OrganizationBrandImage?> GetImageAsync(BrandImageKind kind, CancellationToken cancellationToken);
+    void Add(OrganizationBrandImage image);
 }

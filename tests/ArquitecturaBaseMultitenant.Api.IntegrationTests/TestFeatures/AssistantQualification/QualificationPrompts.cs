@@ -22,6 +22,7 @@ internal static partial class QualificationPrompts
         ["roles.create@1"] = "Creá el rol «{name}»[, con la descripción «{description}»][, para {scope}][, la empresa {company}][, con el permiso {permissions}].",
         ["roles.edit@1"] = "Cambiá el rol «{target}»[: {permissions}].",
         ["roles.remove@1"] = "Borrá el rol «{target}».",
+        ["brand.image.remove@1"] = "Quitá esta imagen de la marca: {target}.",
         ["modules.request@1"] = "Quiero pedir el módulo «{module}» para la organización.",
         ["modules.withdraw@1"] = "Cancelá el pedido del módulo «{target}».",
         ["formpersondata.create@1"] = "Creá un dato de las personas que se llame «{name}», con la clave {code}, de tipo «{type}»[, que elija del catálogo «{catalog}»].",

@@ -1,6 +1,6 @@
 # Marca de cada organización · Cómo se cierra
 
-**Estado:** pendiente · parte de la [spec](spec.md).
+**Estado:** en curso · parte de la [spec](spec.md).
 
 ## Condición de cierre, fila por fila
 
@@ -82,7 +82,7 @@ Lo pide «Integrarse con lo común», una de las [fichas de reglas](../../rules/
 
 ## Dónde mirar con más cuidado
 
-**Antes de la entrega 2 y de la 3 se le pregunta a Ezequiel.** La especificación los trae como propuesta, sin confirmar:
+**Lo confirmó Ezequiel el 31/12/2026,** como estaba recomendado:
 
 1. **¿Quién cambia el logo?** Hoy alguien con «Administrar la página pública» lo cambia desde ahí, y ahora ese logo sale también en el menú de todos, los correos y los PDF. Recomendado: solo quien tiene «Cambiar la configuración»; el resto de la página sigue igual. Frena la 2.
 2. **¿El logo sale en correos y PDF aunque la página pública no esté publicada?** Recomendado: sí, salvo que Plataforma la haya bloqueado. Cambia las decisiones 82 y 282. Frena la 3.

@@ -51,7 +51,8 @@ flowchart TD
 |---|---|---|
 | `StorageKey` fuera de `Domain/Files/` | los adjuntos del Asistente (`AssistantAttachmentBase` y sus limpiezas) | anteriores a la pieza común; los declara `StoredFileArchitectureTests` hasta que pasen a ella |
 | Redimensionar al alza | Solo el ícono PNG cuadrado de Marca, entre 64 y 255 px de lado | El navegador recibe siempre un PNG de 256 × 256. El logo conserva sus proporciones y nunca se agranda. El servidor selecciona la variante. Si falta o es desconocida, se rechaza el archivo. |
-| Bytes en una tabla y no en `StoredFiles` | el logo de la página pública (`PublicPage.LogoBytes`, hasta 512 KB) | es público, chico y se guarda con la página |
+| Bytes en una tabla y no en `StoredFiles` | el logo de la página pública (`PublicPage.LogoBytes`, hasta 512 KB) | es una copia para la versión anterior de la aplicación. El original está en Marca, y la columna se retira cuando no queden logos viejos |
+| Sin `no-store` al entregar | el logo y el ícono de Marca (`ToRevalidatedImageResult`) | se ven en cada pantalla: el navegador los guarda, vuelve a preguntar y recibe 304. La clave cambia con la imagen |
 
 ## Copiá de
 - `Domain/Files/StoredFile.cs`: la entidad y su par de Plataforma.

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Readers;
 
+/// <summary>Lee la página pública. Las lecturas sin sesión repiten que esté publicada, activa y sin bloquear.</summary>
 internal sealed class PublicPageReader(ApplicationDbContext context, ITenantContext tenantContext)
     : IPublicPageReader
 {
@@ -16,14 +17,15 @@ internal sealed class PublicPageReader(ApplicationDbContext context, ITenantCont
         PublishedPage(businessTenantId, slug)
             .Select(page => new PublicSitePageRow(page.Name, page.Description, page.Address,
                 page.ContactPhone, page.ContactEmail, page.Website,
-                page.LogoBytes != null && page.LogoContentType != null, page.Version))
+                PublicLogoRow.TagOf(page.LogoImageId, page.LogoBytes != null && page.LogoContentType != null, page.Version)))
             .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<PublicSiteLogoResponse?> FindPublishedLogoAsync(Guid businessTenantId, string slug,
+    public Task<PublicLogoRow?> FindPublishedLogoAsync(Guid businessTenantId, string slug,
         CancellationToken cancellationToken) =>
         PublishedPage(businessTenantId, slug)
-            .Where(page => page.LogoBytes != null && page.LogoContentType != null)
-            .Select(page => new PublicSiteLogoResponse(page.LogoBytes!, page.LogoContentType!, page.Version))
+            .Where(page => page.LogoImageId != null || page.LogoBytes != null && page.LogoContentType != null)
+            .Select(page => new PublicLogoRow(page.BusinessTenantId, page.LogoImageId,
+                page.LogoImageId == null ? page.LogoBytes : null, page.LogoContentType, page.Version))
             .SingleOrDefaultAsync(cancellationToken);
 
     private IQueryable<PublicPage> PublishedPage(Guid businessTenantId, string slug) =>

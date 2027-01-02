@@ -32,7 +32,7 @@ public sealed class PublicSiteTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = await response.Content.ReadFromJsonAsync<JsonDocument>(Ct);
         var page = json!.RootElement;
-        Assert.Equal(new[] { "address", "description", "email", "logoUrl", "name", "phone", "slug", "website" },
+        Assert.Equal(new[] { "address", "brand", "description", "email", "logoUrl", "name", "phone", "slug", "website" },
             page.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(site.Tenant.Slug, page.GetProperty("slug").GetString());
         Assert.Equal(site.Tenant.Name, page.GetProperty("name").GetString());

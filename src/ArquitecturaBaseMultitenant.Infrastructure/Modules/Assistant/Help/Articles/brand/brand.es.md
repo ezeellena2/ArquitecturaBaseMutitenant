@@ -6,4 +6,6 @@
 
 Si elegís amarillo, los botones pueden mantenerlo con texto oscuro. Los enlaces sobre blanco necesitan un tono más oscuro para que se lean. Cuando se parecen al texto, van subrayados. En «Volver atrás» podés recuperar los colores y la letra de una versión anterior o los originales.
 
-El logo sigue en Administración › Página pública, en «Subir imagen». Cambialo desde la aplicación para conservar la calidad y la transparencia. El logo y el ícono no se cambian por chat.
+Para el logo, en Administración › Marca tocá «Subir logo»: PNG, JPEG o WebP, hasta 1 MB. Para el ícono, «Subir ícono»: un PNG cuadrado, desde 64 píxeles. Se guardan en el momento y los ven todos. Con «Volver al anterior» recuperás el que había. Los cambia quien tiene «Cambiar la configuración», también si antes se hacía desde Página pública. Por chat no se cambian, porque la foto pierde calidad y el fondo transparente.
+
+Los clientes ven la marca en la página pública, si está publicada, en los correos de las reglas y en los PDF que usan «El de la marca». Lo que ya se mandó sigue igual. Si Plataforma bloqueó la página, afuera queda solo el nombre.

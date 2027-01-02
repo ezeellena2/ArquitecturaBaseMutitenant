@@ -77,9 +77,9 @@ public static class ValidationTexts
 
     public static string WebsiteInvalid => Get(nameof(WebsiteInvalid));
 
-    public static string LogoInvalid => Get(nameof(LogoInvalid));
+    public static string BrandLogoInvalid => Get(nameof(BrandLogoInvalid));
 
-    public static string LogoRemoveConflict => Get(nameof(LogoRemoveConflict));
+    public static string BrandIconInvalid => Get(nameof(BrandIconInvalid));
 
     public static string ReportDimensionUnknown => Get(nameof(ReportDimensionUnknown));
 

@@ -130,4 +130,10 @@
   <data name="Action.tenants.close@1.Area" xml:space="preserve"><value>Platform</value></data>
   <data name="Action.tenants.close@1.CatalogDescription" xml:space="preserve"><value>Prepares the closure of a suspended organization.</value></data>
   <data name="Action.tenants.close@1.Effect" xml:space="preserve"><value>It cannot be undone: nobody can enter again and its data is kept until it is purged.</value></data>
+  <data name="Action.brand.image.remove@1.Name" xml:space="preserve"><value>Remove the logo or icon</value></data>
+  <data name="Action.brand.image.remove@1.Description" xml:space="preserve"><value>Target “Logo” or “Icon”, whichever is in use. Opens Brand to confirm while seeing the image. It can be recovered. Uploading another one is done on screen.</value></data>
+  <data name="Action.brand.image.remove@1.Example" xml:space="preserve"><value>Remove the logo.</value></data>
+  <data name="Action.brand.image.remove@1.Target.Logo" xml:space="preserve"><value>Logo</value></data>
+  <data name="Action.brand.image.remove@1.Target.Icon" xml:space="preserve"><value>Icon</value></data>
+  <data name="Action.brand.image.remove@1.McpExclusion" xml:space="preserve"><value>A program cannot upload the replacement and would leave the organization without a logo.</value></data>
 </root>

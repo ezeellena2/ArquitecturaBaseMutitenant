@@ -12,6 +12,21 @@ public sealed record UpdateOrganizationBrandHttpRequest(
     public override string ToString() => nameof(UpdateOrganizationBrandHttpRequest);
 }
 
+/// <summary>El archivo de la imagen y la versión que estaba viendo quien la sube.</summary>
+public sealed class UploadBrandImageHttpRequest
+{
+    public IFormFile? File { get; init; }
+
+    public uint? Version { get; init; }
+
+    public override string ToString() => nameof(UploadBrandImageHttpRequest);
+}
+
+public sealed record RestoreBrandImageHttpRequest(uint? Version)
+{
+    public override string ToString() => nameof(RestoreBrandImageHttpRequest);
+}
+
 /// <summary>Los códigos deben llegar completos en <c>#RRGGBB</c> para que solo <c>null</c> signifique «Automático».
 /// Una cadena vacía o con espacios no equivale a quitar el color.</summary>
 public sealed record BrandColorsHttpInput(

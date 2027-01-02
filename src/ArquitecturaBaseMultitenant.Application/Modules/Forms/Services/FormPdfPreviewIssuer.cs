@@ -4,12 +4,14 @@ using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Resources;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
-internal sealed class FormPdfPreviewIssuer(IFormPdfRenderer renderer, FormPdfOrganizationBuilder organizations,
+/// <summary>Arma el PDF de ejemplo de un diseño sin guardar nada.</summary>
+internal sealed class FormPdfPreviewIssuer(IFormPdfRenderer renderer, OrganizationLetterheadBuilder organizations,
     ITenantSettingsReader settings, DisplayFormatter formatter, TimeProvider clock)
 {
     public async Task<StoredFileResponse> IssueAsync(FormPdfDesign design, IReadOnlyList<FormDraftQuestion> questions, CancellationToken ct)
@@ -21,7 +23,7 @@ internal sealed class FormPdfPreviewIssuer(IFormPdfRenderer renderer, FormPdfOrg
         var sections = FormPdfFieldsPolicy.Sections(design, questions);
         var sample = FormsTexts.Get("Pdf.Example", culture.Profile);
         var example = new FormPdfContent(design.Name, sample + " · " + formatter.FormatInstant(clock.GetUtcNow().UtcDateTime, culture),
-            design, design.IncludeOrganizationHeader ? organization : null,
+            FormPdfDesignPolicy.WithBrandColor(design, organization), design.IncludeOrganizationHeader ? organization : null,
             [.. sections.Select(section => new FormPdfContentSection(section.Title, [.. section.Questions
                 .Select(question => Field(question, questions, sample, culture))]))],
             design.IncludeApprover ? DisplayFormatter.FormatResource(FormsTexts.Get("Pdf.ApprovedBy", culture.Profile), culture.Profile, sample) : null);

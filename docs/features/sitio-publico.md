@@ -28,11 +28,11 @@ flowchart TD
 
 | Ruta | Acceso | Responde |
 |---|---|---|
-| `GET /api/public-site` | `[PublicSite][AllowAnonymous]` | `slug`, `name`, `description`, `logoUrl`, `address`, `phone` (E.164), `email` y `website`; lo no cargado va en `null` |
-| `GET /api/public-site/logo` | `[PublicSite][AllowAnonymous]` | los bytes PNG, JPEG o WebP guardados |
+| `GET /api/public-site` | `[PublicSite][AllowAnonymous]` | `slug`, `name`, `description`, `logoUrl`, `address`, `phone` (E.164), `email`, `website` y `brand` (`colors`, `font`, `iconUrl` y `logoTone`); lo no cargado va en `null` |
+| `GET /api/public-site/logo` y `GET /api/public-site/icon` | `[PublicSite][AllowAnonymous]` | el logo y el ícono vigentes de [Marca](marca.md#hacia-afuera) |
 
 - Nunca expone identificadores, versión, estado de publicación ni datos de moderación.
-- `logoUrl` es relativo al subdominio: `/api/public-site/logo?v=<version>`. El `ETag` usa esa versión, `If-None-Match` responde 304 y la respuesta exige revalidación (`public, max-age=0, must-revalidate`), para que un retiro oculte también un logo que el navegador ya vio.
+- `logoUrl` es relativo al subdominio: `/api/public-site/logo?v=<imagen>`. El `ETag` usa el identificador de la imagen, o la versión de la página si el logo es anterior a Marca, `If-None-Match` responde 304 y la respuesta exige revalidación (`public, max-age=0, must-revalidate`), para que un retiro oculte también un logo que el navegador ya vio.
 - `GET /api/public-site/slug-availability` comparte el prefijo pero no es `[PublicSite]`: la usan el registro y el editor de la página ([organizaciones](organizaciones.md#página-pública)).
 - Los servicios de lectura usan `Result` y `OperationLog.RunAsync` sin registrar los datos de contacto.
 
@@ -82,7 +82,7 @@ Las [cuatro parejas públicas de V5D](https://github.com/ezeellena2/Arquitectura
 
 ## Lo verifica
 
-- `PublicSiteTests`: los ocho campos exactos, el logo con ETag y 304, el 404 uniforme, el borrador de un miembro y el token de otra organización en el sitio.
+- `PublicSiteTests`: los nueve campos exactos, el logo con ETag y 304, el 404 uniforme, el borrador de un miembro y el token de otra organización en el sitio.
 - `DirectoryTests` y `DirectoryQueryCountTests`: estados excluidos, búsqueda, tamaños, orden, logos y una cantidad fija de consultas.
 - `SubdomainTests`: una etiqueta sobre el issuer, slugs reservados, estados, una sola resolución por pedido y el ingreso OIDC real desde el subdominio sin crear Personal.
 - `SecurityHeadersTests` y `SpaHostingTests`: la CSP, el mismo origen por host y la ausencia de CORS.

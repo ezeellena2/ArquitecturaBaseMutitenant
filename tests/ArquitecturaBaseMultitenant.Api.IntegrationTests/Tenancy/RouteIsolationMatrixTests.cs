@@ -76,6 +76,11 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
                 w => Business($"/api/companies/{w.B("company")}/invitations/{w.B("invitation")}"),
                 w => Business($"/api/companies/{w.A("company")}/invitations/{w.B("invitation")}")),
             ["GET /api/directory/{slug}/logo"] = Foreign(w => new Probe(Caller.Anonymous, $"/api/directory/{w.BText("slug")}/logo")),
+            ["GET /api/organization/brand/images/{kind}/{key:guid}"] = Foreign(w => Business($"/api/organization/brand/images/logo/{w.B("brand-logo")}")),
+            ["PUT /api/organization/brand/images/{kind}"] = Shared(NotAnIdentifier),
+            ["DELETE /api/organization/brand/images/{kind}"] = Shared(NotAnIdentifier),
+            ["POST /api/organization/brand/images/{kind}/previous"] = Shared(NotAnIdentifier),
+            ["DELETE /api/organization/brand/images/{kind}/previous"] = Shared(NotAnIdentifier),
             ["GET /api/me/data-export/{id:guid}/download"] = Foreign(
                 w => Consumer($"/api/me/data-export/{w.B("data-export")}/download"),
                 w => Business($"/api/me/data-export/{w.B("data-export")}/download")),
@@ -381,6 +386,7 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             }, "invitationId");
         }
         world.Foreign["module-request"] = await RejectedRequestAsync(world);
+        world.Foreign["brand-logo"] = await BrandLogoAsync(foreign);
         world.Foreign["domain"] = await CreatedIdAsync(foreign, "/api/organization/settings/domains",
             new { domain = world.OrganizationMark + ".example.test" }, "id");
         world.Foreign["data-export"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer],
@@ -388,6 +394,19 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
         world.Foreign["login-method"] = await CreatedIdAsync(world.ForeignClients[Caller.Consumer], "/api/me/login-methods",
             new { email = world.PersonMark + "@example.test" }, "methodId");
         return world;
+    }
+
+    private static async Task<Guid> BrandLogoAsync(HttpClient client)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(200, 100);
+        bitmap.Erase(SkiaSharp.SKColors.Red);
+        using var image = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(image.ToArray()), "file", "logo.png" }, { new StringContent("0"), "version" } };
+        using var response = await client.PutAsync("/api/organization/brand/images/logo", form, Ct);
+        var content = await response.Content.ReadAsStringAsync(Ct);
+        Assert.True(response.IsSuccessStatusCode, content);
+        using var json = JsonDocument.Parse(content);
+        return json.RootElement.GetProperty("current").GetProperty("key").GetGuid();
     }
 
     private async Task<Guid> RejectedRequestAsync(World world)

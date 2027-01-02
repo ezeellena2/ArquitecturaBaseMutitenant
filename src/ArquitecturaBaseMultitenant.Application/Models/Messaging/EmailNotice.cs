@@ -25,7 +25,11 @@ public sealed record EmailNotice(string Subject, string Title, IReadOnlyList<str
 
 public sealed record EmailNoticeDetail(string Label, string Value);
 
-public sealed record EmailNoticeHeader(string Name, string? LogoUrl);
+/// <summary>
+/// La cabecera de un correo que una organización le manda a alguien. El logo no viaja acá: el canal lo busca al mandar, así uno
+/// que se quitó o que Plataforma bloqueó mientras el correo esperaba no sale.
+/// </summary>
+public sealed record EmailNoticeHeader(string Name, bool HasLogo = false, string? Color = null);
 
 public sealed record EmailNoticeAction(string Label, string Url)
 {

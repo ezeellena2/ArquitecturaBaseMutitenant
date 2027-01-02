@@ -36,7 +36,20 @@ public sealed class PublicPagesTests(ApiFactory factory)
         Assert.False(initialJson.RootElement.GetProperty("isPublished").GetBoolean());
         Assert.Equal(0u, initialJson.RootElement.GetProperty("version").GetUInt32());
 
+        // Una pestaña vieja todavía manda el logo: se rechaza entero y dice dónde se cambia.
         var png = Convert.ToBase64String([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+        foreach (var old in new object[]
+        {
+            new { slug = "pagina-test", name = "Grupo Delta", logoBase64 = png, logoContentType = "image/png", removeLogo = false, version = 0 },
+            new { slug = "pagina-test", name = "Grupo Delta", removeLogo = true, version = 0 },
+        })
+        {
+            using var moved = await ownerClient.PutAsJsonAsync("/api/organization/public-page", old, Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, moved.StatusCode);
+            Assert.Equal("PublicSite.PublicPage.LogoMoved",
+                (await moved.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        }
+
         using var updated = await ownerClient.PutAsJsonAsync("/api/organization/public-page", new
         {
             slug = "pagina-test-2",
@@ -46,8 +59,6 @@ public sealed class PublicPagesTests(ApiFactory factory)
             contactPhone = new { country = "AR", number = "011 4567-8900" },
             address = "Buenos Aires",
             website = "https://example.com",
-            logoBase64 = png,
-            logoContentType = "image/png",
             removeLogo = false,
             version = 0,
         }, Ct);
@@ -58,7 +69,7 @@ public sealed class PublicPagesTests(ApiFactory factory)
         var page = savedJson.RootElement;
         Assert.Equal("pagina-test-2", page.GetProperty("slug").GetString());
         Assert.Equal("Grupo Delta", page.GetProperty("name").GetString());
-        Assert.StartsWith("data:image/png;base64,", page.GetProperty("logoDataUri").GetString());
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("logoDataUri").ValueKind);
         // docs/rules/telefonos.md: el país y lo escrito entran; se guarda y sale E.164.
         Assert.Equal("+541145678900", page.GetProperty("contactPhone").GetString());
         var savedVersion = page.GetProperty("version").GetUInt32();

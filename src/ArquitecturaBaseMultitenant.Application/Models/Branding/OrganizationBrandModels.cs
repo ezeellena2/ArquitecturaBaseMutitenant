@@ -36,6 +36,10 @@ public sealed record OrganizationBrandResponse(
     [System.Text.Json.Serialization.JsonIgnore]
     public Guid? SavedByUserId { get; init; }
 
+    public OrganizationBrandImageResponse Logo { get; init; } = OrganizationBrandImageResponse.Empty;
+
+    public OrganizationBrandImageResponse Icon { get; init; } = OrganizationBrandImageResponse.Empty;
+
     public const int MaxRevisions = 10;
     public const int MaxAdjustments = 8;
 }
@@ -47,4 +51,9 @@ public sealed record UpdateOrganizationBrandResponse(
 public sealed record OrganizationBrandSummary(
     uint Version,
     OrganizationBrandColorsResponse Colors,
-    string Font);
+    string Font)
+{
+    public BrandImageResponse? Logo { get; init; }
+
+    public BrandImageResponse? Icon { get; init; }
+}

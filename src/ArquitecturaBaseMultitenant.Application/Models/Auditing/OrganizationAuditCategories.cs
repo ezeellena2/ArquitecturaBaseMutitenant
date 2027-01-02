@@ -17,7 +17,7 @@ public static class OrganizationAuditCategories
             ["users"] = [nameof(Member), nameof(Invitation)],
             ["roles"] = [nameof(Role), nameof(RoleAssignment)],
             ["companies"] = [nameof(Company), nameof(CompanyMembership)],
-            ["settings"] = [nameof(TenantSettings), nameof(TenantDomain), nameof(OrganizationBrand)],
+            ["settings"] = [nameof(TenantSettings), nameof(TenantDomain), nameof(OrganizationBrand), nameof(OrganizationBrandImage)],
             ["organization"] = [nameof(PublicPage), nameof(Tenant), nameof(ModuleRequest)],
         }.AsReadOnly();
 }

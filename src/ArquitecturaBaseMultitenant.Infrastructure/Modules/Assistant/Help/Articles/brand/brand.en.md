@@ -6,4 +6,6 @@
 
 If you choose yellow, buttons can keep it with dark text. Links on white need a darker shade to remain readable. Links are underlined when the color is close to the text color. Use “Restore” to restore a previous set of colors and font or the defaults.
 
-The logo is still under Administration › Public page › Upload image. Use the app to preserve image quality and transparency. Chat cannot change the logo or icon.
+For the logo, go to Administration › Brand and choose “Upload logo”: PNG, JPEG or WebP, up to 1 MB. For the icon, “Upload icon”: a square PNG, at least 64 pixels. They are saved right away and everyone sees them. Use “Go back to the previous one” to recover the earlier image. People with permission to change settings can change them, even if it used to be done from Public page. Chat cannot change them, because the photo loses quality and its transparent background.
+
+Customers see the brand on the public page, if it is published, in emails sent by rules and in PDFs that use “Brand color”. What was already sent stays the same. If the Platform blocked the page, only the name is shown outside.

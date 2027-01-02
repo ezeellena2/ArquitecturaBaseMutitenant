@@ -11,6 +11,10 @@ internal static class BrandingRegistration
     {
         services.AddScoped<IOrganizationBrandService, OrganizationBrandService>();
         services.AddScoped<OrganizationBrandWriter>();
+        services.AddScoped<IOrganizationBrandImageService, OrganizationBrandImageService>();
+        services.AddScoped<OrganizationBrandImageWriter>();
+        services.AddScoped<BrandImageResolver>();
+        services.AddScoped<OrganizationLetterheadBuilder>();
         services.AddScoped<IFileUseContributor, BrandFileUseContributor>();
         return services.AddBrandChannels();
     }

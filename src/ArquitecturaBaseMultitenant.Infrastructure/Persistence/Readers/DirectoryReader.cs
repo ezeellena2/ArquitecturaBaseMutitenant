@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.PublicSite;
@@ -28,19 +27,22 @@ internal sealed class DirectoryReader(ApplicationDbContext context) : IDirectory
             .ApplySort(SortDescriptor.Parse(request.Sort), Sort, DefaultSort, page => page.Id)
             .Select(page => new DirectoryPageRow(
                 context.Tenants.Where(tenant => tenant.Id == page.BusinessTenantId).Select(tenant => tenant.Slug!).Single(),
-                page.Name, page.Description, page.LogoBytes != null && page.LogoContentType != null, page.Version))
+                page.Name, page.Description, page.LogoImageId,
+                page.LogoBytes != null && page.LogoContentType != null, page.Version))
             .ToPagedResultAsync(request, cancellationToken);
 
         return result.Map(row => new DirectoryEntryRow(
             row.Slug, row.Name, row.Description,
-            row.HasLogo ? "/api/directory/" + row.Slug + "/logo?v=" + VersionWireFormatter.Format(row.Version) : null));
+            PublicLogoRow.TagOf(row.LogoImageId, row.HasLegacyLogo, row.Version) is { } tag
+                ? "/api/directory/" + row.Slug + "/logo?v=" + tag : null));
     }
 
-    public Task<PublicSiteLogoResponse?> FindLogoAsync(string slug, CancellationToken cancellationToken) =>
+    public Task<PublicLogoRow?> FindLogoAsync(string slug, CancellationToken cancellationToken) =>
         ListedPages(context.PublicPages.AsNoTracking())
             .Where(page => context.Tenants.Any(tenant => tenant.Id == page.BusinessTenantId && tenant.Slug == slug)
-                && page.LogoBytes != null && page.LogoContentType != null)
-            .Select(page => new PublicSiteLogoResponse(page.LogoBytes!, page.LogoContentType!, page.Version))
+                && (page.LogoImageId != null || page.LogoBytes != null && page.LogoContentType != null))
+            .Select(page => new PublicLogoRow(page.BusinessTenantId, page.LogoImageId,
+                page.LogoImageId == null ? page.LogoBytes : null, page.LogoContentType, page.Version))
             .SingleOrDefaultAsync(cancellationToken);
 
     private IQueryable<PublicPage> ListedPages(IQueryable<PublicPage> pages) =>
@@ -52,5 +54,5 @@ internal sealed class DirectoryReader(ApplicationDbContext context) : IDirectory
             && !context.Set<ReservedTenantSlug>().Any(reserved => reserved.Slug == tenant.Slug)
         select page;
 
-    private sealed record DirectoryPageRow(string Slug, string Name, string? Description, bool HasLogo, uint Version);
+    private sealed record DirectoryPageRow(string Slug, string Name, string? Description, Guid? LogoImageId, bool HasLegacyLogo, uint Version);
 }

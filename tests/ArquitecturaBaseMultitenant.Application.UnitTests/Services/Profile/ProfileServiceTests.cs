@@ -603,6 +603,10 @@ public sealed class ProfileServiceTests
 
         public Task<OrganizationBrandRow?> FindDetailAsync(CancellationToken cancellationToken) =>
             throw new NotSupportedException();
+
+        public Task<IReadOnlyList<OrganizationBrandImageRow>> ListImagesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<LegacyLogoRow?> FindLegacyLogoAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     private sealed class StubSettings(TenantSettingsRow? row) : ITenantSettingsReader

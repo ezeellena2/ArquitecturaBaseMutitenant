@@ -6,12 +6,12 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms;
 
+/// <summary>Registra la acción «Enviar un correo» de las reglas de un formulario y su seguimiento.</summary>
 internal static class FormEmailRegistration
 {
     internal static void AddFormEmailActions(this IServiceCollection services)
     {
         services.AddScoped<FormEmailRecipientBuilder>();
-        services.AddScoped<FormEmailBrandingBuilder>();
         services.AddScoped<FormEmailNoticeIssuer>();
         services.AddScoped<FormRuleMessageBuilder>();
         services.AddScoped<FormEmailActionNotifier>();

@@ -235,13 +235,15 @@ public sealed class EmailTemplateTests
             CreateFormatter());
         var notice = new EmailNotice("Asunto", "Título", ["Mensaje"])
         {
-            Header = new("Delta & Sur", "https://delta.example.test/logo.png?campana=1&modo=2"),
+            Header = new("Delta & Sur", HasLogo: true, "#B4532A"),
         };
 
         var message = await renderer.RenderNoticeAsync("recipient@example.test", notice, profile, Ct);
 
         Assert.Contains("Delta &amp; Sur", message.HtmlBody);
-        Assert.Contains("https://delta.example.test/logo.png?campana=1&amp;modo=2", message.HtmlBody);
+        Assert.Contains("border-top:4px solid #B4532A", message.HtmlBody);
+        Assert.True(message.OrganizationLogo);
+        Assert.DoesNotContain("<img", message.HtmlBody);
         Assert.DoesNotContain("/app.png", message.HtmlBody);
         Assert.Contains("Este correo lo envió Mi App automáticamente.", message.TextBody);
     }

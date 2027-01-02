@@ -193,4 +193,13 @@
   <data name="Value.OrganizationBrand.Font.poppins" xml:space="preserve"><value>Poppins</value></data>
   <data name="Channel.Linked" xml:space="preserve"><value>por un chat vinculado</value></data>
   <data name="Channel.Mcp" xml:space="preserve"><value>por MCP</value></data>
+  <data name="Entity.OrganizationBrandImage" xml:space="preserve"><value>el logo o el ícono</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.LogoUploaded" xml:space="preserve"><value>Subió el logo</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.LogoRemoved" xml:space="preserve"><value>Quitó el logo</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.LogoRestored" xml:space="preserve"><value>Volvió al logo anterior</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.LogoPreviousDeleted" xml:space="preserve"><value>Borró el logo anterior</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.IconUploaded" xml:space="preserve"><value>Subió el ícono</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.IconRemoved" xml:space="preserve"><value>Quitó el ícono</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.IconRestored" xml:space="preserve"><value>Volvió al ícono anterior</value></data>
+  <data name="AuditSummary.OrganizationBrandImage.IconPreviousDeleted" xml:space="preserve"><value>Borró el ícono anterior</value></data>
 </root>

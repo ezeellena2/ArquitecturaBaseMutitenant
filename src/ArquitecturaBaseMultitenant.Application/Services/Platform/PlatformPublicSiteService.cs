@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
+/// <summary>Plataforma consulta, bloquea y habilita la página de una organización, después de registrar el motivo.</summary>
 internal sealed class PlatformPublicSiteService(ITenantReader tenants, IPublicPageReader pages,
     PlatformActionGuard guard, PlatformPublicSiteWriter writer, IUnitOfWork unitOfWork,
     IRequestValidator validator, TimeProvider clock, ILogger<PlatformPublicSiteService> logger)
@@ -42,8 +44,15 @@ internal sealed class PlatformPublicSiteService(ITenantReader tenants, IPublicPa
             var entered = await guard.EnterBusinessAsync(tenantId, request.Reason!, cancellationToken);
             if (entered.IsFailure) return entered.Error;
             using var lease = entered.Value;
-            var saved = await unitOfWork.ExecuteInTransactionAsync(ct => writer.ChangeAsync(tenantId,
-                lease.OperatorId, request, blocked, ct), CommitPolicy.OnSuccess, cancellationToken);
-            return VersionResponse.Of(saved);
+            try
+            {
+                var saved = await unitOfWork.ExecuteInTransactionAsync(ct => writer.ChangeAsync(tenantId,
+                    lease.OperatorId, request, blocked, ct), CommitPolicy.OnSuccess, cancellationToken);
+                return VersionResponse.Of(saved);
+            }
+            catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == UniqueKeys.PublicPage)
+            {
+                throw new ConcurrencyConflictException("The public page was created while it was being blocked.", exception);
+            }
         });
 }

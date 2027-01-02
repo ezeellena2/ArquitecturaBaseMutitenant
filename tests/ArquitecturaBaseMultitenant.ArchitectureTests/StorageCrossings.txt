@@ -39,7 +39,7 @@ consulta | OrganizationUserReader -> platform.OutboxMessages | aparente
 consulta | OutboxRetentionRepository -> platform.OutboxMessages | purga-de-envios
 consulta | PlatformAccountReader -> platform.OutboxMessages | aparente
 # La copia usa PlatformStoredFiles. La rama de StoredFiles del lector compartido no interviene.
-consulta | StoredFileReader -> platform.DataExports | aparente
+consulta | StoredFileReader -> tenant.StoredFiles | aparente
 consulta | WhatsAppAssistantConsentReader -> engagement.WhatsAppConversationLinks | copia-personal
 consulta | WhatsAppAssistantConsentReader -> tenant.Members | entrada-whatsapp
 consulta | WhatsAppAssistantConsentReader -> tenant.WhatsAppMemberAssistantAccesses | entrada-whatsapp
@@ -71,13 +71,11 @@ consulta | WhatsAppMessageRepository -> platform.OutboxMessages | lado-de-la-fil
 # Funciones de la base, con la tabla del trigger que las llama.
 función | engagement.whatsapp_link_cutoffs -> engagement.WhatsAppConversationLinks | copia-personal
 función | engagement.whatsapp_link_cutoffs -> platform.WhatsAppPlatformSettings | copia-personal
-función | messaging.read_stuck_work -> platform.PlatformStoredFiles | paneles
-función | messaging.read_stuck_work -> platform.TenantFeatures | paneles
-función | messaging.read_stuck_work -> platform.Tenants | paneles
+función | messaging.read_stuck_work -> tenant.StoredFiles | paneles
 función | tenant.read_stuck_broadcasts -> platform.TenantFeatures | paneles
 función | tenant.read_stuck_broadcasts -> platform.Tenants | paneles
-función | tenant.read_stuck_files -> platform.PlatformStoredFiles | paneles
-función | messaging.route_files -> platform.PlatformStoredFiles | aparente
+función | tenant.read_stuck_files -> tenant.StoredFiles | paneles
+función | messaging.route_files -> tenant.StoredFiles | aparente
 función | platform.purge_outbox_messages -> platform.OutboxMessages | purga-de-envios
 función | tenant.list_organizations_with_due_form_actions -> platform.TenantFeatures | descubrimiento
 función | tenant.list_organizations_with_due_form_actions -> platform.Tenants | descubrimiento
@@ -130,8 +128,6 @@ transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.Helpdesk
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskParticipants | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskRequests | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.HelpdeskVideoGrants | aparente
-transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFileLinks | aparente
-transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.StoredFiles | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChatMessages | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChatModeChanges | aparente
 transacción | AccountDeletionProcessingService.CompleteAsync -> tenant.WhatsAppChats | aparente
@@ -156,8 +152,6 @@ transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.Hel
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskParticipants | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskRequests | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.HelpdeskVideoGrants | baja-de-cuenta
-transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFileLinks | baja-de-cuenta
-transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.StoredFiles | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChatMessages | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChatModeChanges | baja-de-cuenta
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppChats | baja-de-cuenta
@@ -165,8 +159,6 @@ transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.Wha
 transacción | AccountDeletionProcessingService.ProcessTenantAsync -> tenant.WhatsAppInboxAttention | baja-de-cuenta
 transacción | AssistantSettingsService.RecordProviderOutcomeAsync -> tenant.AssistantOrganizationProviderIssues | aparente
 # Preparación y vencimiento se ejecutan sin organización. StoredFileWriter escribe solo en PlatformStoredFiles.
-transacción | DataExportPreparationService.PublishAsync -> platform.DataExports | aparente
-transacción | DataExportProcessingService.ConsumeAsync -> platform.DataExports | aparente
 transacción | FormDocumentAuthoringService.CreateAsync -> platform.FormTemplateUsages | usar-plantilla
 transacción | FormDocumentOfferService.TryOfferCoreAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | FormDocumentOfferService.TryOfferCoreAsync -> engagement.WhatsAppLinkedMessages | copia-personal
@@ -192,7 +184,6 @@ transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.FormPerson
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
-transacción | InvitationRetentionService.PurgeExpiredAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.ChangeStatusAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OrganizationUserService.InviteAsync -> tenant.WhatsAppChats | aparente
 transacción | OrganizationUserService.RemoveAsync -> tenant.AssistantAttachments | fin-de-membresia
@@ -205,7 +196,6 @@ transacción | OrganizationUserService.RemoveAsync -> tenant.FormPersonDataValue
 transacción | OrganizationUserService.RemoveAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
-transacción | OrganizationUserService.RemoveAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.RemoveAsync -> tenant.WhatsAppChats | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantAttachments | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
@@ -217,7 +207,6 @@ transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.Fo
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
-transacción | OrganizationUserService.RevokeCompanyInvitationAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAttachments | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantAudios | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.AssistantConversations | fin-de-membresia
@@ -228,7 +217,6 @@ transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.FormPerso
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.HelpdeskNoticePreferences | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.HelpdeskParticipants | fin-de-membresia
 transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.HelpdeskVideoGrants | fin-de-membresia
-transacción | OrganizationUserService.RevokeInvitationAsync -> tenant.StoredFiles | fin-de-membresia
 transacción | OrganizationUserService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppChannels | acuse-de-envio
 transacción | OutboxDispatchService.CompleteAsync -> identity.WhatsAppMessages | acuse-de-envio
@@ -288,7 +276,6 @@ transacción | WhatsAppInboundService.ProcessAsync -> platform.HelpdeskChatDraft
 transacción | WhatsAppInboundService.ProcessAsync -> tenant.WhatsAppMemberAssistantAccesses | entrada-whatsapp
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppLinkedMessages | copia-personal
-transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync -> tenant.StoredFiles | aparente
 transacción | WhatsAppPersonQuestionService.ConsumeAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppPersonQuestionService.ConsumeAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppPersonQuestionService.TryTakeBurstAsync -> engagement.WhatsAppConversationLinks | copia-personal
@@ -337,3 +324,4 @@ bloqueo | OrganizationUserService.UpdateAsync -> tenant.Roles | cambio-de-acceso
 bloqueo | WhatsAppFlowReplyLossService.ConsumeAsync -> identity.WhatsAppMessages | respuesta-perdida
 bloqueo | WhatsAppInboundService.ProcessAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | WhatsAppPhoneImportService.ImportAsync -> tenant.Roles | aparente
+bloqueo | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync -> tenant.WhatsAppChatFiles | aparente

@@ -208,6 +208,8 @@ public sealed class UniqueKeyRaceTests(ApiFactory factory)
             return page;
         }
 
+        public Task<PublicPage?> FindAsync(CancellationToken cancellationToken) => inner.FindAsync(cancellationToken);
+
         public void Add(PublicPage page) => inner.Add(page);
 
         public void MarkUpdated(PublicPage page) => inner.MarkUpdated(page);

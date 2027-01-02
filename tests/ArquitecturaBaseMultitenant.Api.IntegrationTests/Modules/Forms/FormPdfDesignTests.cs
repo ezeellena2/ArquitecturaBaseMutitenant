@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
@@ -196,7 +197,10 @@ public sealed class FormPdfDesignTests(ApiFactory factory)
         using var image = SKImage.FromBitmap(bitmap);
         using var webp = image.Encode(SKEncodedImageFormat.Webp, 80);
         var bytes = webp.ToArray();
-        var record = new FormPdfRecord(design, new FormPdfOrganization("Empresa", bytes, FileMediaTypes.Webp, null), "VIS-000007",
+        var record = new FormPdfRecord(design, new OrganizationLetterhead("Empresa")
+        {
+            Logo = new LetterheadLogo(new BrandImageContent(bytes, FileMediaTypes.Webp), 32, 20, "#232A32"),
+        }, "VIS-000007",
             new DateTime(2026, 11, 17, 17, 30, 0, DateTimeKind.Utc), "Europe/Madrid", questions,
             new Dictionary<Guid, FormRecordValueResponse?>
             {

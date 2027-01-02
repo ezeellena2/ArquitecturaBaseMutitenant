@@ -361,6 +361,25 @@
       ]
     },
     {
+      "id": "brand.image.remove",
+      "version": 1,
+      "kind": "remove",
+      "requirement": {
+        "kind": "organization",
+        "permission": "settings.manage"
+      },
+      "saveRoute": "DELETE api/organization/brand/images/{kind}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.brand",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/brand"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
       "id": "catalogoptions.edit",
       "version": 1,
       "kind": "edit",

@@ -17,6 +17,8 @@ internal static class MimeMessageFactory
             HtmlBody = message.HtmlBody,
             TextBody = message.TextBody,
         };
+        if (message.InlineLogo is { } logo)
+            body.LinkedResources.Add("logo", logo.Bytes, ContentType.Parse(logo.MediaType)).ContentId = logo.ContentId;
         foreach (var attachment in message.Attachments ?? [])
             body.Attachments.Add(new MimePart(ContentType.Parse(attachment.MediaType))
             {

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.PublicSite;
 
+/// <summary>La organización lee, edita y publica su página. El logo se cambia en Marca.</summary>
 internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader tenants,
     ITenantContext tenantContext, PublicPageEditor editor, IPhoneNumberParser phoneParser,
     IRequestValidator validator, IUnitOfWork unitOfWork, TimeProvider timeProvider,
@@ -39,11 +40,11 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdateOrganizationPublicPage", async () =>
         {
+            // Una pestaña vieja todavía lo manda. Se cambia en Marca, que pide otro permiso.
+            if (request.RemoveLogo || request.LogoBase64 is not null) return PublicPageErrors.LogoMoved;
             if (await validator.ValidateAsync(request, cancellationToken) is { } invalid) return invalid;
             var slug = TenantSlug.Create(request.Slug);
             if (slug.IsFailure) return slug.Error;
-            var logo = DecodeLogo(request);
-            if (logo.IsFailure) return logo.Error;
             var contactEmail = EmailInput.ParseOptional(request.ContactEmail, "contactEmail");
             if (contactEmail.IsFailure) return contactEmail.Error;
             var contactPhone = ParseContactPhone(request);
@@ -51,7 +52,7 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
             try
             {
                 return VersionResponse.Of(await unitOfWork.ExecuteInTransactionAsync(
-                    ct => editor.UpdateAsync(request, slug.Value, logo.Value, contactEmail.Value, contactPhone.Value, ct),
+                    ct => editor.UpdateAsync(request, slug.Value, contactEmail.Value, contactPhone.Value, ct),
                     CommitPolicy.OnSuccess, cancellationToken));
             }
             catch (UniqueConstraintViolationException exception) when (exception.ConstraintName == UniqueKeys.TenantSlug)
@@ -84,19 +85,6 @@ internal sealed class PublicPageService(IPublicPageReader reader, ITenantReader 
                 return VersionResponse.Of(await unitOfWork.ExecuteInTransactionAsync(
                     ct => editor.SetPublicationAsync(request, publish, ct), CommitPolicy.OnSuccess, cancellationToken));
             });
-    }
-
-    private static Result<byte[]?> DecodeLogo(UpdatePublicPageRequest request)
-    {
-        if (request.RemoveLogo || request.LogoBase64 is null) return Result.Success<byte[]?>(null);
-        try
-        {
-            return Result.Success<byte[]?>(Convert.FromBase64String(request.LogoBase64));
-        }
-        catch (FormatException)
-        {
-            return PublicPageErrors.InvalidLogo;
-        }
     }
 
     private Result<PhoneNumber?> ParseContactPhone(UpdatePublicPageRequest request)

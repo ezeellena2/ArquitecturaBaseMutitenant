@@ -106,6 +106,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser, Guid>, 
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
     public DbSet<OrganizationBrand> OrganizationBrands => Set<OrganizationBrand>();
     public DbSet<OrganizationBrandRevision> OrganizationBrandRevisions => Set<OrganizationBrandRevision>();
+    public DbSet<OrganizationBrandImage> OrganizationBrandImages => Set<OrganizationBrandImage>();
     public DbSet<TenantSettings> TenantSettings => Set<TenantSettings>();
     public DbSet<ModuleRequest> ModuleRequests => Set<ModuleRequest>();
     public DbSet<TenantDomain> TenantDomains => Set<TenantDomain>();

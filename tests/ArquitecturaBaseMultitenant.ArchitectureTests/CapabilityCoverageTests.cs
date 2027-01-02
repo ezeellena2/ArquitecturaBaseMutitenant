@@ -116,6 +116,11 @@ public sealed class CapabilityCoverageTests
             .Append("PUT api/me/whatsapp/assistant")
             .Append("DELETE api/organization/whatsapp/members/{memberid}/assistant")
             .Append("POST api/me/data-export")
+            // Marca, entrega 2: el logo y el ícono se cambian mirando cómo quedan.
+            .Append("PUT api/organization/brand/images/{kind}")
+            .Append("DELETE api/organization/brand/images/{kind}")
+            .Append("POST api/organization/brand/images/{kind}/previous")
+            .Append("DELETE api/organization/brand/images/{kind}/previous")
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);
         Assert.All(httpOnlyRoutes, route => Assert.Contains(route, exemptions));

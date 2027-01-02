@@ -29,6 +29,7 @@ Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la
 | que Plataforma vea un horario o un pedido trabado | `paneles` | `IScheduledJob`, `IQueuedMessageContributor`, `IWorkFunctionContributor` y, si quedan pendientes fuera de la cola, `IWorkBacklogReader` ([catálogo](../plans/trabajos-de-fondo/10-tareas-de-plataforma/spec-parte-catalogo.md)) | `NotificationReadCleanupJob.cs`, `MessagingQueuedMessageContributor.cs` y `StoredFileBacklogReader.cs` |
 | que se haga después, sin esperar mirando | `trabajos` | `IQueuedMessageContributor` ([colas](rabbitmq.md)) | `InvitationQueuedMessageContributor.cs` |
 | saber quién lo cambió y cuándo | `auditoria` | `IAuditable` y sus palabras, con `IAuditTextSource` en un módulo ([auditoría](auditoria.md)) | `FormsTexts.cs` |
+| que un correo o un PDF para un cliente lleve la marca de la organización | `membrete` | `OrganizationLetterheadBuilder`. En un correo, `EmailNotice.Header`. Nadie lee por su cuenta el logo ni un color ([Marca](../features/marca.md)) | `FormEmailActionNotifier.cs` y `FormPdfRecordBuilder.cs` |
 | tocar dos veces sin que se haga dos veces | `no-repetir` | `[Idempotent]` ([idempotencia](idempotencia.md)) | `RolesController.cs` |
 
 **Un área bien integrada.** Cuando una credencial de Integraciones está por vencer, un aviso con fecha despierta al módulo, la campana se lo muestra a quien la administra y la pantalla se actualiza sola. Integraciones no armó nada de eso: usó `trabajos`, `resolver` y `en-vivo`. A `whatsapp` le dijo que no, con su motivo: se avisa con semanas de margen.
@@ -41,7 +42,6 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 | Novedades | encontrar después lo que ya pasó | [N1](../plans/notificaciones/etapas/n01-bandeja/plan.md) |
 | Recordatorios y demoras | «recordame esto» y «avisame si se demora» | [N2](../plans/notificaciones/etapas/n02-escalamientos/plan.md) |
 | Soporte | pedir ayuda o reportar una falla desde donde estás | [Soporte](../plans/soporte/plan.md) |
-| Marca | los colores y el logo de cada organización | [Marca](../plans/marca/plan.md) |
 | Ofrecer y pedir módulos | ver qué hay, hasta cuándo, y pedir otro | [Módulos](../plans/modulos-y-suscripciones/plan.md) |
 | Exportar mis datos | bajar lo propio desde Mi cuenta | [KAN-65](../plans/despliegue/10-despliegue/exportar-mis-datos.md) |
 

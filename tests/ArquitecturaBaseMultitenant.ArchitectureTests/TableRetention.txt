@@ -158,6 +158,7 @@ tenant.HelpdeskVideoGrants | purga: HelpdeskDailyJob | Al día de vencer la rese
 tenant.IntegrationCredentialRoles | pendiente
 tenant.IntegrationCredentials | pendiente
 tenant.IntegrationFeedback | pendiente
+tenant.OrganizationBrandImages | se conserva | Como mucho dos filas por organización, con la imagen puesta y la anterior.
 tenant.OrganizationBrands | se conserva | Una sola configuración vigente por organización.
 tenant.RoleAssignments | pendiente
 tenant.Roles | pendiente

@@ -19,6 +19,8 @@ public sealed class PublicPage : Entity, IPublishedByBusiness, IVersioned
     public string? Description { get; private set; }
     public byte[]? LogoBytes { get; private set; }
     public string? LogoContentType { get; private set; }
+    /// <summary>El logo vigente de Marca. Es un dato público: con él se arma la dirección del logo sin abrir la marca.</summary>
+    public Guid? LogoImageId { get; private set; }
     public Email? ContactEmail { get; private set; }
     public PhoneNumber? ContactPhone { get; private set; }
     public string? Address { get; private set; }
@@ -49,12 +51,17 @@ public sealed class PublicPage : Entity, IPublishedByBusiness, IVersioned
         return Result.Success();
     }
 
-    public Result SetLogo(byte[]? bytes, string? contentType)
+    /// <summary>Copia el logo que ya tenía la marca al crear la página.</summary>
+    public void AdoptLogo(Guid? imageId) => LogoImageId = imageId;
+
+    /// <summary>Guarda los bytes para la versión anterior de la aplicación y, si vino de Marca, qué imagen es.</summary>
+    public Result SetLogo(byte[]? bytes, string? contentType, Guid? imageId = null)
     {
         if (bytes is null)
         {
             LogoBytes = null;
             LogoContentType = null;
+            LogoImageId = null;
             return Result.Success();
         }
 
@@ -63,6 +70,7 @@ public sealed class PublicPage : Entity, IPublishedByBusiness, IVersioned
 
         LogoBytes = bytes.ToArray();
         LogoContentType = contentType;
+        LogoImageId = imageId;
         return Result.Success();
     }
 

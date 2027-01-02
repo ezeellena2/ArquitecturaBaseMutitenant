@@ -60,6 +60,7 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 | `tenant.Companies`, `tenant.CompanyMemberships`, `tenant.Roles`, `tenant.RoleAssignments` | central | Los accesos: actualizan los índices de ingreso en el mismo guardado (ADR 0081) | `empresa` · vínculo con la cuenta y permisos | Miembros |
 | `tenant.Invitations` | central | Crea el miembro, el índice de ingreso y el envío en un solo guardado | `empresa` · correo o teléfono del invitado | Invitaciones? |
 | `tenant.OrganizationBrands`, `tenant.OrganizationBrandRevisions` | central | La sesión lee la marca y la organización confirma la revisión junto con el cambio | `empresa` · autor de cada versión | Marca |
+| `tenant.OrganizationBrandImages` | central | El logo y el ícono que pinta la sesión. Sus archivos quedan en la misma base | — | Marca |
 | `tenant.TenantSettings` | central | Idioma, moneda y zona: los usan el ingreso y el sitio público | `propio` en Personal · preferencias | Preferencias |
 | `public_site.PublicPages` | central | El sitio público y el directorio se leen sin sesión y entre organizaciones (ADR 0081). Guarda también el logo | — | Público |
 
@@ -97,7 +98,7 @@ La cuarta columna usa las clases de [Datos personales](#datos-personales). La ú
 | `tenant.DurableIdempotencyBindings`, `platform.PlatformDurableIdempotencyBindings` | quien confirma | Comprobante del efecto: se confirma con él, también cuando actúa un operador dentro de la organización | `técnico` · cuenta | Idempotencia? |
 | `tenant.AuditEntries` | quien confirma | Se escribe en el mismo guardado que el cambio: accesos, en la central. Formularios y chats, en la operativa | `registro` · quién hizo cada cambio | Auditoría |
 | `platform.CacheTagVersions` | quien confirma | Generaciones de caché. Hoy solo cambian datos centrales, pero cada base necesita su propia identidad | — | Generaciones |
-| `tenant.StoredFiles`, `tenant.StoredFileLinks` | operativa | Los archivos los suben los módulos y se borran con su uso | `autoría` · lo que subió o mandó cada persona | Archivos? |
+| `tenant.StoredFiles`, `tenant.StoredFileLinks` | quien confirma | Cada archivo queda en la base donde se guarda su dueño: los de un módulo, en la operativa, y los de Marca, en la central. Lo dice su uso | `autoría` · lo que subió o mandó cada persona | Archivos? |
 | `tenant.WindowQuotaCounters` | operativa | Topes por organización de formularios y del bot, reservados en su mismo guardado | `técnico` · seudónimo | Cuotas |
 
 ### Integraciones

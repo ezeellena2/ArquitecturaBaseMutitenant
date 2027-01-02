@@ -268,4 +268,11 @@
   <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>You used your queries for today.</value></data>
   <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>The organization reached its limit of queries for this month.</value></data>
   <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>The question could not be received. Try again in a while.</value></data>
+  <data name="Branding.Image.Invalid" xml:space="preserve"><value>That image cannot be used. Check its format and size.</value></data>
+  <data name="Branding.Image.TooLarge" xml:space="preserve"><value>The image is too large. Try one up to 1 MB.</value></data>
+  <data name="Branding.Image.PreviousMissing" xml:space="preserve"><value>There is no previous image anymore.</value></data>
+  <data name="Branding.Image.NotFound" xml:space="preserve"><value>The image was not found.</value></data>
+  <data name="Branding.Image.UploadBusy" xml:space="preserve"><value>You are already uploading an image. Wait for it to finish.</value></data>
+  <data name="Branding.Image.UploadQueueFull" xml:space="preserve"><value>Many images are being uploaded at once. Try again in a few seconds.</value></data>
+  <data name="PublicSite.PublicPage.LogoMoved" xml:space="preserve"><value>The logo is now changed in Brand. Reload the page.</value></data>
 </root>

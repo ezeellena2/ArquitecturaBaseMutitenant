@@ -23,6 +23,10 @@ internal sealed class ProfilePreferencesResolver(ITenantSettingsReader settings,
         var brand = mayReadOrganizationCountry && accountActive
             ? await brands.FindCurrentAsync(cancellationToken) : null;
         return (tenantSettings?.DefaultCurrency ?? country?.DefaultCurrencyCode, organizationCulture?.CountryCode,
-            brand is null ? null : new OrganizationBrandSummary(brand.Version, brand.Colors, brand.Font));
+            brand is null ? null : new OrganizationBrandSummary(brand.Version, brand.Colors, brand.Font)
+            {
+                Logo = brand.Logo,
+                Icon = brand.Icon,
+            });
     }
 }

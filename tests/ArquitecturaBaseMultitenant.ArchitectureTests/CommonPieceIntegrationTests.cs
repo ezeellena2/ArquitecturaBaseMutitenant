@@ -17,6 +17,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.ArchitectureTests.Support;
 using ArquitecturaBaseMultitenant.Domain.Common;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
@@ -102,6 +103,7 @@ public sealed partial class CommonPieceIntegrationTests
         new("paneles", type => Implements(type, typeof(IScheduledJob), typeof(IWorkFunctionContributor), typeof(IQueuedMessageContributor), typeof(IWorkBacklogReader))),
         new("auditoria", type => Implements(type, typeof(IAuditable), typeof(IAuditTextSource))
             || Uses(type, typeof(IAuditLog), typeof(ISecurityEventRepository))),
+        new("membrete", type => Uses(type, typeof(OrganizationLetterheadBuilder))),
         new("no-repetir", type => Implements(type, typeof(IDurableIdempotencyContributor))
             || type.GetMethods().Any(method => method.IsDefined(typeof(IdempotentAttribute), inherit: true))),
     ];

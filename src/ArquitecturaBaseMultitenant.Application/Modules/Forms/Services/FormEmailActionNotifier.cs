@@ -4,13 +4,15 @@ using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Ejecuta la acción de correo de una regla: resuelve a quién, arma el mensaje y lo deja en la cola con la transacción.</summary>
 internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets, IFormActionRecipientRepository recipients,
-    FormRuleMessageBuilder messages, FormEmailBrandingBuilder branding, FormEmailNoticeIssuer issuer,
+    FormRuleMessageBuilder messages, OrganizationLetterheadBuilder branding, FormEmailNoticeIssuer issuer,
     DisplayFormatter formatting, IPayloadProtector protector, FormPdfPrivacyGuard privacy)
     : IFormActionEffect, IFormActionRecipientRetryChannel
 {
@@ -21,7 +23,7 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
     {
         var (destinations, failure) = await targets.BuildAsync(context, ct);
         if (failure is not null) return new Prepared(this, context, [], failure, false);
-        var organization = await branding.BuildAsync(ct);
+        var organization = await branding.BuildEmailHeaderAsync(ct);
         var planned = new List<PreparedEmail>(destinations.Count);
         var needsFence = false;
         foreach (var group in destinations.GroupBy(target => (target.Culture, target.TimeZoneId)))
@@ -58,7 +60,7 @@ internal sealed class FormEmailActionNotifier(FormEmailRecipientBuilder targets,
         var culture = await formatting.CreateAsync(target.Culture, target.TimeZoneId, ct);
         if (await messages.BuildAsync(context, culture, ct) is not { } message)
             return FormActionExecutionErrors.NotRetryable;
-        var (prepared, _) = await issuer.PrepareAsync(context, message, target, await branding.BuildAsync(ct), culture, ct);
+        var (prepared, _) = await issuer.PrepareAsync(context, message, target, await branding.BuildEmailHeaderAsync(ct), culture, ct);
         if (prepared is null) return FormActionExecutionErrors.NotRetryable;
         recipient.ReplaceAddress(protector.Protect(prepared.To));
         recipient.SetLocationAccount(prepared.NoticeLocation?.LocationAccountId);

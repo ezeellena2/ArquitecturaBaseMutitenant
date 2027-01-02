@@ -2,8 +2,10 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
@@ -57,21 +59,29 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
         if (message.DispatchPolicy is { } policy
             && await ValidateDispatchAsync(policy, id, organizationId, message.To, cancellationToken) is { } rejection)
             return rejection;
+        // Sin organización no hay de dónde leer el logo: sale con el nombre.
+        if (message.OrganizationLogo && (tenantRunner is null || organizationId is null)) message = message with { OrganizationLogo = false };
         // Un correo de solo texto sale directo; el de un aviso de Formularios antes mira, con su organización, que la respuesta siga vigente.
         if (message.Attachments is not { Count: > 0 } && message.NoticeLocation is null && message.NoticeRole is null
-            && (message.NoticeRecordId is null || tenantRunner is null || organizationId is null))
+            && !message.OrganizationLogo && (message.NoticeRecordId is null || tenantRunner is null || organizationId is null))
             return Receipt(await transport.SendAsync(message, cancellationToken));
         if (tenantRunner is null || organizationId is not { } tenant)
             return OutboxDeliveryReceipt.Rejected(message.NoticeRole is null ? AttachmentUnavailableCode : StructuredActionErrors.NoLongerInRoleCode,
                 retryable: false);
 
         var prepared = new List<EmailAttachment>(message.Attachments?.Count ?? 0);
+        OrganizationLetterhead? letterhead = null;
         try
         {
             try
             {
-                var issue = await tenantRunner.RunInScopeAsync(tenant, (services, ct) => PrepareAsync(services, message, prepared, ct),
-                    cancellationToken);
+                var issue = await tenantRunner.RunInScopeAsync(tenant, async (services, ct) =>
+                {
+                    var rejected = await PrepareAsync(services, message, prepared, ct);
+                    if (rejected is null && message.OrganizationLogo)
+                        letterhead = await services.GetRequiredService<OrganizationLetterheadBuilder>().BuildAsync(ct);
+                    return rejected;
+                }, cancellationToken);
                 if (issue is not null) return OutboxDeliveryReceipt.Rejected(issue, retryable: false);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -80,6 +90,7 @@ internal sealed class EmailChannelSender(IEmailTransport transport, IPlatformSet
                 return OutboxDeliveryReceipt.Rejected(NotSentCode, retryable: true);
             }
 
+            if (letterhead is not null) message = EmailTemplateRenderer.WithOrganizationLogo(message, letterhead);
             return Receipt(await transport.SendAsync(message with { Attachments = prepared }, cancellationToken));
         }
         finally

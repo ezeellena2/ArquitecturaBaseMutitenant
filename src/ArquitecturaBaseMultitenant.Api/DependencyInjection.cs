@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Api.AssistantActions;
+using ArquitecturaBaseMultitenant.Api.Controllers.Organization;
 using ArquitecturaBaseMultitenant.Api.Notifications;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.Features;
@@ -41,6 +42,7 @@ public static class DependencyInjection
         services.AddSignupAntiforgery();
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddSingleton<LiveNoticeStreamAuthorizer>();
+        services.AddSingleton<BrandUploadQueue>();
         services.AddScoped<OpenIdPrincipalFactory>();
         services.AddScoped<PendingDeletionCookie>();
         services.AddScoped<IRequestInfo, RequestInfo>();

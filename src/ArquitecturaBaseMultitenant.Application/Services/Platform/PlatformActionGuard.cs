@@ -18,7 +18,10 @@ internal sealed class PlatformActionGuard(IPlatformScopeAccessService access, IT
     {
         var tenant = await tenants.FindByIdAsync(tenantId, cancellationToken);
         if (tenant is not { Kind: TenantKind.Business }) return TenantErrors.NotFound;
-        return await EnterAsync(tenantId, reason, cancellationToken, permission, evidence);
+        var authorized = await access.AuthorizeAsync(tenantId, reason, cancellationToken, permission, evidence);
+        if (authorized.IsFailure) return authorized.Error;
+        // Ya se leyó que es una organización: sin la clase no se puede crear un dato público, como la página que se bloquea.
+        return new Lease(authorized.Value, tenantScope.Enter(tenantId, TenantKind.Business));
     }
 
     internal async Task<Result<Lease>> EnterAsync(Guid tenantId, string reason, CancellationToken cancellationToken,

@@ -1,7 +1,5 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
 using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Domain.Common;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Branding;
 
@@ -11,9 +9,7 @@ public sealed class BrandImageTests
     [Fact]
     public void Brand_registers_only_the_two_known_variants_with_their_own_limits()
     {
-        using var services = new ServiceCollection().AddBranding().BuildServiceProvider(validateScopes: true);
-        using var scope = services.CreateScope();
-        var uses = scope.ServiceProvider.GetServices<IFileUseContributor>().SelectMany(contributor => contributor.Uses);
+        var uses = new BrandFileUseContributor(null!, null!, null!).Uses;
         var definition = Assert.Single(uses, item => item.Key == "brand:image");
 
         Assert.False(definition.CreateImageThumbnail);

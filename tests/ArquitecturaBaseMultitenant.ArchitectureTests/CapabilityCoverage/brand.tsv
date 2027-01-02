@@ -1,0 +1,6 @@
+# Ruta, canal y motivo. Las imágenes se cambian mirando cómo quedan: la ayuda explica los pasos y lleva a Marca.
+GET api/organization/brand/images/{kind}/{key}	todos	Es la descarga de una imagen. La consulta de la marca dice si hay logo e ícono, y la pantalla los muestra.
+PUT api/organization/brand/images/{kind}	todos	Hay que ver cómo queda en el menú y se publica en el momento. WhatsApp además achica la foto y le saca el fondo transparente.
+DELETE api/organization/brand/images/{kind}	mcp	Un programa no puede subir el reemplazo y dejaría a la organización sin logo.
+POST api/organization/brand/images/{kind}/previous	todos	Volver a la imagen anterior se decide mirándola, y la ven todos en el momento.
+DELETE api/organization/brand/images/{kind}/previous	todos	Borrar la imagen anterior es para siempre y se confirma en la pantalla.

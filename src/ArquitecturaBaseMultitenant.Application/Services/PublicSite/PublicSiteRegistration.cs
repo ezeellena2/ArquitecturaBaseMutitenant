@@ -15,6 +15,7 @@ internal static class PublicSiteRegistration
         services.AddScoped<IPublicSiteService, PublicSiteService>();
         services.AddScoped<IDirectoryService, DirectoryService>();
         services.AddScoped<PublicPageEditor>();
+        services.AddScoped<PublicBrandResolver>();
         return services;
     }
 }

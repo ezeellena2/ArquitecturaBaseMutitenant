@@ -130,4 +130,10 @@
   <data name="Action.tenants.close@1.Area" xml:space="preserve"><value>Plataforma</value></data>
   <data name="Action.tenants.close@1.CatalogDescription" xml:space="preserve"><value>Prepara el cierre de una organización suspendida.</value></data>
   <data name="Action.tenants.close@1.Effect" xml:space="preserve"><value>No se puede deshacer: nadie vuelve a entrar y sus datos se conservan hasta la purga.</value></data>
+  <data name="Action.brand.image.remove@1.Name" xml:space="preserve"><value>Quitar el logo o el ícono</value></data>
+  <data name="Action.brand.image.remove@1.Description" xml:space="preserve"><value>Destino «Logo» o «Ícono», el que esté puesto. Abre Marca para confirmarlo viendo la imagen. Se puede recuperar. Para subir otro hay que entrar a la pantalla.</value></data>
+  <data name="Action.brand.image.remove@1.Example" xml:space="preserve"><value>Sacá el logo.</value></data>
+  <data name="Action.brand.image.remove@1.Target.Logo" xml:space="preserve"><value>Logo</value></data>
+  <data name="Action.brand.image.remove@1.Target.Icon" xml:space="preserve"><value>Ícono</value></data>
+  <data name="Action.brand.image.remove@1.McpExclusion" xml:space="preserve"><value>Un programa no puede subir el reemplazo y dejaría a la organización sin logo.</value></data>
 </root>

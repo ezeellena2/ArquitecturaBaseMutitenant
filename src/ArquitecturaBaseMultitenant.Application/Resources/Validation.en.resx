@@ -48,8 +48,8 @@
   <data name="RecoveryPhoneRepeated" xml:space="preserve"><value>It must be a different number from the one you used before.</value></data>
   <data name="SlugInvalid" xml:space="preserve"><value>Use lowercase letters, numbers, and hyphens; the address cannot have two characters.</value></data>
   <data name="WebsiteInvalid" xml:space="preserve"><value>Enter a web address that starts with http:// or https://.</value></data>
-  <data name="LogoInvalid" xml:space="preserve"><value>Upload a PNG, JPG, or WebP image up to 512 KiB.</value></data>
-  <data name="LogoRemoveConflict" xml:space="preserve"><value>Upload an image or remove the current one, not both.</value></data>
+  <data name="BrandLogoInvalid" xml:space="preserve"><value>The logo must be PNG, JPEG, or WebP, up to 1 MB and 4,000 pixels per side.</value></data>
+  <data name="BrandIconInvalid" xml:space="preserve"><value>The icon must be a square PNG, at least 64 pixels and up to 1 MB.</value></data>
   <data name="ReportDimensionUnknown" xml:space="preserve"><value>That field is not in the report.</value></data>
   <data name="ReportOperatorNotAllowed" xml:space="preserve"><value>That report field can't be used that way.</value></data>
   <data name="ReportValueInvalid" xml:space="preserve"><value>Check that report value.</value></data>

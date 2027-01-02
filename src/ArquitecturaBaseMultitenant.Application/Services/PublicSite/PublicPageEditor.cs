@@ -12,12 +12,13 @@ namespace ArquitecturaBaseMultitenant.Application.Services.PublicSite;
 
 /// <summary>Guarda contenido, slug y publicación de la página dentro de la transacción del servicio.</summary>
 internal sealed class PublicPageEditor(IPublicPageRepository pages, ITenantRepository tenants,
-    ITenantSlugAvailabilityReader slugs, ITenantContext tenantContext, IAuditLog auditLog, TimeProvider clock)
+    IOrganizationBrandRepository brands, ITenantSlugAvailabilityReader slugs, ITenantContext tenantContext, IAuditLog auditLog,
+    TimeProvider clock)
 {
-    private static readonly string[] AuditedFields = ["slug", "name", "description", "logo", "contact"];
+    private static readonly string[] AuditedFields = ["slug", "name", "description", "contact"];
 
     internal async Task<Result<PublicPage>> UpdateAsync(UpdatePublicPageRequest request, TenantSlug slug,
-        byte[]? logo, Email? contactEmail, PhoneNumber? contactPhone, CancellationToken ct)
+        Email? contactEmail, PhoneNumber? contactPhone, CancellationToken ct)
     {
         var tenantId = tenantContext.RequiredTenantId;
         var tenant = await tenants.GetByIdAsync(tenantId, ct);
@@ -34,15 +35,15 @@ internal sealed class PublicPageEditor(IPublicPageRepository pages, ITenantRepos
         // simultánea (docs/rules/concurrencia.md).
         if (page is null && request.Version.Value != 0) throw new ConcurrencyConflictException();
         var isNew = page is null;
-        page ??= PublicPage.Create();
+        if (page is null)
+        {
+            page = PublicPage.Create();
+            page.AdoptLogo(await brands.LockLogoAsync(ct));
+        }
+
         var updated = page.UpdateContent(request.Name, request.Description, contactEmail,
             contactPhone, request.Address, request.Website);
         if (updated.IsFailure) return updated.Error;
-        if (request.RemoveLogo || request.LogoBase64 is not null)
-        {
-            var logoSet = page.SetLogo(logo, request.RemoveLogo ? null : request.LogoContentType);
-            if (logoSet.IsFailure) return logoSet.Error;
-        }
 
         if (slugChanged)
         {

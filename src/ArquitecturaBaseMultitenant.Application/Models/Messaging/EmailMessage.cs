@@ -28,7 +28,21 @@ public sealed record EmailMessage(string To, string Subject, string HtmlBody, st
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DispatchPolicy { get; init; }
 
+    /// <summary>El canal le suma el logo de la organización al mandarlo. Una versión que no lo conoce manda el nombre.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OrganizationLogo { get; init; }
+
+    /// <summary>El logo ya leído, que va adentro del correo.</summary>
+    [JsonIgnore]
+    public EmailInlineImage? InlineLogo { get; init; }
+
     public override string ToString() => "EmailMessage [redacted]";
+}
+
+/// <summary>Una imagen del cuerpo, que el HTML nombra por <paramref name="ContentId"/>.</summary>
+public sealed record EmailInlineImage(string ContentId, byte[] Bytes, string MediaType)
+{
+    public override string ToString() => nameof(EmailInlineImage);
 }
 
 /// <summary>Referencia privada para revalidar una ubicación que aparece en el texto antes de despachar.</summary>

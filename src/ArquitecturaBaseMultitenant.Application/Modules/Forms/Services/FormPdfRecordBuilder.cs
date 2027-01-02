@@ -1,13 +1,15 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Reúne de una respuesta lo que su PDF necesita, con el diseño sellado y el membrete vigente.</summary>
 internal sealed class FormPdfRecordBuilder(IFormRecordRepository records, IFormRecordReader reader, IFormCatalogReader catalogs,
     IFormRecordDocumentRepository documents, IMemberNoticeReader preferences,
-    ITenantSettingsReader settings, FormPdfOrganizationBuilder organizations)
+    ITenantSettingsReader settings, OrganizationLetterheadBuilder organizations)
 {
     public async Task<FormPdfRecord?> BuildAsync(FormRecord record, FormPdfDesignRevision? revision, CancellationToken ct)
     {
@@ -33,9 +35,9 @@ internal sealed class FormPdfRecordBuilder(IFormRecordRepository records, IFormR
         var schema = FormRecordColumnsBuilder.Build(shape, _ => questions);
         var values = FormRecordRowBuilder.BuildValues(schema, version.Id, detail.Values, detail.Files,
             detail.Record.HiddenFieldIds, detail.ItemValues);
-        var brand = design.IncludeOrganizationHeader ? await organizations.BuildAsync(ct) : null;
+        var brand = design.IncludeOrganizationHeader || design.UseBrandColor ? await organizations.BuildAsync(ct) : null;
         var approver = design.IncludeApprover ? await ApproverAsync(record.Id, ct) : null;
-        return new FormPdfRecord(design, brand, FormRecord.FormatDisplayNumber(form.Prefix, record.Number), record.SubmittedAtUtc,
+        return new FormPdfRecord(FormPdfDesignPolicy.WithBrandColor(design, brand), design.IncludeOrganizationHeader ? brand : null, FormRecord.FormatDisplayNumber(form.Prefix, record.Number), record.SubmittedAtUtc,
             await TimeZoneAsync(record, ct), questions, values, summaries, approver)
         { RecordId = record.Id };
     }

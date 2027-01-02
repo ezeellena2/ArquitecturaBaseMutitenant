@@ -49,4 +49,28 @@ internal sealed class OrganizationBrandRepository(ApplicationDbContext context, 
 
         history.Add(OrganizationBrandRevision.Seal(brand, (last?.Number ?? 0) + 1, userId, integrationCredentialId, atUtc));
     }
+
+    public async Task<Guid?> LockLogoAsync(CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        await context.AcquireAdvisoryLocksAsync([AdvisoryLockKeys.For(tenantId, "organization-brand", "images")], cancellationToken);
+        return await context.OrganizationBrandImages.Where(row => row.TenantId == tenantId && row.Kind == BrandImageKind.Logo)
+            .Select(row => row.CurrentFileId).SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public Task<OrganizationBrandImage?> GetImageAsync(BrandImageKind kind, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        var tenantId = tenant.RequiredTenantId;
+        return context.OrganizationBrandImages.SingleOrDefaultAsync(row => row.TenantId == tenantId && row.Kind == kind, cancellationToken);
+    }
+
+    public void Add(OrganizationBrandImage image)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        context.RequireTransaction();
+        _ = tenant.RequiredTenantId;
+        context.OrganizationBrandImages.Add(image);
+    }
 }

@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Branding;
+using ArquitecturaBaseMultitenant.Domain.PublicSite;
 using ArquitecturaBaseMultitenant.Infrastructure.Caching;
 using ArquitecturaBaseMultitenant.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -77,6 +78,29 @@ internal sealed class OrganizationBrandReader(ApplicationDbContext context, ITen
         return new OrganizationBrandRow(result.Version, result.Colors, result.Font, revisions,
             result.History.Length == 0 ? null : result.History[0].SavedByUserId);
     }
+
+    public async Task<IReadOnlyList<OrganizationBrandImageRow>> ListImagesAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var rows = await context.OrganizationBrandImages.AsNoTracking().Where(row => row.TenantId == tenantId)
+            .ToListAsync(cancellationToken);
+        return [.. rows.Select(row => new OrganizationBrandImageRow(row.Id, row.Kind, row.Version,
+            BrandImageResponse.Of(row.Current), BrandImageResponse.Of(row.Previous)))];
+    }
+
+    public Task<LegacyLogoRow?> FindLegacyLogoAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return LegacyLogos(context, tenantId)
+            .Select(page => new LegacyLogoRow(page.Id, new BrandImageContent(page.LogoBytes!, page.LogoContentType!)))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>La página con un logo propio, mientras la organización no haya guardado uno en Marca.</summary>
+    internal static IQueryable<PublicPage> LegacyLogos(ApplicationDbContext context, Guid tenantId) =>
+        context.PublicPages.AsNoTracking().Where(page => page.BusinessTenantId == tenantId
+            && page.LogoBytes != null && page.LogoContentType != null
+            && !context.OrganizationBrandImages.Any(image => image.TenantId == tenantId && image.Kind == BrandImageKind.Logo));
 }
 
 /// <summary>Lee una marca confirmada desde un ámbito aislado. Con los valores originales la sesión recibe null.</summary>
@@ -85,12 +109,21 @@ internal sealed class OrganizationBrandLoader(ApplicationDbContext context, ITen
     public async Task<OrganizationBrandSummaryRow?> FindAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         using var scope = tenantScope.Enter(tenantId);
-        return await context.OrganizationBrands.AsNoTracking()
+        var brand = await context.OrganizationBrands.AsNoTracking()
             .Where(brand => brand.TenantId == tenantId && (brand.Font != BrandFont.InterKey
                 || brand.Primary != null || brand.Menu != null || brand.MenuAccent != null
                 || brand.TopBar != null || brand.Header != null || brand.AlternateRow != null))
             .Select(brand => new OrganizationBrandSummaryRow(brand.Version, new OrganizationBrandColorsResponse(
                 brand.Primary, brand.Menu, brand.MenuAccent, brand.TopBar, brand.Header, brand.AlternateRow), brand.Font))
             .SingleOrDefaultAsync(cancellationToken);
+        var images = await context.OrganizationBrandImages.AsNoTracking().Where(image => image.TenantId == tenantId)
+            .ToListAsync(cancellationToken);
+        var logo = BrandImageResponse.Of(images.SingleOrDefault(image => image.Kind == BrandImageKind.Logo)?.Current)
+            ?? await OrganizationBrandReader.LegacyLogos(context, tenantId)
+                .Select(page => new BrandImageResponse(page.Id, null, null, BrandImageTone.Neutral)).SingleOrDefaultAsync(cancellationToken);
+        var icon = BrandImageResponse.Of(images.SingleOrDefault(image => image.Kind == BrandImageKind.Icon)?.Current);
+        if (logo is null && icon is null) return brand;
+        brand ??= new OrganizationBrandSummaryRow(0, new(null, null, null, null, null, null), BrandFont.InterKey);
+        return brand with { Logo = logo, Icon = icon };
     }
 }

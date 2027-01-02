@@ -55,7 +55,7 @@ flowchart TD
 
 | Excepción | Dónde | Motivo |
 |---|---|---|
-| Límite local de concurrencia | `UploadQueue` en las subidas del Asistente, Formularios y WhatsApp | protege la memoria de cada copia mientras procesa archivos. La cuota HTTP sigue compartida |
+| Límite local de concurrencia | `UploadQueue` en las subidas del Asistente, Formularios, WhatsApp, Soporte y Marca | protege la memoria de cada copia mientras procesa archivos. La cuota HTTP sigue compartida |
 
 ## Copiá de
 - `Api/RateLimiting/RateLimitAttribute.cs` para declarar el perfil de una ruta.

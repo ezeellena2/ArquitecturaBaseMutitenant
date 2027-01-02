@@ -5,6 +5,7 @@ using ArquitecturaBaseMultitenant.Domain.Forms;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
 
+/// <summary>Una pregunta del formulario que una regla puede mirar.</summary>
 public sealed record FormRuleQuestionResponse(Guid FieldId, FormQuestionType Type, string Label, Guid? RowsOf)
 {
     public IReadOnlyList<FormRuleQuestionChoiceResponse>? Choices { get; init; }
@@ -49,11 +50,17 @@ public enum FormPdfStyle { Classic, Modern, Compact }
 
 public sealed record FormPdfDesign(string Name, FormPdfStyle Style, string? Color, bool IncludeOrganizationHeader,
     IReadOnlyList<FormPdfSection> Sections, bool IncludePhotos, bool IncludeApprover,
-    IReadOnlyList<string> Signatures, string? Footer);
+    IReadOnlyList<string> Signatures, string? Footer)
+{
+    /// <summary>Usa el color principal de la marca al armar cada PDF. <see cref="Color"/> vacío sigue siendo el del sistema.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseBrandColor { get; init; }
+}
 
 public sealed record FormPdfSection(string? Title, IReadOnlyList<Guid> FieldIds);
 
-public sealed record FormPdfOrganizationResponse(string Name, string? LogoDataUri, string? Contact);
+/// <summary>El membrete para la vista previa del diseño. <paramref name="Color"/> es el de la marca, si eligió uno.</summary>
+public sealed record FormPdfOrganizationResponse(string Name, string? LogoDataUri, string? Contact, string? LogoPlate, string? Color);
 
 public sealed record FormPdfDesignResponse(FormPdfDesign Design, int Revision, FormPdfOrganizationResponse Organization);
 

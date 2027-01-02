@@ -98,5 +98,9 @@ public sealed class BrandActionSourceTests
             Reads++;
             return Task.FromResult<OrganizationBrandRow?>(new(9, Colors, "poppins", []));
         }
+
+        public Task<IReadOnlyList<OrganizationBrandImageRow>> ListImagesAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<LegacyLogoRow?> FindLegacyLogoAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

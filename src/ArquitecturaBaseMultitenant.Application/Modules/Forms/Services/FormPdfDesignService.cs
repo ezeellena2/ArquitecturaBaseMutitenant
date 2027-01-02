@@ -1,10 +1,12 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Branding;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Forms.Models;
+using ArquitecturaBaseMultitenant.Application.Services.Branding;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Forms;
 using ArquitecturaBaseMultitenant.Domain.Results;
@@ -12,8 +14,9 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Lee, guarda por revisiones y muestra un ejemplo del diseño del PDF de un formulario.</summary>
 internal sealed class FormPdfDesignService(IFormPdfDesignRepository revisions, IFormPublicationRepository publications, IFormReader forms,
-    FormRuleAccessGuard access, FormPdfOrganizationBuilder organizations, FormPdfPreviewIssuer preview,
+    FormRuleAccessGuard access, OrganizationLetterheadBuilder organizations, FormPdfPreviewIssuer preview,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<FormPdfDesignService> logger) : IFormPdfDesignService
 {
     public Task<Result<FormPdfDesignResponse>> GetAsync(Guid formId, CancellationToken ct) =>
@@ -25,7 +28,7 @@ internal sealed class FormPdfDesignService(IFormPdfDesignRepository revisions, I
             var current = await revisions.FindCurrentAsync(formId, ct);
             var design = current is null ? FormPdfDesignPolicy.Default(form.Name, await ReadQuestionsAsync(form, ct))
                 : FormPdfDesignPolicy.Read(current);
-            var organization = FormPdfOrganizationBuilder.ToResponse(await organizations.BuildAsync(ct));
+            var organization = ToResponse(await organizations.BuildAsync(ct));
             allowed = await access.CheckAsync(ct);
             if (allowed.IsFailure) return allowed.Error;
             return new FormPdfDesignResponse(design, current?.Revision ?? 0, organization);
@@ -91,6 +94,10 @@ internal sealed class FormPdfDesignService(IFormPdfDesignRepository revisions, I
     private async Task<IReadOnlyList<FormDraftQuestion>> ReadQuestionsAsync(FormStoredDetailRow form, CancellationToken ct) =>
         form.ActiveVersion is { } active && await forms.FindPublishedVersionAsync(form.Id, active.Id, ct) is { } snapshot
             ? FormDraft.QuestionsFromJson(snapshot.QuestionsJson) : FormDraft.FromJson(form.DraftJson).Questions;
+
+    private static FormPdfOrganizationResponse ToResponse(OrganizationLetterhead organization) => new(organization.Name,
+        organization.Logo is { Content: var logo } ? $"data:{logo.MediaType};base64,{Convert.ToBase64String(logo.Bytes)}" : null,
+        organization.Contact, organization.Logo?.Plate, organization.Color);
 
     private static ValidationError UnknownFields() => FieldErrors.On(FormPdfDesignErrors.Invalid, "design.sections");
 }

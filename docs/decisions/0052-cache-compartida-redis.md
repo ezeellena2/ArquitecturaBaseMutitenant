@@ -32,7 +32,7 @@ El TTL administra espacio; no sustituye la invalidación. Los responsables inval
 | Permisos por rol, `t:…:role-permissions:<id>` | 1 h | roles de organización | Roles: editar, inactivar o quitar |
 | Permisos efectivos y proyección de empresa por persona, `t:…:permissions:<userId>` | 60 s | organización, cuenta, roles, asignaciones y empresas de organización | Roles/asignaciones; membresías de organización y empresa; cambios de estado de empresa/cuenta |
 | Módulos y vencimientos, `t:…:features` | 5 min | módulos de organización | Plataforma y provisión; el vencimiento se evalúa con TimeProvider en cada uso |
-| Colores y letra, `t:…:brand` | 5 min | marca de la organización | OrganizationBrand, que también avanza PublicSites |
+| Colores, letra, logo e ícono, `t:…:brand` | 5 min | marca de la organización | OrganizationBrand y OrganizationBrandImage, que también avanzan PublicSites, y PublicPage por su logo anterior |
 | Preferencias de organización, `t:…:settings` | 5 min | preferencias de organización | Configuración/nombre de organización |
 | Configuración no sensible de Plataforma, `p:settings` | 5 min | configuración de plataforma | PlatformSettingsService y seed |
 | Monedas, países, zonas, culturas y tipos fiscales, `p:ref:<catálogo>` | 1 h | referencias | ReferenceDataSeeder/DatabaseSeeder |

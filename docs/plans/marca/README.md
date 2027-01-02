@@ -12,6 +12,6 @@ Cada organización elige sus colores, su letra, su logo y su ícono, y se ven en
 | [Plan](plan.md) | cuatro entregas, con sus tareas, archivos y pruebas |
 | [Cómo se cierra](spec-parte-cierre.md) | qué tarea cumple cada regla del proyecto y dónde mirar con más cuidado |
 | [Casos de color](../../contracts/brand-palette.json) | veinte marcas con el resultado exacto y los pares de contraste, para que el back y el front den lo mismo |
-| [Tableros MO](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md) | siete pares y sus láminas. **Aprobados el 26/12/2026 los de la primera entrega** (MO1 a MO4 y MO7). Faltan MO5 y MO6 |
+| [Tableros MO](../../../../ArquitecturaBaseMutitenantFront/docs/design/estudio/MO-Marca/README.md) | siete pares y sus láminas. Aprobados los siete, el 26/12 y el 31/12/2026 |
 
-**Estado:** diseño del 26/12/2026, sin programar. Los tableros de la primera entrega están aprobados. K1 y Carpetas ya están en `main`: la programación arranca con el aviso del coordinador.
+**Estado:** la primera entrega está en `main`. La segunda y la tercera están programadas, salvo lo que dice el [plan](plan.md). La cuarta espera su diseño.

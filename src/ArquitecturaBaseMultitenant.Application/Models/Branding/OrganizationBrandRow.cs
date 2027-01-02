@@ -9,4 +9,9 @@ public sealed record OrganizationBrandRow(
     Guid? SavedByUserId = null);
 
 /// <summary>Datos vigentes de la marca para la sesión, sin historial ni identidad del autor.</summary>
-public sealed record OrganizationBrandSummaryRow(uint Version, OrganizationBrandColorsResponse Colors, string Font);
+public sealed record OrganizationBrandSummaryRow(uint Version, OrganizationBrandColorsResponse Colors, string Font)
+{
+    public BrandImageResponse? Logo { get; init; }
+
+    public BrandImageResponse? Icon { get; init; }
+}

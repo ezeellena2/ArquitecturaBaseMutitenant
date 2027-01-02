@@ -1,7 +1,6 @@
 using ArquitecturaBaseMultitenant.Api.Contracts.PublicSite;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
-using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.PublicSite;
@@ -11,6 +10,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace ArquitecturaBaseMultitenant.Api.Controllers.PublicSite;
 
+/// <summary>Rutas sin sesión del directorio de organizaciones publicadas y de su logo.</summary>
 [ApiController]
 [Route("api/directory")]
 [Tags("Sitio público")]
@@ -42,8 +42,7 @@ public sealed class DirectoryController(IDirectoryService service) : ControllerB
         var logo = result.Value;
         return new FileContentResult(logo.Bytes, logo.ContentType)
         {
-            EntityTag = new EntityTagHeaderValue("\"public-page-"
-                + VersionWireFormatter.Format(logo.Version) + "\""),
+            EntityTag = new EntityTagHeaderValue("\"public-page-" + logo.Tag + "\""),
         };
     }
 }

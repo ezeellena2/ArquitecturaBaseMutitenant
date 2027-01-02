@@ -30,6 +30,8 @@ public sealed partial class TenantScopeUsageTests
     private const string InvitationService = "ArquitecturaBaseMultitenant.Application.Services.Invitations.InvitationService";
     private const string LoginCodeService = "ArquitecturaBaseMultitenant.Application.Services.Auth.LoginCodeService";
     private const string BusinessSignupService = "ArquitecturaBaseMultitenant.Application.Services.Auth.BusinessSignupService";
+    // Abre el logo y el ícono de una página que ya se comprobó publicada, sin sesión.
+    private const string PublicBrandResolver = "ArquitecturaBaseMultitenant.Application.Services.PublicSite.PublicBrandResolver";
     private const string PlatformActionGuard = "ArquitecturaBaseMultitenant.Application.Services.Platform.PlatformActionGuard";
 
     private static readonly Assembly[] ProductionAssemblies =
@@ -49,6 +51,7 @@ public sealed partial class TenantScopeUsageTests
         {
             TenantJobRunner, OrganizationBrandLoader, TenantSettingsLoader, AccountService, ConnectService, ExternalLoginService,
             AccountDeletionProcessingService, BusinessSignupService, InvitationService, LoginCodeService, PlatformActionGuard,
+            PublicBrandResolver,
         };
         ContributeTenantScopeCallers(declared);
         ContributeHelpdeskScopeCallers(declared);
@@ -66,6 +69,8 @@ public sealed partial class TenantScopeUsageTests
         {
             // La cola y la retención consultan el directorio global. La baja usa la clase leída al reclamar su trabajo.
             TenantJobRunner, AccountDeletionProcessingService,
+            // Lee la organización antes de entrar, y bloquear una sin página crea su página pública.
+            PlatformActionGuard,
             // La exportación resuelve el espacio Personal activo de la cuenta desde el índice global.
             "ArquitecturaBaseMultitenant.Infrastructure.Identity.PersonalDataExportSource",
         };

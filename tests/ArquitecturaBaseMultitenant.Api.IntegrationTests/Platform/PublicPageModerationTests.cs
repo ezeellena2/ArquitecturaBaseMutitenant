@@ -140,6 +140,13 @@ public sealed class PublicPageModerationTests(ApiFactory factory)
         using var publish = await business.PostAsJsonAsync("/api/organization/public-page/publish", new { version = allowedVersion }, Ct);
         Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
         Assert.Equal(0u, await VersionAsync(platform, otherPath));
+        // Sin página creada también se bloquea: frena el logo de los correos y los PDF. Habilitar lo que no existe, no.
+        using var nothing = await PostAsync(platform, otherPath + "/allow-publish", new { version = 0, reason = "Sin página" }, Guid.NewGuid().ToString("D"));
+        Assert.Equal(HttpStatusCode.NotFound, nothing.StatusCode);
+        using var early = await PostAsync(platform, otherPath + "/unpublish", new { version = 0, reason = "Uso indebido" }, Guid.NewGuid().ToString("D"));
+        Assert.NotEqual(0u, await SavedVersion.ReadAsync(early, Ct));
+        using var earlyPage = await platform.GetAsync(otherPath, Ct);
+        Assert.NotEqual(JsonValueKind.Null, (await earlyPage.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("publishBlockedAtUtc").ValueKind);
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {

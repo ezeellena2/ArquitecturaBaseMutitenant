@@ -65,7 +65,8 @@ internal static class CacheTags
             Tenant tenant when tenant.Kind == TenantKind.Business => [Organization(tenant.Id), Settings(tenant.Id), PublicSites],
             Tenant tenant => [Organization(tenant.Id), Settings(tenant.Id)],
             ReservedTenantSlug => [PublicSites],
-            PublicPage => [PublicSites],
+            // El logo que cargó una versión anterior se sigue viendo en la marca.
+            PublicPage page => [PublicSites, Brand(page.BusinessTenantId)],
             // De la cuenta, una caché sólo lee su estado: el sello o los intentos de ingreso no la cambian.
             ApplicationUser user when entry.State != EntityState.Modified
                 || entry.Property(nameof(ApplicationUser.Status)).IsModified => [Account(user.Id)],
@@ -76,6 +77,7 @@ internal static class CacheTags
             CompanyMembership membership => [Companies(membership.TenantId)],
             TenantFeature feature => [Features(feature.TenantId)],
             OrganizationBrand brand => [Brand(brand.TenantId), PublicSites],
+            OrganizationBrandImage image => [Brand(image.TenantId), PublicSites],
             TenantSettings settings => [Settings(settings.TenantId)],
             PlatformSettings => [PlatformConfiguration],
             LegalDocument => [LegalDocuments],

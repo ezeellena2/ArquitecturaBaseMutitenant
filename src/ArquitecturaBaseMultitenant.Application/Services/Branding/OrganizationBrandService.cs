@@ -18,7 +18,15 @@ internal sealed class OrganizationBrandService(IOrganizationBrandReader reader, 
 {
     public Task<Result<OrganizationBrandResponse>> GetAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync<OrganizationBrandResponse>(logger, clock, "GetOrganizationBrand", async () =>
-            OrganizationBrandBuilder.Detail(tenant.RequiredTenantId, await reader.FindDetailAsync(cancellationToken)));
+        {
+            var brand = OrganizationBrandBuilder.Detail(tenant.RequiredTenantId, await reader.FindDetailAsync(cancellationToken));
+            var images = await reader.ListImagesAsync(cancellationToken);
+            var logo = Image(images, BrandImageKind.Logo);
+            // Sin uno guardado en Marca se ve el que ya tenía la página pública, como en el menú.
+            if (images.All(row => row.Kind != BrandImageKind.Logo))
+                logo = logo with { Current = (await reader.FindCurrentAsync(cancellationToken))?.Logo };
+            return brand with { Logo = logo, Icon = Image(images, BrandImageKind.Icon) };
+        });
 
     public Task<Result<UpdateOrganizationBrandResponse>> UpdateAsync(UpdateOrganizationBrandRequest request,
         CancellationToken cancellationToken)
@@ -43,6 +51,10 @@ internal sealed class OrganizationBrandService(IOrganizationBrandReader reader, 
             }
         });
     }
+
+    private static OrganizationBrandImageResponse Image(IReadOnlyList<OrganizationBrandImageRow> images, BrandImageKind kind) =>
+        images.SingleOrDefault(row => row.Kind == kind) is { } row
+            ? new(row.Version, row.Current, row.Previous) : OrganizationBrandImageResponse.Empty;
 
     private static ValidationError FieldError(ValidationError invalid)
     {
