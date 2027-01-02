@@ -21,12 +21,12 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
     public Task<Result<HelpdeskSettingsResponse>> GetAsync(CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskSettingsResponse>(logger, clock, "HelpdeskSettingsGet", async () =>
         {
-            if (classification is null) return await reader.FindAsync(ct) ?? Response(HelpdeskSettings.Create());
+            if (classification is null) return WithTools(await reader.FindAsync(ct) ?? Response(HelpdeskSettings.Create()));
             var access = await classification.AuthorizeAsync(ct);
             if (access.IsFailure) return access.Error;
             var settings = await reader.FindAsync(ct) ?? Response(HelpdeskSettings.Create());
             var current = await classification.PrepareAsync(access.Value, settings.Version, null, ct);
-            return current.IsSuccess ? WithBudgets(settings, current.Value.After) : current.Error;
+            return current.IsSuccess ? WithBudgets(WithTools(settings), current.Value.After) : current.Error;
         });
 
     public Task<Result<HelpdeskSettingsResponse>> UpdateAsync(UpdateHelpdeskSettingsRequest request, CancellationToken ct) =>
@@ -79,10 +79,12 @@ internal sealed class HelpdeskSettingsService(IHelpdeskSettingsReader reader, IH
             }, CommitPolicy.OnSuccess, ct);
             // La versión la trae el guardado. Una segunda lectura podría devolver la edición de otro operador.
             if (saved.IsFailure) return saved.Error;
-            if (classification is null) return Response(saved.Value);
+            if (classification is null) return WithTools(Response(saved.Value));
             var delivery = await classification.AuthorizeAsync(ct, actor);
-            return delivery.IsSuccess ? WithBudgets(Response(saved.Value), budgets?.After) : delivery.Error;
+            return delivery.IsSuccess ? WithBudgets(WithTools(Response(saved.Value)), budgets?.After) : delivery.Error;
         });
+
+    private HelpdeskSettingsResponse WithTools(HelpdeskSettingsResponse settings) => settings with { VideoTools = reader.VideoTools };
 
     private static HelpdeskSettingsResponse WithBudgets(HelpdeskSettingsResponse settings, HelpdeskClassificationSettingsRow? budgets) =>
         settings with

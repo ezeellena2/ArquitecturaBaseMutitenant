@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
@@ -6,4 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 public interface IHelpdeskSettingsReader
 {
     Task<HelpdeskSettingsResponse?> FindAsync(CancellationToken ct);
+
+    /// <summary>De la copia que contesta. No se guarda con los topes.</summary>
+    VideoToolStatus VideoTools { get; }
 }
