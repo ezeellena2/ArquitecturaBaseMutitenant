@@ -171,6 +171,10 @@
   <data name="Value.ModuleRequest.State.Approved" xml:space="preserve"><value>Aprobado</value></data>
   <data name="Value.ModuleRequest.State.Rejected" xml:space="preserve"><value>Rechazado</value></data>
   <data name="Value.ModuleRequest.State.Canceled" xml:space="preserve"><value>Cancelado</value></data>
+  <data name="SecurityEvent.ModulePricePublished" xml:space="preserve"><value>Publicó un precio de módulo</value></data>
+  <data name="SecurityEvent.TenantLimitOverrideChanged" xml:space="preserve"><value>Cambió la excepción de un límite de la organización</value></data>
+  <data name="Field.moduleTrialDays" xml:space="preserve"><value>Días de prueba de módulos</value></data>
+  <data name="Field.modulePriceNoticeDays" xml:space="preserve"><value>Días de aviso de un cambio de precio</value></data>
   <data name="SecurityEvent.ModuleOfferChanged" xml:space="preserve"><value>Cambió la oferta de un módulo</value></data>
   <data name="SecurityEvent.ModuleRequestApproved" xml:space="preserve"><value>Aprobó un pedido de módulo</value></data>
   <data name="SecurityEvent.ModuleRequestRejected" xml:space="preserve"><value>Rechazó un pedido de módulo</value></data>

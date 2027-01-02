@@ -1,18 +1,24 @@
+using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Features;
 
 /// <summary>
-/// Da el tope de cada clave que declara un módulo con su <see cref="IModuleLimitContributor"/> (ADR 0069 §4), sin nombrar
-/// módulos. En esta etapa el tope es el máximo de la plataforma, que el aporte lee donde se lee hoy, en cada uso y sin
-/// caché (270); la etapa del cobro le suma el valor que fije Plataforma para una organización y el del plan. Una clave
-/// desconocida o repetida, o un máximo de la otra clase, son bugs: tiran una excepción.
+/// Relee el máximo de cada aporte sin caché (ADR 0069 §4). Con lector de organización, una sola consulta aporta
+/// el plan y la excepción de todas las claves, y un mismo instante decide qué sigue vigente.
 /// </summary>
 internal sealed class ModuleLimitResolver
 {
     private readonly Dictionary<string, (IModuleLimitContributor Contributor, ModuleLimitDefinition Definition)> limits =
         new(StringComparer.Ordinal);
+
+    private readonly (IOrganizationModuleLimitReader Reader, TimeProvider Clock)? organizationLimits;
+
+    // La composición actual conserva el constructor público hasta que exista el lector persistente de E2.
+    internal ModuleLimitResolver(IEnumerable<IModuleLimitContributor> contributors, IOrganizationModuleLimitReader reader,
+        TimeProvider clock) : this(contributors) => organizationLimits = (reader, clock);
 
     public ModuleLimitResolver(IEnumerable<IModuleLimitContributor> contributors)
     {
@@ -22,13 +28,12 @@ internal sealed class ModuleLimitResolver
                     throw new InvalidOperationException($"Module limit key '{definition.Key}' is declared more than once.");
     }
 
-    /// <summary>
-    /// El tope de <paramref name="key"/> para una organización. Sin organización (una persona o Plataforma), y en esta
-    /// etapa también con ella, es el máximo de la plataforma.
-    /// </summary>
+    /// <summary>La lectura individual de una organización aplica la misma regla que un lote de una clave.</summary>
     internal async Task<ModuleLimitCeiling> ResolveAsync(string key, Guid? organizationId, CancellationToken ct)
     {
-        _ = organizationId;
+        if (organizationId.HasValue && organizationLimits.HasValue)
+            return (await ResolveManyAsync([key], organizationId, ct))[key];
+
         var limit = Find(key);
         var maximum = await limit.Contributor.ReadPlatformMaximumAsync(key, ct);
         return CreateCeiling(limit.Definition, maximum);
@@ -37,7 +42,6 @@ internal sealed class ModuleLimitResolver
     internal async Task<IReadOnlyDictionary<string, ModuleLimitCeiling>> ResolveManyAsync(IReadOnlyCollection<string> keys,
         Guid? organizationId, CancellationToken ct)
     {
-        _ = organizationId;
         var result = new Dictionary<string, ModuleLimitCeiling>(keys.Count, StringComparer.Ordinal);
         var groups = keys.Distinct(StringComparer.Ordinal).Select(Find).GroupBy(limit => limit.Contributor);
         foreach (var group in groups)
@@ -47,8 +51,27 @@ internal sealed class ModuleLimitResolver
             foreach (var definition in definitions)
                 result.Add(definition.Key, CreateCeiling(definition, maximums[definition.Key]));
         }
+        if (organizationId is not { } id || organizationLimits is not { } source || result.Count == 0)
+            return result;
+
+        var rows = await source.Reader.ListAsync(id, result.Keys, ct);
+        if (rows.Count != result.Count)
+            throw Invariant.Broken("Expected one organization limit per requested key.");
+
+        var nowUtc = source.Clock.GetUtcNow().UtcDateTime;
+        var pending = new HashSet<string>(result.Keys, StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (row.OrganizationId != id || !pending.Remove(row.Key))
+                throw Invariant.Broken("Unexpected organization or key in module limits.");
+
+            result[row.Key] = ModuleLimitPolicy.Resolve(limits[row.Key].Definition, result[row.Key], row.Plan, row.Special, nowUtc);
+        }
         return result;
     }
+
+    internal ModuleLimitDefinition? FindForModule(string featureKey, string key) =>
+        ModuleLimitDefinition.BelongsTo(key, featureKey) && limits.TryGetValue(key, out var item) ? item.Definition : null;
 
     private (IModuleLimitContributor Contributor, ModuleLimitDefinition Definition) Find(string key) =>
         limits.TryGetValue(key, out var limit) ? limit

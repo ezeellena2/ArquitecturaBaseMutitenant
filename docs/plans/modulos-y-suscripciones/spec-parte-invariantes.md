@@ -121,7 +121,7 @@ Diez hechos: los ocho aprobados el 16/12 y los dos que se sumaron el 26/12 (P4).
 | `ModuleExportReady` | 5 | Exportación y solicitante | Solo correo | Solo la vigente y a quien la pidió. Lleva a la pantalla, sin adjunto |
 
 - **De quién:** de Plataforma, nunca con el correo ni el número de la organización.
-- **A quién:** personas activas con `modules.manage`, salvo la exportación. A su correo principal verificado si no lo administra otra organización, y si no, a otro verificado. Una dirección repetida recibe uno. En su idioma, con montos y fechas por `DisplayFormatter` y en la zona de la organización.
+- **A quién:** personas activas con `modules.manage`, salvo la exportación. A su correo principal verificado si no lo administra otra organización, y si no, a otro verificado. Una dirección repetida recibe uno. En su idioma, con montos y fechas por `DisplayFormatter`. Se usa la zona de la organización salvo en dos casos. El aviso de precio informa la fecha publicada a las 00:00 de Buenos Aires para todas las organizaciones. El fin de prueba muestra el último día incluido y la zona que se confirmaron al activar la prueba. Un cambio posterior de plazo o de zona no modifica esa promesa.
 - **Con la organización suspendida** (NOT-052) solo son candidatos el rechazo con vencimiento, la baja confirmada, la suspensión y el riesgo de borrado.
 - **Las seis plantillas de WhatsApp** son Utility, en es y en. Pedirlas a Meta necesita el permiso de Ezequiel y no frena ninguna entrega.
 - **«Para resolver»:** un cobro rechazado y una suspensión le aparecen a quien tiene `modules.manage`, con `IPendingItemSource`. Leer un aviso no resuelve la deuda.

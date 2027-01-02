@@ -44,7 +44,14 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
         });
 
     public Task<Result<VersionResponse>> UpdateAsync(UpdatePlatformSettingsRequest request,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) => UpdateCoreAsync(request, null, null, cancellationToken);
+
+    internal Task<Result<VersionResponse>> UpdateAsync(UpdatePlatformSettingsRequest request,
+        int? moduleTrialDays, int? modulePriceNoticeDays, CancellationToken cancellationToken) =>
+        UpdateCoreAsync(request, moduleTrialDays, modulePriceNoticeDays, cancellationToken);
+
+    private Task<Result<VersionResponse>> UpdateCoreAsync(UpdatePlatformSettingsRequest request,
+        int? moduleTrialDays, int? modulePriceNoticeDays, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         return OperationLog.RunAsync<VersionResponse>(logger, timeProvider, "UpdatePlatformSettings", async () =>
@@ -59,6 +66,16 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                 var settings = await repository.GetForUpdateAsync(request.Version!.Value, ct);
                 if (settings is null) return SettingsErrors.NotFound;
                 var changes = new SecurityEventChanges();
+                if (moduleTrialDays.HasValue || modulePriceNoticeDays.HasValue)
+                {
+                    if (settings.Version != request.Version) return Domain.Common.RequestErrors.ConcurrencyConflict;
+                    var trial = moduleTrialDays ?? settings.ModuleTrialDays;
+                    var notice = modulePriceNoticeDays ?? settings.ModulePriceNoticeDays;
+                    changes.AddCount("moduleTrialDays", settings.ModuleTrialDays, trial);
+                    changes.AddCount("modulePriceNoticeDays", settings.ModulePriceNoticeDays, notice);
+                    var terms = settings.UpdateModuleTerms(trial, notice);
+                    if (terms.IsFailure) return terms.Error;
+                }
                 changes.AddEnum("consumerSignup", settings.ConsumerSignup, request.ConsumerSignup!.Value);
                 changes.AddEnum("businessSignup", settings.BusinessSignup, request.BusinessSignup!.Value);
                 changes.AddCount("maxOwnedOrganizations", settings.MaxOwnedOrganizations, request.MaxOwnedOrganizations);

@@ -61,6 +61,11 @@ Los ingresos correctos y fallidos no muestran dirección IP ni motivo administra
   <Accordion title="Abrir datos de una organización también queda">
     Entrar a **Página pública**, **Dominio verificado** o cambiar un módulo deja registrado que un operador consultó datos de esa organización.
   </Accordion>
+  <Accordion title="¿Cómo verifico un cambio en un límite de presupuesto?">
+    Filtrá por la organización y buscá el motivo del cambio. Abrí el evento **Cambió la excepción de un límite de la organización** para comprobar quién lo hizo y cuándo.
+
+    El registro de auditoría conserva el importe anterior y el nuevo, cada uno con su moneda. Al crear la excepción no hay importe anterior y al quitarla no hay importe nuevo. Un importe de cero queda registrado como cero. La pantalla de Auditoría muestra el motivo, pero no desglosa los importes.
+  </Accordion>
   <Accordion title="¿Quién prendió o apagó un módulo?">
     Elegí **Tipo → Organizaciones** y filtrá por la organización. El cambio de [Módulos](/manual/plataforma/modulos) queda en Plataforma con su motivo. En la [auditoría de la organización](/manual/organizacion/auditoria) podés encontrar la aprobación del alta. El cambio de módulo y su motivo quedan fuera de ese historial.
   </Accordion>
@@ -80,6 +85,8 @@ Si alcanzás el límite de consultas al buscar eventos anteriores, el paginado d
 ## Para probar
 
 Elegí un período con más de 10 eventos. En la computadora, comprobá que **Quién** y **Motivo** tengan su columna y que el pie diga **1–10** y **Página 1**. Pasá a la página siguiente y volvé: tienen que estar los mismos eventos. Simulá un límite al pasar de página. Verificá que el paginado desaparezca, que **Reintentar** respete la espera y que no haya una consulta automática. Tocá **Reintentar** y después **Página siguiente**. Comprobá que se mantenga el período y aparezcan los eventos anteriores sin duplicados.
+
+En una organización de prueba, simulá dos cambios de una excepción de presupuesto. Primero bajá el importe de 10 USD a 0 USD con el motivo «Presupuesto en cero». Después quitá la excepción con el motivo «Fin de la excepción». Buscá ambos motivos en **Auditoría** y verificá que correspondan a la organización y al operador correctos. Al filtrar por otra organización, ninguno de esos eventos debe aparecer.
 
 Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre. Abrí cada evento y verificá la cuenta afectada y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
 

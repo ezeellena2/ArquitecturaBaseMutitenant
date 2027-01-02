@@ -1,16 +1,16 @@
 using System.Reflection;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Features;
 using ArquitecturaBaseMultitenant.Application.Services.Features;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
+using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Services.Features;
 
 /// <summary>
-/// El resolvedor da el tope de cada clave que declara un módulo (ADR 0069 §4): en esta etapa, el máximo de la
-/// plataforma, también sin organización. Una clave desconocida o repetida, o un aporte que devuelve la otra clase, son
-/// bugs y tiran una excepción. Las declaraciones reales tienen claves únicas con el prefijo de una feature de su
-/// módulo, y mínimo y entrada coherentes.
+/// Comprueba los máximos declarados por los módulos y que cada organización recibe solo sus propios topes,
+/// tanto en la consulta individual como en el lote (ADR 0069 §4).
 /// </summary>
 public sealed class ModuleLimitResolverTests
 {
@@ -40,6 +40,105 @@ public sealed class ModuleLimitResolverTests
         Assert.Equal(forOrganization, withoutOrganization);
         Assert.Equal(("fixture.budget", (int?)null, Budget), (amount.Key, amount.Count, amount.Amount));
         Assert.Equal(["fixture.days", "fixture.days", "fixture.budget"], contributor.Reads);
+    }
+
+    [Fact]
+    public async Task Organization_limits_expire_and_follow_the_current_maximum_in_both_paths()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var clock = new FakeTimeProvider();
+        var endUtc = clock.GetUtcNow().UtcDateTime.AddHours(1);
+        const string key = "fixture.days";
+        var maxima = new Dictionary<string, ModuleLimitValue> { [key] = new(2000, null) };
+        var contributor = new FixtureContributor([new(key, ModuleLimitKind.Count, 900, 1)], maxima);
+        var reader = new LimitReader((id, _) =>
+        [
+            new(id, key, (new(key, id == first ? 500 : 250, null), endUtc.AddDays(1), null),
+                id == first ? (new ModuleLimitCeiling(key, 800, null), endUtc) : null),
+        ]);
+        var resolver = new ModuleLimitResolver([contributor], reader, clock);
+
+        await CheckAsync(first, 800);
+        await CheckAsync(second, 250);
+        clock.Advance(TimeSpan.FromHours(1));
+        await CheckAsync(first, 500);
+        maxima[key] = new(350, null);
+        await CheckAsync(first, 350);
+        await CheckAsync(second, 250);
+        Assert.Equal(10, reader.Calls);
+        await CheckAsync(null, 350);
+        Assert.Empty(await resolver.ResolveManyAsync([], first, Ct));
+        Assert.Equal(10, reader.Calls);
+
+        async Task CheckAsync(Guid? organizationId, int expected)
+        {
+            var single = await resolver.ResolveAsync(key, organizationId, Ct);
+            var batch = await resolver.ResolveManyAsync([key, key], organizationId, Ct);
+            Assert.Equal(expected, single.Count);
+            Assert.Equal(single, Assert.Single(batch).Value);
+            Assert.Equal(900, single.Default);
+            Assert.Equal(100, single.Effective(100));
+        }
+    }
+
+    [Fact]
+    public async Task Organization_limits_read_distinct_keys_together_across_contributors()
+    {
+        var organizationId = Guid.NewGuid();
+        var counts = new FixtureContributor([new("fixture.days", ModuleLimitKind.Count, 90, 1)],
+            new Dictionary<string, ModuleLimitValue> { ["fixture.days"] = new(30, null) });
+        var amounts = new FixtureContributor([new("other.budget", ModuleLimitKind.Amount, null, null)],
+            new Dictionary<string, ModuleLimitValue> { ["other.budget"] = new(null, Budget) });
+        var lower = new Money(90m, Budget.Currency);
+        var reader = new LimitReader((id, keys) =>
+        {
+            Assert.Equal(organizationId, id);
+            Assert.Equal(["fixture.days", "other.budget"], keys.Order(StringComparer.Ordinal));
+            return
+            [
+                new(id, "fixture.days", null, null),
+                new(id, "other.budget", null, (new("other.budget", null, lower), null)),
+            ];
+        });
+        var resolver = new ModuleLimitResolver([counts, amounts], reader, new FakeTimeProvider());
+
+        var result = await resolver.ResolveManyAsync(["other.budget", "fixture.days", "other.budget"], organizationId, Ct);
+
+        Assert.Equal(lower, result["other.budget"].Amount);
+        Assert.Equal(30, result["fixture.days"].Count);
+        Assert.Equal(1, reader.Calls);
+        Assert.Equal(["fixture.days"], counts.Reads);
+        Assert.Equal(["other.budget"], amounts.Reads);
+    }
+
+    [Theory]
+    [InlineData("foreign")]
+    [InlineData("missing")]
+    [InlineData("other-key")]
+    [InlineData("duplicate")]
+    public async Task Organization_limits_never_fall_back_on_inconsistent_reads(string fault)
+    {
+        const string key = "fixture.days";
+        var organizationId = Guid.NewGuid();
+        const string secondKey = "fixture.hours";
+        var contributor = new FixtureContributor(
+            [new(key, ModuleLimitKind.Count, 90, 1), new(secondKey, ModuleLimitKind.Count, 12, 1)],
+            new Dictionary<string, ModuleLimitValue> { [key] = new(30, null), [secondKey] = new(12, null) });
+        var row = new OrganizationModuleLimitRow(organizationId, key, null, null);
+        var reader = new LimitReader((_, _) => fault switch
+        {
+            "foreign" => [row with { OrganizationId = Guid.NewGuid() }],
+            "missing" => [],
+            "other-key" => [row with { Key = "fixture.other" }],
+            _ => [row, row],
+        });
+        var resolver = new ModuleLimitResolver([contributor], reader, new FakeTimeProvider());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.ResolveAsync(key, organizationId, Ct));
+        // Con dos filas para dos claves, la cantidad por sí sola no detecta la clave duplicada.
+        string[] keys = fault == "duplicate" ? [key, secondKey] : [key];
+        await Assert.ThrowsAsync<InvalidOperationException>(() => resolver.ResolveManyAsync(keys, organizationId, Ct));
     }
 
     [Fact]
@@ -228,6 +327,20 @@ public sealed class ModuleLimitResolverTests
             .Select(parameter => parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType) : null)
             .ToArray();
         return (T)constructor.Invoke(arguments);
+    }
+
+    private sealed class LimitReader(Func<Guid, IReadOnlyCollection<string>, IReadOnlyList<OrganizationModuleLimitRow>> read)
+        : IOrganizationModuleLimitReader
+    {
+        internal int Calls { get; private set; }
+
+        public Task<IReadOnlyList<OrganizationModuleLimitRow>> ListAsync(Guid organizationId, IReadOnlyCollection<string> keys,
+            CancellationToken ct)
+        {
+            Assert.Equal(Ct, ct);
+            Calls++;
+            return Task.FromResult(read(organizationId, keys));
+        }
     }
 
     private sealed class FixtureContributor(IReadOnlyList<ModuleLimitDefinition> limits, IReadOnlyDictionary<string, ModuleLimitValue> maxima)
