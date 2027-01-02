@@ -44,7 +44,8 @@ public sealed partial class AssistantActionContractTests
 
         var first = await ConfirmAsync(factory.Services, scenario, proposal);
         Assert.True(first.IsSuccess, first.Error.Code);
-        Assert.Equal(new LinkedPersonActionResult(proposal.Id, action, LinkedPersonActionOutcome.Saved), first.Value);
+        Assert.Equal((proposal.Id, action, LinkedPersonActionOutcome.Saved), (first.Value.ProposalId, first.Value.Action, first.Value.Outcome));
+        Assert.NotEmpty(first.Value.Title);
         var written = await AuditsAsync(scenario.TenantId);
         Assert.NotEqual(audits.Count, written.Count);
         Assert.All(await ChannelsAsync(scenario, written.Except(audits)), channel => Assert.Equal(AuditChannel.WhatsApp, channel));
@@ -65,7 +66,8 @@ public sealed partial class AssistantActionContractTests
         var open = scope.ServiceProvider.GetServices<Application.Interfaces.Services.IAssistantActionSource>().SelectMany(source => source.Definitions)
             .Where(item => item.ConfirmIn == Application.Models.AssistantActions.AssistantActionConfirmIn.Chat
                 && item.Exposure.Allows(Application.Models.Capabilities.CapabilityChannel.WhatsApp, Domain.Users.Access.Business))
-            .Select(item => item.Key).Except(["forms.settings.edit@1"]).Order(StringComparer.Ordinal);
+            // La de Soporte se prueba con su módulo instalado, en WhatsAppActionButtonTests.
+            .Select(item => item.Key).Except(["forms.settings.edit@1", HelpdeskCreate]).Order(StringComparer.Ordinal);
         Assert.Equal(open, ButtonActions().Select(row => row.Data).Order(StringComparer.Ordinal));
         await Task.CompletedTask;
     }
@@ -237,8 +239,7 @@ public sealed partial class AssistantActionContractTests
 
         await OrganizationUserActionScenarios.AssignAsync(client, member, [assistant], Ct);
         var revoked = await ConfirmAsync(factory.Services, own, mine);
-        Assert.Equal(AssistantErrors.ProposalUnavailableCode, revoked.Error.Code);
-        Assert.Equal("permission", revoked.Error.Metadata!["reason"]);
+        Assert.Equal(LinkedPersonActionOutcome.Forbidden, revoked.Value.Outcome);
         Assert.Equal(0, await InvitationsAsync(scenario));
     }
 
@@ -264,7 +265,7 @@ public sealed partial class AssistantActionContractTests
         var services = consumer.ServiceProvider;
         using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId ?? scenario.TenantId);
         return await services.GetRequiredService<ILinkedAccountScope>().RunForLinkedAccountAsync<ILinkedPersonActions, LinkedPersonActionResult>(
-            scenario.Requester.UserId, (actions, ct) => actions.ConfirmAsync(proposal.Id, ct), Ct);
+            scenario.Requester.UserId, (actions, ct) => actions.ConfirmAsync(proposal.Id, _ => Task.FromResult(true), ct), Ct);
     }
 
     private async Task<AuditChannel?[]> ChannelsAsync(AssistantActionScenario scenario, IEnumerable<Guid> entries)

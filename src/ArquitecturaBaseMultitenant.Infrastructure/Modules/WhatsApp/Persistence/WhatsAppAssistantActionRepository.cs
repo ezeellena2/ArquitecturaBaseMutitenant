@@ -64,16 +64,22 @@ internal sealed class WhatsAppAssistantActionRepository(ApplicationDbContext db,
             .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id).FirstOrDefaultAsync(ct);
 
     public Task<WhatsAppAssistantAction?> FindPersonQuestionAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
-        db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleOrDefaultAsync(action => action.TenantId == tenant.RequiredTenantId
-            && action.ChatId == chatId && action.TurnId == messageId && action.Kind == WhatsAppPersonActionKind.Question, ct);
+        FindPersonRowAsync(chatId, WhatsAppPersonActionKind.Question, messageId, ct);
 
-    public async Task<WhatsAppAssistantAction?> GetPersonQuestionForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct)
+    public Task<WhatsAppAssistantAction?> FindPersonRowAsync(Guid chatId, string kind, Guid messageId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleOrDefaultAsync(action => action.TenantId == tenant.RequiredTenantId
+            && action.ChatId == chatId && action.TurnId == messageId && action.Kind == kind, ct);
+
+    public Task<WhatsAppAssistantAction?> GetPersonQuestionForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        GetPersonRowForUpdateAsync(chatId, WhatsAppPersonActionKind.Question, messageId, ct);
+
+    public async Task<WhatsAppAssistantAction?> GetPersonRowForUpdateAsync(Guid chatId, string kind, Guid messageId, CancellationToken ct)
     {
         db.RequireTransaction();
         return await db.Set<WhatsAppAssistantAction>().FromSqlInterpolated($"""
             SELECT * FROM tenant."WhatsAppAssistantActions"
             WHERE "TenantId" = {tenant.RequiredTenantId} AND "ChatId" = {chatId} AND "TurnId" = {messageId}
-              AND "Kind" = {WhatsAppPersonActionKind.Question} FOR UPDATE
+              AND "Kind" = {kind} FOR UPDATE
             """).SingleOrDefaultAsync(ct);
     }
 

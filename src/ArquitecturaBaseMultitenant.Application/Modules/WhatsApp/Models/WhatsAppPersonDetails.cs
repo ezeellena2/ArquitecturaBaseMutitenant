@@ -10,9 +10,13 @@ public static class WhatsAppPersonActionKind
     public const string Consent = "PersonConsentNotice";
     public const string Terms = "PersonTermsNotice";
     public const string Attended = "PersonAttendedNotice";
+    /// <summary>El botón que tocó: lo sella la entrada y lo atiende la cola. No se manda.</summary>
+    public const string Confirm = "PersonConfirm";
+    /// <summary>Lo que se le contestó a un botón, o que un «sí» escrito no confirma.</summary>
+    public const string Result = "PersonResult";
 
     /// <summary>Todas: son del Asistente de la persona, no decisiones del bot que atiende el chat.</summary>
-    public static readonly string[] All = [Question, Answer, Consent, Terms, Attended];
+    public static readonly string[] All = [Question, Answer, Consent, Terms, Attended, Confirm, Result];
 }
 
 /// <summary>Para quién y por qué versión del aviso o de los términos salió un enlace. Si cambia cualquiera, corresponde otro.</summary>
@@ -34,6 +38,13 @@ public sealed record WhatsAppPersonDetails(WhatsAppAssistantGrant Grant, Guid Me
     public Guid? TurnId { get; init; }
     public WhatsAppPersonOutcome? Outcome { get; init; }
 
+    /// <summary>La propuesta que confirma el botón de este mensaje, o la del botón que se tocó.</summary>
+    public Guid? ProposalId { get; init; }
+
+    /// <summary>Solo del botón tocado: cuál fue y a qué hora, según WhatsApp.</summary>
+    public int? Button { get; init; }
+    public DateTime? TappedAtUtc { get; init; }
+
     internal LinkedPersonTurn? Receipt() => ConversationId is { } conversation && TurnId is { } turn
         ? new(Grant.TenantId, Grant.UserId, new(Grant.ChatId, MessageId, Grant.PeriodId, Grant.PhoneId, Grant.AllowedAtUtc), MessageId, conversation, turn)
         : null;
@@ -43,14 +54,34 @@ public sealed record WhatsAppPersonDetails(WhatsAppAssistantGrant Grant, Guid Me
 
 /// <summary>
 /// <c>InApp</c>: el número también está en un celular, así que solo va el enlace. <c>Changed</c>: conserva el permiso, pero lo que se consultó
-/// ya es otra cosa.
+/// ya es otra cosa. Desde <c>Saved</c>, lo que se le contesta a un botón. Se guardan por su número: los nuevos van al final.
 /// </summary>
-public enum WhatsAppPersonOutcome { Answer, InApp, Revoked, Failed, DailyLimit, MonthlyLimit, Changed }
+public enum WhatsAppPersonOutcome
+{
+    Answer, InApp, Revoked, Failed, DailyLimit, MonthlyLimit, Changed,
+    Saved, AlreadyDone, OnScreen, Replaced, Expired, ActionChanged, Forbidden, Off, Rejected, Unconfirmed,
+    /// <summary>La cola se atrasó: no guardó y vuelve a ofrecer el botón.</summary>
+    Late,
+    /// <summary>«Cambiar algo»: lo próximo que escriba va a su Asistente.</summary>
+    Change,
+    /// <summary>Escribió «sí»: tiene que tocar el botón.</summary>
+    Remind,
+    NotAllowed, Taken,
+}
+
+/// <summary>Lo que hay que contestarle a un botón. Lo que no lleva <c>Title</c> ni <c>Message</c> no dice nada de la organización.</summary>
+internal sealed record WhatsAppPersonActionAnswer(WhatsAppPersonOutcome Outcome, string? Title = null, string? Message = null, string? Path = null)
+{
+    public override string ToString() => nameof(WhatsAppPersonActionAnswer);
+}
 
 /// <summary>Lo que va al teléfono y lo que queda en el chat. Con <c>Chat</c> en null, el chat solo dice que se contestó en privado.</summary>
 internal sealed record WhatsAppPersonText(string Phone, string? Chat = null)
 {
     public IReadOnlyList<LinkedPersonChoice> Choices { get; init; } = [];
+
+    /// <summary>Los botones de una propuesta: el que confirma va primero.</summary>
+    public IReadOnlyList<string> Buttons { get; init; } = [];
     public override string ToString() => nameof(WhatsAppPersonText);
 }
 

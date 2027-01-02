@@ -18,9 +18,10 @@ using FluentValidation;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
-/// <summary>El alta técnica sigue en la versión 1. La propuesta de una persona se revisa y se guarda desde la app.</summary>
+/// <summary>El alta técnica sigue en la versión 1. La propuesta de una persona se confirma en la app o con el botón de su WhatsApp.</summary>
 internal sealed partial class HelpdeskActionSource(IEnumerable<IValidator<CreateHelpdeskRequest>> validators,
-    ICurrentUser user, ITenantContext tenant, IMemberReader members, IHelpdeskSimilarReader similar) : IAssistantActionPreparationSource
+    ICurrentUser user, ITenantContext tenant, IMemberReader members, IHelpdeskSimilarReader similar, IExecutionActorContext actors)
+    : IAssistantActionPreparationSource
 {
     private static readonly AssistantActionDefinition Create = new()
     {
@@ -49,8 +50,7 @@ internal sealed partial class HelpdeskActionSource(IEnumerable<IValidator<Create
         Version = 2,
         ConfirmIn = AssistantActionConfirmIn.Chat,
         Exposure = CapabilityExposure.Organization
-            .Without(CapabilityChannel.Mcp, "La integración solo puede crear pedidos compartidos con la versión 1.")
-            .Without(CapabilityChannel.WhatsApp, "La propuesta personal se confirma en la aplicación."),
+            .Without(CapabilityChannel.Mcp, "La integración solo puede crear pedidos compartidos con la versión 1."),
         Fields =
         [
             .. Create.Fields,
@@ -83,8 +83,10 @@ internal sealed partial class HelpdeskActionSource(IEnumerable<IValidator<Create
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(
         AssistantActionResolution resolution, uint? expectedVersion, bool writing, CancellationToken cancellationToken)
     {
-        if (expectedVersion is not null || resolution.Action.Key != (writing ? Create : Chat).Key) return RequestErrors.InvalidRequest;
-        return await PrepareAsync(resolution, writing, cancellationToken);
+        // La versión 1 la guarda una integración. La 2 se valida al proponer y se guarda cuando la persona la confirma en su canal.
+        var integration = resolution.Action.Key == Create.Key;
+        if (expectedVersion is not null || integration && !writing || !integration && resolution.Action.Key != Chat.Key) return RequestErrors.InvalidRequest;
+        return await PrepareAsync(resolution, integration, cancellationToken);
     }
 
     private async Task<Result<AssistantActionSaveRequest>> PrepareAsync(AssistantActionResolution resolution,

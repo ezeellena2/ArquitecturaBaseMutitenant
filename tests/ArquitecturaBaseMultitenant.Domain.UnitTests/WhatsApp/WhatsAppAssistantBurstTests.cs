@@ -65,6 +65,25 @@ public sealed class WhatsAppAssistantBurstTests
         Assert.False(chat.IsAssistantBurstCurrent(message, due, manual: true));
     }
 
+    [Fact]
+    public void A_burst_is_due_until_it_is_answered_or_there_is_nothing_to_answer()
+    {
+        var chat = Open();
+        Assert.False(chat.HasAssistantBurstDue);
+        var message = Guid.NewGuid();
+        var due = Assert.IsType<DateTime>(chat.ScheduleAssistantBurst(message, StartUtc, null));
+        Assert.True(chat.HasAssistantBurstDue);
+        // Mientras un turno la tiene reservada todavía puede llevarse un audio que llega tarde.
+        chat.ClaimAssistantBurst(StartUtc.AddMinutes(2));
+        Assert.True(chat.HasAssistantBurstDue);
+        chat.ParkAssistantBurst();
+        Assert.False(chat.HasAssistantBurstDue);
+
+        due = Assert.IsType<DateTime>(chat.ScheduleAssistantBurst(message, StartUtc.AddMinutes(3), null));
+        Assert.True(chat.CompleteAssistantBurst(message, due));
+        Assert.False(chat.HasAssistantBurstDue);
+    }
+
     private static WhatsAppChat Open()
     {
         var chat = WhatsAppChat.ForCustomer(Guid.NewGuid(), PhoneNumber.Create("+5491155550123").Value, Guid.NewGuid(), StartUtc);

@@ -257,6 +257,7 @@ public static class AssistantModule
     private static void AddProposals(IServiceCollection services)
     {
         services.AddScoped<IAssistantProposalService, AssistantProposalService>();
+        services.AddScoped<LinkedPersonActionResultBuilder>();
         services.AddScoped<ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations.ILinkedPersonActions,
             LinkedPersonActionRequester>();
     }

@@ -188,7 +188,7 @@ Photos · {4}</value></data>
   <data name="Helpdesk.PlatformIncident" xml:space="preserve"><value>Platform failure.</value></data>
   <data name="Classification.BillingCurrency" xml:space="preserve"><value>USD</value><comment>Moneda contractual de OpenRouter. Independiente del módulo Asistente.</comment></data>
   <data name="Action.helpdesk.create@2.Name" xml:space="preserve"><value>Send to support</value></data>
-  <data name="Action.helpdesk.create@2.Description" xml:space="preserve"><value>Offer help first. If the issue persists or the person requests an improvement, prepare a request in their own words. Ask where it happened and what to share if unclear. Ask them to review and press the button. Saying yes does not send the request.</value></data>
+  <data name="Action.helpdesk.create@2.Description" xml:space="preserve"><value>Offer help first. If the issue persists or the person requests an improvement, prepare a request in their own words. Ask where it happened and what to share if unclear. Ask them to review and press the button. Saying yes does not send the request. On WhatsApp, if they want it private, tell them before they go on to write it in the app.</value></data>
   <data name="Action.helpdesk.create@2.Example" xml:space="preserve"><value>It still happens in Reports. I want to submit a shared request without attachments because the spreadsheet is blank.</value></data>
   <data name="Action.helpdesk.create@2.Field.type" xml:space="preserve"><value>Request type (Problem or Improvement)</value></data>
   <data name="Action.helpdesk.create@2.Field.title" xml:space="preserve"><value>Title</value></data>
@@ -198,6 +198,15 @@ Photos · {4}</value></data>
   <data name="Proposal.Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="Proposal.No" xml:space="preserve"><value>No</value></data>
   <data name="Proposal.Similar" xml:space="preserve"><value>There are similar open requests. Review them before sending yours.</value></data>
+  <data name="Proposal.Field.type" xml:space="preserve"><value>Type</value></data>
+  <data name="Proposal.Field.title" xml:space="preserve"><value>Title</value></data>
+  <data name="Proposal.Field.description" xml:space="preserve"><value>Details</value></data>
+  <data name="Proposal.Field.visibility" xml:space="preserve"><value>Visibility</value></data>
+  <data name="Proposal.Field.attachments" xml:space="preserve"><value>With attachments</value></data>
+  <data name="Proposal.ChatReceivers" xml:space="preserve"><value>The application's support team receives it with your name and email. While it is open, coworkers with permission can see it too. Once sent, it can't be changed.</value></data>
+  <data name="Proposal.ChatPrivate" xml:space="preserve"><value>It's better to tell it in the app: what you write here stays in this chat and whoever attends this number can read it.</value></data>
+  <data name="Proposal.ChatAttachments" xml:space="preserve"><value>Photos and files you send here are not added to the request. Add them in the app before sending it.</value></data>
+  <data name="Action.helpdesk.create@2.Saved" xml:space="preserve"><value>Done. Support has your request.</value></data>
   <data name="Read.platform_helpdesk_settings@1.Area" xml:space="preserve"><value>Support</value></data>
   <data name="Read.platform_helpdesk_settings@1.CatalogDescription" xml:space="preserve"><value>Shows the current Support limits.</value></data>
   <data name="Read.platform_helpdesk_settings@1.Description" xml:space="preserve"><value>Checks the Support limits that apply to every organization, with their version. It does not include the classification budgets.</value></data>

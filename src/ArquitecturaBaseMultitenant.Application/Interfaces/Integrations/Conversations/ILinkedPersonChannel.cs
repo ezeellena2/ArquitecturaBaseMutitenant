@@ -13,4 +13,10 @@ public interface ILinkedPersonChannel
 
     /// <summary>Encola la entrega dentro de la transacción que cierra el turno, haya terminado bien o mal. No lleva contenido.</summary>
     Task AnswerReadyAsync(LinkedPersonTurn turn, CancellationToken ct);
+
+    /// <summary>
+    /// La persona borró la conversación mientras se le contestaba. No habrá respuesta, pero el canal tiene que cumplir lo que había dejado
+    /// para después de ella. Va en la transacción que borra.
+    /// </summary>
+    Task QuestionRemovedAsync(LinkedPersonTurn turn, CancellationToken ct);
 }
