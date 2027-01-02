@@ -24,5 +24,5 @@ internal interface IAssistantChannelLedgerService : IAssistantChannelExpiryServi
     Task<Result<AssistantTurnWork>> BeginPreviewAsync(Guid id, ExecutionActor actor, AssistantChannelModel model, AssistantRequestPlace place,
         int dailyLimit, CancellationToken ct);
     Task<Result> FinishPreviewAsync(AssistantTurnWork work, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
-        bool succeeded, CancellationToken ct);
+        bool succeeded, CancellationToken ct, bool authoring = false);
 }

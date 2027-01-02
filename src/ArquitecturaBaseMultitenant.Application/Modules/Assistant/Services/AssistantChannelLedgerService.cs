@@ -99,7 +99,7 @@ internal sealed class AssistantChannelLedgerService(AssistantChannelWorkWriter c
             token => preview.BeginAsync(id, actor, model, place, dailyLimit, token), CommitPolicy.OnSuccess, ct));
 
     public Task<Result> FinishPreviewAsync(AssistantTurnWork work, AssistantFinancialBinding binding, AssistantChannelProviderResponse response,
-        bool succeeded, CancellationToken ct) =>
+        bool succeeded, CancellationToken ct, bool authoring = false) =>
         OperationLog.RunAsync(logger, clock, "AssistantPreviewFinish", () => unitOfWork.ExecuteInTransactionAsync(
-            token => preview.FinishAsync(work, binding, response, succeeded, token), CommitPolicy.OnSuccess, ct));
+            token => preview.FinishAsync(work, binding, response, succeeded, token, authoring), CommitPolicy.OnSuccess, ct));
 }
