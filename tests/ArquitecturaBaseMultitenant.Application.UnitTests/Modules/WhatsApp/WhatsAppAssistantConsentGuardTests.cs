@@ -19,7 +19,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.WhatsApp;
 
 /// <summary>La sesión de la app decide quién puede gestionar el permiso sin aceptar una identidad del canal.</summary>
-public sealed class WhatsAppAssistantConsentGuardTests
+public sealed partial class WhatsAppAssistantConsentGuardTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
     private readonly FakeTimeProvider _clock = new();
@@ -29,6 +29,7 @@ public sealed class WhatsAppAssistantConsentGuardTests
     private readonly WhatsAppAssistantConsentGuard _guard;
     private readonly MemberPeriodRow _other = new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), MemberStatus.Active);
     private readonly Guid _organization;
+    private readonly ICurrentUser _user;
     private Access _access = Access.Business;
     private Guid? _credential;
     private ExecutionActor? _actor;
@@ -47,7 +48,7 @@ public sealed class WhatsAppAssistantConsentGuardTests
         _organization = _tenant.RequiredTenantId;
         _started = _clock.GetUtcNow().UtcDateTime;
         _member = new(_organization, _owner, MemberStatus.Active, UserStatus.Active, null, _period);
-        var user = InterfaceStub.Of<ICurrentUser>(new()
+        _user = InterfaceStub.Of<ICurrentUser>(new()
         {
             ["get_UserId"] = _ => _owner,
             ["get_Access"] = _ => _access,
@@ -97,7 +98,7 @@ public sealed class WhatsAppAssistantConsentGuardTests
         {
             [nameof(IRequestCacheGenerations.RefreshOnNextRead)] = _ => _requestGrant = null,
         });
-        _guard = new(user, _tenant, InterfaceStub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => _actor }),
+        _guard = new(_user, _tenant, InterfaceStub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => _actor }),
             identity, members, permissions, generations, _clock);
     }
 
