@@ -18,7 +18,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
     AssistantTurnPreparationBuilder preparation, AssistantTurnAdmissionGuard admission, AssistantTurnSignalIssuer signals, TimeProvider clock)
 {
     internal Task<Result<AssistantTurnPreparation>> PrepareAsync(Guid? conversationId, CancellationToken ct,
-        AssistantMessageContextInput? context = null) => preparation.BuildAsync(conversationId, ct, context);
+        AssistantMessageContextInput? context = null, DateTime? channelAllowedAtUtc = null) =>
+        preparation.BuildAsync(conversationId, ct, context, channelAllowedAtUtc);
 
     internal async Task<Result<AssistantTurnAdmission>> AdmitAsync(Guid conversationId, SendAssistantMessageRequest input,
         AssistantTurnPreparation prepared, CancellationToken ct, AssistantPersonAdmission? person = null)
@@ -61,7 +62,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         turn.Bind(userMessage, assistantMessage, binding.Id);
         turn.CaptureContext(prepared.History.Select(message => message.Id).Append(userMessage).ToArray());
         if (person?.Created is null) turns.Touch(conversation, nowUtc);
-        var seal = person is null ? await SealAsync(turn, prepared, authored, config.Model.ProviderModelId, ct) : new(0, false);
+        var seal = await SealAsync(turn, prepared, authored, config.Model.ProviderModelId, person is not null, ct);
         var includesAudio = input.AudioRequestId is not null || await admission.HasAudioAsync(actor, conversationId, ct);
         turns.Add(AssistantTurnWork.Create(turn.Id, actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind,
             actor.Culture, actor.TimeZoneId, actor.SessionStartedAtUtc, config.Model.Id, config.Model.ProviderModelId,
@@ -84,12 +85,13 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
 
     /// <summary>
     /// 0068 §6: el turno sella lo preparado que pasó la calificación con su modelo, y con acciones va en la versión 2 del motor: una
-    /// copia anterior no sabe ofrecerlas y no lo toma (0064 §6). Una pregunta de un canal no ofrece ninguna.
+    /// copia anterior no sabe ofrecerlas y no lo toma (0064 §6). Una pregunta de un canal solo ofrece acciones: armar un formulario tiene ahí
+    /// su propio camino.
     /// </summary>
     private async Task<(int Actions, bool Handoff)> SealAsync(IAssistantTurn turn, AssistantTurnPreparation prepared,
-        AssistantAuthoringAdmission? authored, string providerModelId, CancellationToken ct)
+        AssistantAuthoringAdmission? authored, string providerModelId, bool channel, CancellationToken ct)
     {
-        IReadOnlySet<string> handoff = authored is null ? await preparation.OfferHomeAuthoringAsync(prepared.Actor, ct)
+        IReadOnlySet<string> handoff = authored is null && !channel ? await preparation.OfferHomeAuthoringAsync(prepared.Actor, ct)
             : new HashSet<string>(StringComparer.Ordinal);
         var offered = preparation.Seal(prepared, providerModelId);
         turn.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]

@@ -48,11 +48,7 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
             if (entry.Customer is not null)
                 await recipients.RecordInboundAsync(entry.Customer, isUnsubscribe, entry.OccurredAtUtc, ct);
             var button = new WhatsAppAuthoringButtonContext(message.ReplyId, entry.AssistantBeforeInbound, context.AuthoringSender);
-            var consumed = entry.AssistantInput is not null && !isUnsubscribe
-                && (await attention.TryDocumentChoiceAsync(chat, channel, button, nowUtc, ct)
-                    || (entry.StartsWithBot || chat.AssistantTeamMenuOutboxId is not null)
-                    && await attention.TryAuthoringButtonAsync(chat, button, nowUtc, ct));
-            if (!consumed)
+            if (!await TryButtonAsync(channel, entry, chat, button, isUnsubscribe, nowUtc, ct))
             {
                 await attention.RespondAsync(context, chat, entry.Customer, entry.StartsWithBot, entry.OccurredAtUtc,
                     isUnsubscribe, entry.EnablesMenu, ct);
@@ -62,6 +58,16 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         }
         context.WaitingChange = (chat, previousTeamId, previousWaitingSinceUtc);
         message.ClearPersonalData();
+    }
+
+    private async Task<bool> TryButtonAsync(WhatsAppInboundChannel channel, Entry entry, WhatsAppChat chat, WhatsAppAuthoringButtonContext button,
+        bool isUnsubscribe, DateTime nowUtc, CancellationToken ct)
+    {
+        if (entry.Received is { } tap && await attention.TryPersonButtonAsync(channel.OrganizationId!.Value, chat, tap, button, nowUtc, ct)) return true;
+        if (entry.AssistantInput is null || isUnsubscribe) return false;
+        return await attention.TryDocumentChoiceAsync(chat, channel, button, nowUtc, ct)
+            || (entry.StartsWithBot || chat.AssistantTeamMenuOutboxId is not null)
+            && await attention.TryAuthoringButtonAsync(chat, button, nowUtc, ct);
     }
 
     private async Task<bool> ConsumeInboundAsync(WhatsAppInboundContext context, WhatsAppInboundChannel channel, Entry entry, DateTime nowUtc,
@@ -101,9 +107,10 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
             chat.InvalidateAssistantDraft(cancelPending: received.Kind != WhatsAppChatMessageKind.Text);
         chats.Add(received);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);
-        if (location is null && !contact && current)
-            entry.AssistantInput = received;
-        return location is not null || contact;
+        if (location is not null || contact) return true;
+        entry.Received = received;
+        if (current) entry.AssistantInput = received;
+        return false;
     }
 
     /// <summary>
@@ -163,6 +170,8 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         public bool StartsWithBot { get; set; }
         public bool AssistantBeforeInbound { get; set; }
         public bool EnablesMenu { get; set; }
+        /// <summary>Lo que entró al chat, aunque otro mensaje más nuevo ya haya llegado antes.</summary>
+        public WhatsAppChatMessage? Received { get; set; }
         public WhatsAppChatMessage? AssistantInput { get; set; }
 
         public override string ToString() => nameof(Entry);

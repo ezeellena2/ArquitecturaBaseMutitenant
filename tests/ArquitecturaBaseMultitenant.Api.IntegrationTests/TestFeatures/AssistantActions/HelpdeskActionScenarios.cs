@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
 
-/// <summary>El alta técnica de una integración y la propuesta personal tienen exposiciones excluyentes.</summary>
+/// <summary>El alta técnica de una integración y la propuesta personal, en la app o por WhatsApp, tienen exposiciones excluyentes.</summary>
 internal static class HelpdeskActionScenarios
 {
     internal const string Tool = "helpdesk_create_v1";
@@ -30,7 +30,7 @@ internal static class HelpdeskActionScenarios
             .SelectMany(source => source.Definitions), item => item.Key == "helpdesk.create@2");
         Assert.True(personal.Exposure.Allows(CapabilityChannel.Assistant, Access.Business));
         Assert.False(personal.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
-        Assert.False(personal.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
+        Assert.True(personal.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
         Assert.Equal(action.Requirement, personal.Requirement);
     }
 }

@@ -291,7 +291,7 @@ public sealed partial class WhatsAppPersonQuestionTests(ApiFactory factory)
         Assert.True(chat.Take(Guid.NewGuid(), nowUtc).IsSuccess);
     });
 
-    private static async Task ChangeAsync(Scene scene, Employee ana, Guid grant, string change)
+    internal static async Task ChangeAsync(Scene scene, Employee ana, Guid grant, string change)
     {
         switch (change)
         {

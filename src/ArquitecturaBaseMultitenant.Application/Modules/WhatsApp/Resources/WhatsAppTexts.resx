@@ -1196,4 +1196,75 @@ Después volvé a preguntarme.</value>
   <data name="Channel.WhatsApp" xml:space="preserve"><value>por WhatsApp</value></data>
   <data name="Action.assistants.remove@1.Confirm" xml:space="preserve"><value>Dar de baja</value></data>
   <data name="Action.unansweredtopics.dismiss@1.Confirm" xml:space="preserve"><value>Descartar</value></data>
+  <data name="Person.Card.Line" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Person.Card.Changed" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+  </data>
+  <data name="Person.Card.Change" xml:space="preserve">
+    <value>Cambiar algo</value>
+  </data>
+  <data name="Person.Card.Confirm" xml:space="preserve">
+    <value>Confirmar</value>
+  </data>
+  <data name="Person.Card.Review" xml:space="preserve">
+    <value>{0}
+
+Todavía no guardé nada. Revisalo y confirmalo en la app: {1}</value>
+  </data>
+  <data name="Person.Action.Saved" xml:space="preserve">
+    <value>{0}
+
+Ver: {1}</value>
+  </data>
+  <data name="Person.Action.Done" xml:space="preserve">
+    <value>Listo. Quedó hecho: {0}.</value>
+  </data>
+  <data name="Person.Action.AlreadyDone" xml:space="preserve">
+    <value>Eso ya está hecho.
+
+Ver: {0}</value>
+  </data>
+  <data name="Person.Action.OnScreen" xml:space="preserve">
+    <value>Esto se termina en la app. Fijate ahí si ya había quedado: {0}</value>
+  </data>
+  <data name="Person.Action.Replaced" xml:space="preserve">
+    <value>Esa propuesta ya cambió. Usá la última.</value>
+  </data>
+  <data name="Person.Action.Expired" xml:space="preserve">
+    <value>Esta propuesta venció. Si todavía querés hacerlo, pedímelo de nuevo.</value>
+  </data>
+  <data name="Person.Action.Changed" xml:space="preserve">
+    <value>Cambió desde que te lo mostré. No guardé nada. ¿Querés que te lo muestre como está ahora?</value>
+  </data>
+  <data name="Person.Action.Forbidden" xml:space="preserve">
+    <value>Ya no tenés permiso para «{0}». No guardé nada.</value>
+  </data>
+  <data name="Person.Action.Off" xml:space="preserve">
+    <value>Esa función ya no está prendida. Fijate en la app si ya había quedado.</value>
+  </data>
+  <data name="Person.Action.Rejected" xml:space="preserve">
+    <value>{0}
+
+No guardé nada.</value>
+  </data>
+  <data name="Person.Action.Unconfirmed" xml:space="preserve">
+    <value>No pude confirmar si quedó. Fijate en la app antes de pedirlo de nuevo: {0}</value>
+  </data>
+  <data name="Person.Action.Late" xml:space="preserve">
+    <value>Tardé más de lo normal y no guardé nada. ¿Lo hago ahora?</value>
+  </data>
+  <data name="Person.Action.Change" xml:space="preserve">
+    <value>Decime qué querés cambiar.</value>
+  </data>
+  <data name="Person.Action.Remind" xml:space="preserve">
+    <value>Tocá «{0}» para confirmarlo.</value>
+  </data>
+  <data name="Person.Action.NotAllowed" xml:space="preserve">
+    <value>Desde este chat ya no puedo hacer cambios: no está permitido en tu cuenta. Fijate en la app si ya había quedado.</value>
+  </data>
+  <data name="Person.Action.Taken" xml:space="preserve">
+    <value>Ahora no puedo hacer cambios desde este chat: lo está atendiendo una persona. Fijate en la app si ya había quedado: {0}</value>
+  </data>
 </root>

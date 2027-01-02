@@ -24,6 +24,12 @@ public interface IWhatsAppAssistantActionRepository
     /// <summary>La pregunta de ese mensaje, bajo su bloqueo.</summary>
     Task<WhatsAppAssistantAction?> GetPersonQuestionForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
         Task.FromResult<WhatsAppAssistantAction?>(null);
+    /// <summary>La fila de esa clase que dejó ese mensaje, sin seguimiento.</summary>
+    Task<WhatsAppAssistantAction?> FindPersonRowAsync(Guid chatId, string kind, Guid messageId, CancellationToken ct) =>
+        Task.FromResult<WhatsAppAssistantAction?>(null);
+    /// <summary>La misma, bajo su bloqueo.</summary>
+    Task<WhatsAppAssistantAction?> GetPersonRowForUpdateAsync(Guid chatId, string kind, Guid messageId, CancellationToken ct) =>
+        Task.FromResult<WhatsAppAssistantAction?>(null);
     /// <summary>
     /// El mensaje de la pregunta más vieja que todavía no llegó al Asistente de esa persona, sin contar <paramref name="exceptMessageId"/>. Una
     /// anterior a <paramref name="sinceUtc"/> o sin sus referencias ya no se puede contestar y no tapa a las demás.

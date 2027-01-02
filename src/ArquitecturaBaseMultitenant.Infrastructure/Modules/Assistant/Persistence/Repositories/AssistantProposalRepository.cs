@@ -32,6 +32,9 @@ internal sealed class AssistantProposalRepository(ApplicationDbContext db, ITena
             return mine.Length == 0 ? null : await OwnedByOperator(owner).SingleOrDefaultAsync(row => row.Id == id, ct);
         }
         var tenantId = tenant.RequiredTenantId;
+        // Una operación anterior del mismo ámbito pudo dejarla seguida con una versión vieja: el lock tiene que devolver la de ahora.
+        foreach (var seen in db.ChangeTracker.Entries<AssistantProposal>().Where(entry => entry.Entity.Id == id && entry.State == EntityState.Unchanged).ToArray())
+            seen.State = EntityState.Detached;
         var locked = await db.Set<AssistantProposal>().FromSqlInterpolated($"""
             SELECT *, xmin FROM tenant."AssistantProposals"
             WHERE "TenantId" = {tenantId} AND "Id" = {id} AND "OwnerUserId" = {owner}

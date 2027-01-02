@@ -27,7 +27,7 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         OperationLog.RunValueAsync(logger, clock, "TakeWhatsAppPersonBurst", async () =>
         {
             if (await contexts.ReadAsync(chat, burst.MessageId, ct) is not { } context) return false;
-            var (step, mixed) = await DecideAsync(context, burst, ct);
+            var (step, mixed) = await DecideAsync(context, burst.Manual, ct);
             if (step == WhatsAppPersonStep.None) return false;
             var applied = await unitOfWork.ExecuteInTransactionAsync(token => writer.ApplyAsync(burst, context, step, mixed, token), CommitPolicy.OnSuccess, ct);
             return applied.IsSuccess && applied.Value;
@@ -38,7 +38,8 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         {
             if (message.TenantId is not { } organization) return Result.Success();
             if (message.MessageId is not { } messageId) return await RearmAsync(organization, message.ChatId, ct);
-            if (await questions.FindWaitingAsync(message.ChatId, messageId, ct) is not { } waiting)
+            if (await questions.FindAsync(message.ChatId, messageId, ct) is not { } waiting) return await AskLateAsync(message, messageId, ct);
+            if (waiting.ConsolidatedAtUtc is not null)
                 return await unitOfWork.ExecuteInTransactionAsync(token => writer.FinishAsync(message.ChatId, messageId, token), CommitPolicy.OnSuccess, ct);
             // Sin sus referencias no se puede preguntar: se cierra sin decir nada y sigue la próxima.
             var admitted = WhatsAppPersonQuestionWriter.Read(waiting) is not { } question ? AccessErrors.Wrong
@@ -62,7 +63,7 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         {
             if (message.TenantId is not { } organization) return Result.Success();
             var receipt = message.Receipt(organization);
-            var (outcome, answer) = await questions.ReadAnswerAsync(receipt, ct);
+            var (outcome, answer) = message.Removed ? default : await questions.ReadAnswerAsync(receipt, ct);
             return await unitOfWork.ExecuteInTransactionAsync(token => writer.DeliverAsync(receipt, outcome, answer, token), CommitPolicy.OnSuccess, ct);
         });
 
@@ -77,6 +78,18 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
             }, CommitPolicy.OnSuccess, ct);
         });
 
+    /// <summary>
+    /// Un audio que se transcribió tarde no tiene pregunta anotada todavía. Si el chat tiene otra ráfaga por atender, la espera: puede
+    /// llevárselo junto con lo suyo.
+    /// </summary>
+    private async Task<Result> AskLateAsync(AskWhatsAppPersonQuestion message, Guid messageId, CancellationToken ct)
+    {
+        if (await contexts.ReadLateAsync(message.ChatId, messageId, ct) is not { } context) return Result.Success();
+        (WhatsAppPersonStep Step, bool Mixed)? decided = context.Chat.HasAssistantBurstDue ? null
+            : await DecideAsync(context, context.Chat.AttentionMode == WhatsAppAttentionMode.Person, ct);
+        return await unitOfWork.ExecuteInTransactionAsync(token => writer.ApplyLateAsync(message, context, decided, token), CommitPolicy.OnSuccess, ct);
+    }
+
     private Task<Result> RearmAsync(Guid organization, Guid chatId, CancellationToken ct) => unitOfWork.ExecuteInTransactionAsync(async token =>
     {
         if (await writer.RearmAsync(chatId, token) is not { } dueAtUtc) return Result.Success();
@@ -87,17 +100,18 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
     }, CommitPolicy.OnSuccess, ct);
 
     /// <summary>Mixed: además de la consulta hay otra cosa, que su Asistente no hace y queda sin contestar.</summary>
-    private async Task<(WhatsAppPersonStep Step, bool Mixed)> DecideAsync(WhatsAppPersonContext context, RunWhatsAppAssistantTurn burst, CancellationToken ct)
+    private async Task<(WhatsAppPersonStep Step, bool Mixed)> DecideAsync(WhatsAppPersonContext context, bool manual, CancellationToken ct)
     {
         if (context.Access.Grant is null)
         {
             if (context.ConsentNoticed) return (WhatsAppPersonStep.None, false);
             // A Internos lo atienden personas y esta todavía no lo permitió: su mensaje no se lee con IA. El aviso es fijo.
-            return (burst.Manual || await AsksAsync(context, ct) ? WhatsAppPersonStep.Consent : WhatsAppPersonStep.None, false);
+            return (manual || await AsksAsync(context, ct) ? WhatsAppPersonStep.Consent : WhatsAppPersonStep.None, false);
         }
         if (context.Access.Attended)
             return (!context.AttendedNoticed && await AsksAsync(context, ct) ? WhatsAppPersonStep.Attended : WhatsAppPersonStep.None, false);
-        if (context is { Selection: not null, Burst.Count: 1 }) return (WhatsAppPersonStep.Ask, false);
+        if (context.Reminder is not null) return (WhatsAppPersonStep.Remind, false);
+        if (context.ExpectsChange || context is { Selection: not null, Burst.Count: 1 }) return (WhatsAppPersonStep.Ask, false);
         return await ClassifyAsync(context, ct) switch
         {
             LinkedPersonIntent.Question => (WhatsAppPersonStep.Ask, false),

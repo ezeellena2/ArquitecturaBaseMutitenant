@@ -14,7 +14,11 @@ internal sealed class WhatsAppLinkedDeliveryGuard(IWhatsAppConversationLinkRepos
 {
     internal static bool IsPerson(WhatsAppAssistantAction action) =>
         action.Kind is WhatsAppPersonActionKind.Answer or WhatsAppPersonActionKind.Consent or WhatsAppPersonActionKind.Terms
-            or WhatsAppPersonActionKind.Attended;
+            or WhatsAppPersonActionKind.Attended or WhatsAppPersonActionKind.Result;
+
+    /// <summary>Dice que no se guardó porque ese chat ya no puede: no nombra nada de la organización y sale aunque el Asistente esté apagado.</summary>
+    internal static bool IsRefusal(WhatsAppAssistantAction action) => action.Kind == WhatsAppPersonActionKind.Result
+        && WhatsAppPersonQuestionWriter.Read(action)?.Outcome is WhatsAppPersonOutcome.NotAllowed or WhatsAppPersonOutcome.Taken or WhatsAppPersonOutcome.Off;
 
     /// <summary>
     /// La respuesta sale aunque a Internos lo atiendan personas, pero solo si hoy se armaría igual: mismo permiso, mismos datos a la vista,
@@ -26,8 +30,15 @@ internal sealed class WhatsAppLinkedDeliveryGuard(IWhatsAppConversationLinkRepos
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (action.ConsolidatedAtUtc is not null || chat.Inbox != WhatsAppInbox.Internal || chat.ChannelId != sendingChannelId || chat.WaId != message.To
             || !chat.IsWindowOpen(nowUtc) || message.ReplyExpiresAtUtc <= nowUtc || message.DeliveryExpiresAtUtc <= nowUtc) return false;
-        if (action.Kind != WhatsAppPersonActionKind.Answer) return true;
+        if (action.Kind is not (WhatsAppPersonActionKind.Answer or WhatsAppPersonActionKind.Result) || IsRefusal(action)) return true;
         if (WhatsAppPersonQuestionWriter.Read(action) is not { } details || chat.MemberUserId != details.Grant.UserId) return false;
+        if (action.Kind == WhatsAppPersonActionKind.Result)
+        {
+            var allowed = await linkedScope.RunForLinkedAccountAsync<WhatsAppLinkedActionRequester, WhatsAppPersonOutcome>(details.Grant.UserId,
+                (requester, token) => requester.CheckDeliveryAsync(details, token), ct);
+            if (allowed.IsSuccess && allowed.Value != details.Outcome) await writer.ReplaceAsync(chat, action, details, allowed.Value, ct);
+            return allowed.IsSuccess && allowed.Value == details.Outcome;
+        }
         // Los demás textos no llevan datos de la organización.
         if (details.Outcome != WhatsAppPersonOutcome.Answer || details.Receipt() is not { } receipt) return true;
 

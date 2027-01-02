@@ -114,9 +114,9 @@ Al tocar «Invitar»:
 | perdió el permiso | «Ya no tenés permiso para invitar usuarios. No guardé nada.» |
 | lo que se iba a cambiar, o un rol que se nombró, ya es otro | «Cambió desde que te lo mostré. No guardé nada», y se muestra de nuevo |
 | ahora pide la pantalla (al rol le sumaron un permiso) | manda el enlace. No guarda |
-| lo cortó, desvinculó el teléfono o dejó de ser miembro | «No guardé nada: este chat ya no está permitido en tu cuenta.» |
-| alguien tomó el chat | «No guardé nada: este chat lo está atendiendo una persona», con el enlace a la app |
-| se apagó el módulo, el Asistente o el permiso de la organización | «Esa función ya no está prendida. No guardé nada.» |
+| lo cortó, desvinculó el teléfono o dejó de ser miembro | «Desde este chat ya no puedo hacer cambios: no está permitido en tu cuenta. Fijate en la app si ya había quedado.» |
+| alguien tomó el chat | «Ahora no puedo hacer cambios desde este chat: lo está atendiendo una persona», con el enlace a la app |
+| se apagó el módulo, el Asistente o el permiso de la organización | «Esa función ya no está prendida. Fijate en la app si ya había quedado.» |
 | la regla de la ruta lo rechaza | el motivo de siempre: «Esa persona ya es parte de la organización.» |
 | no se puede comprobar si quedó | «No pude confirmar si quedó. Fijate en Usuarios.» |
 | escribe «sí» | no guarda: «Tocá Invitar para confirmarlo.» |

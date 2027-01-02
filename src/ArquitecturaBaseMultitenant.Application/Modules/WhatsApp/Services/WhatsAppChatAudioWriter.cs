@@ -36,6 +36,8 @@ internal sealed class WhatsAppChatAudioWriter(IWhatsAppChatAudioReader reader, I
                 if (response.IsFailure) return response;
             }
         }
+        else if (message.Transcript is not null)
+            await turns.AskLateAsync(tenant.RequiredTenantId, chat, message, ct);
         await messages.NoticeAsync(chat, ct);
         return Result.Success();
     }
