@@ -538,9 +538,9 @@ flowchart TD
   A["La IA pide revisar una acción"] --> B["El servidor la prepara sin guardar"]
   B --> C["La persona ve cómo quedaría"]
   C -->|"Corrige"| B
-  C -->|"La conexión está verificada y toca el botón"| D["La vista pide el comprobante"]
+  C -->|"Verificada y toca el botón"| D["La vista pide el comprobante"]
   D --> E["El servidor vuelve a comprobar todo y guarda una vez"]
-  C -->|"La conexión no está verificada"| F["Abre la aplicación"]
+  C -->|"Sin verificar"| F["Abre la aplicación"]
 ```
 
 | Operación | Herramienta | Quién la ve | Permiso | Guarda |
