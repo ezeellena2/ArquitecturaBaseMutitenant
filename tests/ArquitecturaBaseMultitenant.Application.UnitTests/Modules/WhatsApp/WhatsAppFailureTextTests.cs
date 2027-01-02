@@ -58,6 +58,21 @@ public sealed class WhatsAppFailureTextTests
         finally { CultureInfo.CurrentUICulture = previous; }
     }
 
+    [Theory]
+    [InlineData(WhatsAppSendFailures.Unavailable, WhatsAppChatMessageStatus.Failed, "Lucía", true)]
+    [InlineData(WhatsAppSendFailures.RateLimited, WhatsAppChatMessageStatus.Failed, "Lucía", true)]
+    [InlineData(WhatsAppSendFailures.Rejected, WhatsAppChatMessageStatus.Failed, "Lucía", false)]
+    [InlineData(WhatsAppSendFailures.FailedAfterAccepted, WhatsAppChatMessageStatus.Failed, "Lucía", false)]
+    [InlineData(WhatsAppSendFailures.Unavailable, WhatsAppChatMessageStatus.Failed, null, false)]
+    [InlineData(null, WhatsAppChatMessageStatus.Uncertain, "Lucía", false)]
+    public void Only_a_persons_text_that_whatsapp_never_took_can_be_sent_again(string? code, WhatsAppChatMessageStatus status, string? author,
+        bool expected)
+    {
+        var page = new PagedResult<WhatsAppChatMessageResponse>([new(Guid.NewGuid(), WhatsAppChatMessageKind.Text, WhatsAppMessageDirection.Outbound,
+            author, "Hola", null, status, code, new DateTime(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc))], 1, 10, 1);
+        Assert.Equal(expected, WhatsAppConversationResponseBuilder.WithFailureTexts(page).Items[0].CanRetry);
+    }
+
     [Fact]
     public void Every_send_code_has_its_own_text()
     {
@@ -77,7 +92,7 @@ public sealed class WhatsAppFailureTextTests
             Assert.Equal(other, WhatsAppConversationResponseBuilder.FailureText("WhatsApp.Send.Uncertain"));
             var page = new PagedResult<WhatsAppChatMessageResponse>([new(Guid.NewGuid(), WhatsAppChatMessageKind.Text, WhatsAppMessageDirection.Outbound,
                 "Lucía", "Hola", null, WhatsAppChatMessageStatus.Failed, WhatsAppSendFailures.Unavailable, new DateTime(2026, 10, 16, 12, 0, 0, DateTimeKind.Utc))], 1, 10, 1);
-            Assert.Equal("No pudimos comunicarnos con WhatsApp, ni con los reintentos. Probá de nuevo en un rato.",
+            Assert.Equal("WhatsApp no responde. Probá de nuevo en unos minutos.",
                 WhatsAppConversationResponseBuilder.WithFailureTexts(page).Items[0].FailureReason);
         }
         finally { CultureInfo.CurrentUICulture = previous; }

@@ -123,6 +123,10 @@ public sealed record WhatsAppChatMessageResponse(Guid Id, WhatsAppChatMessageKin
     /// </summary>
     public bool SentFromPhone { get; init; }
 
+    /// <summary>true si no salió por una falla pasajera de WhatsApp, que no lo recibió: se puede volver a mandar sin duplicarlo (KAN-883).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CanRetry { get; init; }
+
     /// <summary>La tarjeta de un formulario enviado o recibido en la conversación (E14, K1); <c>null</c> en los demás mensajes.</summary>
     public WhatsAppChatMessageFormResponse? Form { get; init; }
 

@@ -683,7 +683,7 @@
     <value>The WhatsApp connection lacks the permission to send from this number.</value>
   </data>
   <data name="Send.Failure.Unavailable" xml:space="preserve">
-    <value>We couldn't reach WhatsApp, not even with the retries. Try again in a while.</value>
+    <value>WhatsApp isn't responding. Try again in a few minutes.</value>
   </data>
   <data name="Send.Failure.ReadOnly" xml:space="preserve">
     <value>The number of this conversation is disconnected.</value>

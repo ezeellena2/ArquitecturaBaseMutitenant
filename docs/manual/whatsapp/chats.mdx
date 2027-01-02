@@ -89,6 +89,12 @@ Con el Asistente prendido, algunos chats los contesta la IA. Abajo dice **El asi
       <img src="/manual/whatsapp/img/chats-envio-interrumpido.jpg" alt="Enviar formulario con el mensaje conservado y el aviso de conexión." />
     </Frame>
   </Accordion>
+  <Accordion title="Cambiar de chat con algo sin mandar">
+    Si dejaste un mensaje o una nota interna a medio escribir y abrís otro chat, cambiás de bandeja o volvés a la lista, aparece **Tenés un mensaje sin enviar** o **Tenés una nota sin guardar**. **Seguir escribiendo** o Escape dejan lo escrito donde estaba. **Descartar y cambiar** lo elimina: no pasa al otro chat ni se guarda. Mientras tengas algo escrito, buscar o filtrar la lista no cierra ese chat. Ir a otra pantalla no pregunta.
+  </Accordion>
+  <Accordion title="No se pudo mandar">
+    Debajo del mensaje ves el motivo. Si WhatsApp no llegó a recibirlo por una falla pasajera y es el último mensaje mandado, aparece **Reintentar**, que manda el mismo texto otra vez. En los demás casos, resolvé primero el motivo.
+  </Accordion>
   <Accordion title="Sin confirmar">
     WhatsApp no confirmó si el mensaje salió. Mirá el chat en el teléfono antes de mandarlo de nuevo: no se repite solo. **Marcar como revisado** deja constancia y no lo reenvía.
   </Accordion>
@@ -127,6 +133,8 @@ Si mandaste un formulario desde el chat y el envío sigue pendiente, se vuelve a
 |---|---|
 | «No pudimos tomar el chat: *Nombre* lo tomó antes.» | Ya lo atiende otra persona. Pedile que te lo pase. |
 | «No pudimos mandar tu mensaje: *Nombre* tomó el chat antes.» | Tu mensaje no salió. |
+| «No pudimos confirmar el envío. Revisá el chat antes de reenviar.» | Se cortó la conexión o falló el sistema, y el mensaje pudo haber salido. Lo escrito sigue en el campo. Mirá si ya aparece en el chat: si no está, tocá **Enviar** sin cambiarlo y no se duplica. |
+| «WhatsApp no responde. Probá de nuevo en unos minutos.» | El mensaje no salió. Esperá y tocá **Reintentar**. |
 | «Pasaron 24 horas» | Mandá una plantilla con **Elegir plantilla**. |
 | «Número desconectado» | Pedile a quien administra WhatsApp que lo conecte de nuevo. |
 | «Número para reconectar» | Pedile a quien administra WhatsApp que reconecte el número. |
@@ -144,6 +152,10 @@ Si tu organización lo habilitó y la persona lo permitió, algunas preguntas qu
 Contestar una consulta no da por atendido lo demás: si la persona ya esperaba por otra cosa, mandó una foto o pidió algo para alguien del equipo, el chat sigue esperando. Con el asistente atendiendo Internos, si en los mismos mensajes pidió hablar con una persona, primero recibe la respuesta y después el chat pasa a atención manual. Si tomás la conversación, el Asistente deja de contestar y le avisa una vez a la persona. Si confirma un cambio desde el chat, como un pedido a Soporte, ves el nombre del botón que tocó y otra vez «El Asistente le respondió en privado», nunca lo que mandó. Con la conversación tomada, ese botón no guarda nada y le pide que se fije en la app, por si ya lo había confirmado. Los avisos que recibe para permitirlo o para aceptar términos nuevos también quedan en el chat, sin el enlace. Cómo se usa desde el teléfono está en [Preguntar](/manual/asistente/preguntar).
 
 ## Para probar
+
+Escribí un mensaje sin enviarlo y abrí otro chat. Con Escape tiene que quedar el texto en el primero. Repetí con **Descartar y cambiar**: se abre el otro con el campo vacío y, al volver, el primero también está vacío. Probá lo mismo con una nota interna y, en el celular, con la flecha para volver.
+
+En un entorno de prueba, cortá la conexión al tocar **Enviar**. Tiene que aparecer «No pudimos confirmar el envío. Revisá el chat antes de reenviar.», sin un botón para repetirlo. Recuperá la conexión, tocá **Enviar** sin cambiar el texto y comprobá que haya un solo mensaje. Después hacé que el simulador de WhatsApp no responda: el mensaje queda en **No se pudo mandar** con **Reintentar**, y al usarlo sale una sola vez.
 
 Con un empleado que ya lo permitió, escribí a Internos «Necesito ayuda con mi recibo» y después «¿Qué invitaciones se vencieron?». Comprobá que el chat muestre «El Asistente le respondió en privado», que siga esperando por el recibo y que buscar un dato de la respuesta no encuentre nada. Con un empleado que todavía no lo permitió, comprobá que el aviso del chat no muestre el enlace.
 

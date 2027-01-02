@@ -284388,6 +284388,10 @@
             "type": "boolean",
             "description": "true en un mensaje saliente que la organización mandó desde la app WhatsApp Business del celular, en coexistencia; false en los demás. Un saliente sin author y sin sentFromPhone es la respuesta del bot. Puede faltar en una versión anterior: se lee como false."
           },
+          "canRetry": {
+            "type": "boolean",
+            "description": "true si no salió por una falla pasajera de WhatsApp, que no lo recibió: se puede volver a mandar sin duplicarlo (KAN-883)."
+          },
           "form": {
             "oneOf": [
               {
@@ -293558,6 +293562,10 @@
           "sentFromPhone": {
             "type": "boolean",
             "description": "true en un mensaje saliente que la organización mandó desde la app WhatsApp Business del celular, en coexistencia; false en los demás. Un saliente sin author y sin sentFromPhone es la respuesta del bot. Puede faltar en una versión anterior: se lee como false."
+          },
+          "canRetry": {
+            "type": "boolean",
+            "description": "true si no salió por una falla pasajera de WhatsApp, que no lo recibió: se puede volver a mandar sin duplicarlo (KAN-883)."
           },
           "form": {
             "oneOf": [

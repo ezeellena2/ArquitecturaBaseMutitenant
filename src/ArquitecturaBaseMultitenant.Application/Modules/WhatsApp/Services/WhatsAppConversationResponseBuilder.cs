@@ -49,7 +49,7 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
     /// <summary>Un mensaje de la conversación como lo muestra la bandeja, con el texto de su motivo; null si es de otra.</summary>
     internal async Task<WhatsAppChatMessageResponse?> MessageAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
         await reader.FindMessageAsync(inbox, id, messageId, ct) is { } message
-            ? await content.MessageAsync(inbox, id, message with { FailureReason = FailureText(message.FailureReason) }, ct)
+            ? await content.MessageAsync(inbox, id, WithFailure(message), ct)
             : null;
 
     internal async Task<Result<WhatsAppChatMessageResponse>> MessageOrNotFoundAsync(WhatsAppInbox? inbox, Guid id, Guid messageId, CancellationToken ct) =>
@@ -71,7 +71,21 @@ internal sealed class WhatsAppConversationResponseBuilder(IWhatsAppConversationR
             ?? WhatsAppTexts.Find(code) ?? WhatsAppTexts.Get("Send.Failure.Other");
 
     internal static PagedResult<WhatsAppChatMessageResponse> WithFailureTexts(PagedResult<WhatsAppChatMessageResponse> page) =>
-        page.Map(message => message with { FailureReason = FailureText(message.FailureReason) });
+        page.Map(WithFailure);
+
+    /// <summary>
+    /// El texto del motivo y si se puede ofrecer mandarlo otra vez (KAN-883): un texto escrito por una persona que WhatsApp no llegó a
+    /// tomar. Lo «Sin confirmar» nunca entra, porque pudo haber salido.
+    /// </summary>
+    private static WhatsAppChatMessageResponse WithFailure(WhatsAppChatMessageResponse message) => message with
+    {
+        FailureReason = FailureText(message.FailureReason),
+        CanRetry = message is
+        {
+            Kind: WhatsAppChatMessageKind.Text, Direction: WhatsAppMessageDirection.Outbound, Author: not null, SentFromPhone: false,
+            Status: WhatsAppChatMessageStatus.Failed, FailureReason: WhatsAppSendFailures.Unavailable or WhatsAppSendFailures.RateLimited,
+        },
+    };
 
     /// <summary>
     /// Las personas a las que se puede pasar el chat, con los que ya tienen tomados en la bandeja: los integrantes distintos
