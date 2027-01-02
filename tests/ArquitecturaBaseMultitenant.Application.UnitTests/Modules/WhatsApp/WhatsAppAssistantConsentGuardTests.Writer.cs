@@ -212,6 +212,7 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
                 return Task.FromResult(_target is null ? null : _target with { Grant = _grants.GetValueOrDefault(_target.PhoneId) });
             },
             ["LockLinkAsync"] = _ => Task.FromResult(_target),
+            ["LockPhoneLinksAsync"] = _ => Task.FromResult<IReadOnlyList<WhatsAppConversationLink>>(_target?.Link is { } link ? [link] : []),
             ["LockMemberAsync"] = _ => Task.FromResult<MemberPeriodRow?>(_other),
             ["Add"] = args =>
             {
@@ -261,11 +262,7 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
                 return Task.CompletedTask;
             },
         });
-        var links = InterfaceStub.Of<IWhatsAppConversationLinkRepository>(new()
-        {
-            ["GetAsync"] = _ => Task.FromResult(_target?.Link),
-        });
-        var writer = new WhatsAppAssistantConsentWriter(_guard, targets, access, links, policy, _tenant, _user, new Queue(), _clock);
+        var writer = new WhatsAppAssistantConsentWriter(_guard, targets, access, policy, _tenant, _user, new Queue(), _clock);
         return new(_work, writer, InterfaceStub.Of<IRequestValidator>([]), _clock, NullLogger<WhatsAppAssistantConsentService>.Instance);
     }
 

@@ -134,6 +134,41 @@ public sealed class WhatsAppAssistantConsentTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Cutting_from_personal_cuts_every_number_of_the_organization_for_that_phone()
+    {
+        await using var host = Host();
+        var journey = await WhatsAppEmployeeJourney.StartAsync(factory, host);
+        var ana = await journey.EmployeeAsync(Use, personal: true);
+        await journey.ReceiveAsync(ana, "Hola");
+        var second = WhatsAppAttentionJourney.NewNumberId();
+        using (var connected = await WhatsAppAttentionJourney.ConnectAsync(journey.Owner, second, Ct)) connected.EnsureSuccessStatusCode();
+        await (journey with { Number = second }).ReceiveAsync(ana, "Hola");
+        var links = Array.Empty<Guid>();
+        await journey.InTenantAsync(async db =>
+        {
+            var rows = await db.Set<WhatsAppConversationLink>().Where(row => row.AccountId == ana.UserId).ToListAsync(Ct);
+            foreach (var row in rows) row.Link("Ana", factory.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+            links = [.. rows.Select(row => row.Id)];
+        });
+        Assert.Equal(2, links.Length);
+        using (var allowed = await WhatsAppEmployeeJourney.AllowAsync(ana)) Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal(2, await AllowedLinksAsync());
+
+        await AccountJourney.AuthorizeAsync(ana.Client, "consumer", Ct);
+        using (var cut = await ana.Client.PutAsJsonAsync($"/api/me/whatsapp/conversations/{links[0]}/assistant", new { allowed = false }, Ct))
+            Assert.Equal(HttpStatusCode.OK, cut.StatusCode);
+        Assert.Equal(0, await AllowedLinksAsync());
+
+        async Task<int> AllowedLinksAsync()
+        {
+            var count = 0;
+            await journey.InTenantAsync(async db => count = await db.Set<WhatsAppConversationLink>()
+                .CountAsync(row => links.Contains(row.Id) && row.AssistantAllowedAtUtc != null, Ct));
+            return count;
+        }
+    }
+
+    [Fact]
     public async Task Concurrent_decisions_leave_one_grant_per_phone_and_none_after_leaving()
     {
         await using var host = Host();

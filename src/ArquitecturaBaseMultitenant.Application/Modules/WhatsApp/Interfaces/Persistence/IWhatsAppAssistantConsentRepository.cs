@@ -12,6 +12,11 @@ public interface IWhatsAppAssistantConsentRepository
 {
     Task<WhatsAppAssistantConsentTarget?> LockPhoneAsync(Guid phoneId, CancellationToken ct);
     Task<WhatsAppAssistantConsentTarget?> LockLinkAsync(Guid linkId, CancellationToken ct);
+    /// <summary>
+    /// El vínculo pedido, primero, y los demás de esa cuenta, organización y teléfono si la organización tiene más de un número. Vacío si no es
+    /// de la cuenta de la sesión. No exige que el teléfono siga siendo suyo: solo sirve para cortar.
+    /// </summary>
+    Task<IReadOnlyList<WhatsAppConversationLink>> LockPhoneLinksAsync(Guid linkId, CancellationToken ct);
     Task<MemberPeriodRow?> LockMemberAsync(Guid memberId, CancellationToken ct);
     void Add(WhatsAppMemberAssistantAccess grant);
     void Remove(WhatsAppMemberAssistantAccess grant);

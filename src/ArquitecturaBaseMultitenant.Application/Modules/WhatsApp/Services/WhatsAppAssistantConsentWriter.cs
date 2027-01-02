@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Resuelve bajo bloqueo el único permiso del teléfono y revalida la sesión antes de escribir.</summary>
 internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGuard guard, IWhatsAppAssistantConsentRepository targets,
-    IWhatsAppAssistantAccessRepository access, IWhatsAppConversationLinkRepository links, IWhatsAppAssistantConsentPolicy policy,
+    IWhatsAppAssistantAccessRepository access, IWhatsAppAssistantConsentPolicy policy,
     ITenantContext tenant, ICurrentUser user, IMessageQueue queue, TimeProvider clock)
 {
     internal async Task<Result> SetPhoneAsync(Guid phoneId, bool allowed, string? noticeVersion, CancellationToken ct)
@@ -40,11 +40,12 @@ internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGua
         var session = Session;
         if (!allowed)
         {
-            // Cortar desde Personal sigue siendo posible sin método de ingreso ni acceso al Asistente.
-            var link = await links.GetAsync(linkId, ct);
-            if (link is null || link.Id != linkId || !await guard.OwnsLinkAsync(link, false, ct) || session != Session)
+            // Cortar desde Personal sigue siendo posible sin método de ingreso ni acceso al Asistente. El permiso es del teléfono: alcanza a
+            // todos los números de esa organización.
+            var owned = await targets.LockPhoneLinksAsync(linkId, ct);
+            if (owned is not [var link, ..] || link.Id != linkId || !await guard.OwnsLinkAsync(link, false, ct) || session != Session)
                 return Result.Failure(WhatsAppErrors.LinkNotFound);
-            link.RevokeAssistant();
+            foreach (var other in owned) other.RevokeAssistant();
             return Result.Success();
         }
 
@@ -88,7 +89,8 @@ internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGua
 
         await policy.AcceptNoticeAsync(target.UserId, session.Kind == TenantKind.Personal ? Access.Consumer : Access.Business, noticeVersion, ct);
         // También al repetirlo: si la señal anterior se perdió, tocar otra vez alcanza.
-        if (target.ChatId is { } chatId) await queue.SendAsync(new ResumeWhatsAppPersonQuestion(target.OrganizationId, chatId), ct);
+        foreach (var chatId in target.OtherLinks.Select(other => (Guid?)other.ChatId).Append(target.ChatId).OfType<Guid>())
+            await queue.SendAsync(new ResumeWhatsAppPersonQuestion(target.OrganizationId, chatId), ct);
         var now = clock.GetUtcNow().UtcDateTime;
         if (target.Link is { } link) return AllowLinks(target, link, verified, now);
         if (target.Grant is { } previous)

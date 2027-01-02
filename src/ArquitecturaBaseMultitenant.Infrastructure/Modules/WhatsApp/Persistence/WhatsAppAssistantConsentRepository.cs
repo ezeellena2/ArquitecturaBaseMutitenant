@@ -75,6 +75,30 @@ internal sealed class WhatsAppAssistantConsentRepository(ApplicationDbContext db
             : new(link.BusinessTenantId, owner, period, phone.Id, phone, link.ChatId, link, Grant: null, HasPersonalSpace: true);
     }
 
+    public async Task<IReadOnlyList<WhatsAppConversationLink>> LockPhoneLinksAsync(Guid linkId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        var personal = tenant.RequiredTenantId;
+        if (user.UserId is not { } owner) return [];
+        await accounts.LockUserAsync(owner, ct);
+        var mine = await db.Set<WhatsAppConversationLink>().AsNoTracking()
+            .Where(row => row.ConsumerTenantId == personal && row.AccountId == owner)
+            .Select(row => new { row.Id, row.BusinessTenantId, row.ChatId }).ToArrayAsync(ct);
+        if (mine.SingleOrDefault(row => row.Id == linkId) is not { } asked) return [];
+
+        var chats = mine.Where(row => row.BusinessTenantId == asked.BusinessTenantId).Select(row => row.ChatId).ToArray();
+        var numbers = chats.Length == 1 ? [] : await organizations.ReadAsync(asked.BusinessTenantId, services => services.GetRequiredService<ApplicationDbContext>()
+            .Set<WhatsAppChat>().AsNoTracking().Where(row => row.TenantId == asked.BusinessTenantId && chats.Contains(row.Id))
+            .Select(row => new { row.Id, row.WaId }).ToDictionaryAsync(row => row.Id, row => row.WaId, ct));
+        var number = numbers.GetValueOrDefault(asked.ChatId);
+        Guid[] ids = [.. mine.Where(row => row.Id == linkId || number is not null && numbers.GetValueOrDefault(row.ChatId) == number).Select(row => row.Id)];
+        var locked = await db.Set<WhatsAppConversationLink>().FromSqlInterpolated($"""
+            SELECT * FROM engagement."WhatsAppConversationLinks"
+            WHERE "ConsumerTenantId" = {personal} AND "Id" = ANY({ids}) ORDER BY "Id" FOR UPDATE
+            """).ToArrayAsync(ct);
+        return [.. locked.OrderByDescending(row => row.Id == linkId)];
+    }
+
     public async Task<MemberPeriodRow?> LockMemberAsync(Guid memberId, CancellationToken ct)
     {
         db.RequireTransaction();
