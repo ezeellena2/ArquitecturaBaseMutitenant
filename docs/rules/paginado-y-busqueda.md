@@ -1,6 +1,6 @@
 # Paginado, orden y búsqueda
 
-**Regla:** todo listado que puede crecer se acota en el backend. Usá páginas cuando la pantalla necesita el total y cursor para recorridos cronológicos como auditoría, eventos y mensajes. Ambos parten de 10 filas por defecto. Un catálogo cerrado puede devolverse completo.
+**Regla:** todo listado que puede crecer se acota en el backend. Usá páginas cuando la pantalla necesita el total y cursor para recorridos cronológicos como auditoría, eventos y mensajes. Ambos parten de 10 filas por defecto, también en pantalla (348). Un catálogo cerrado puede devolverse completo.
 
 **Qué pasa con un pedido de un listado por páginas:**
 
