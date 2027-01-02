@@ -22,8 +22,8 @@ internal sealed class AssistantHomeAuthoringPolicy(AssistantAuthoringTools tools
         if (actor is not { Access: Access.Business, TenantId: not null }) return new HashSet<string>(StringComparer.Ordinal);
         var offered = await tools.HomeOfferedAsync(ct);
         if (offered.Count == 0) return offered;
-        // Hasta el primer guardado de Funcionamiento manda la configuración de arranque: instalar no prende el armado.
-        var configured = operations is not null && (await operations.ReadAsync(ct)).HasStoredPolicy
+        // La configuración efectiva comprueba también la compatibilidad del modelo heredado.
+        var configured = operations is not null
             ? (await configuration.ResolveAuthoringAsync(ct)).IsSuccess
             : options.Value.Authoring.HomeHandoffWritesEnabled && !string.IsNullOrWhiteSpace(options.Value.Authoring.ProviderModelId);
         return configured ? offered : new HashSet<string>(StringComparer.Ordinal);

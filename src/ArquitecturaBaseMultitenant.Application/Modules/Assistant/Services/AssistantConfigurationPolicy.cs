@@ -68,7 +68,7 @@ internal sealed class AssistantConfigurationPolicy(IAssistantSettingsReader sett
     }
 
     private bool MatchesAuthoring(AssistantModelPriceResponse model, AssistantEffort effort, AssistantOperationsResponse? policy, Guid inheritedModelId) =>
-        policy is not { HasStoredPolicy: true } ? authoring.IsQualified(model, effort)
+        policy is null ? authoring.IsQualified(model, effort)
             : model.Id == (policy.AuthoringModelId ?? inheritedModelId) && authoring.IsQualifiedTask(model, effort, policy, channel: false);
 
     private static bool CanUseModel([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] AssistantModelPriceResponse? model,

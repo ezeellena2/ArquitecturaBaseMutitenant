@@ -27,8 +27,8 @@ internal sealed class AssistantChannelModelPolicy(IAssistantSettingsReader setti
     private async Task<Result<AssistantChannelModel>> ResolveCoreAsync(string? modelId, bool offersAuthoring, CancellationToken ct, bool documents = false)
     {
         var operational = await authoring.ReadOperationsAsync(ct);
-        // Hasta el primer guardado de Funcionamiento, una tarea sin modelo de arranque sigue apagada: instalar no gasta.
-        if (operational is not { HasStoredPolicy: true } && string.IsNullOrWhiteSpace(modelId)) return ConversationAgentErrors.Unavailable;
+        // Sin lector operativo se conserva el contrato de los consumidores anteriores.
+        if (operational is null && string.IsNullOrWhiteSpace(modelId)) return ConversationAgentErrors.Unavailable;
         var platform = await settings.FindPlatformAsync(ct);
         var organization = await settings.FindOrganizationAsync(ct);
         var mode = organization?.Mode ?? AssistantMode.PlatformKey;
@@ -60,10 +60,10 @@ internal sealed class AssistantChannelModelPolicy(IAssistantSettingsReader setti
         (await settings.FindPolicyAsync(tenantId, ct)).AllowOwnKey
         && (await owners.ListActiveVerifiedEmailRecipientsAsync(tenantId, ct)).Count > 0;
 
-    /// <summary>Con Funcionamiento guardado manda el id elegido o heredado; hasta entonces, el modelo de arranque.</summary>
+    /// <summary>Con el lector operativo manda el modelo elegido o heredado; sin lector, el modelo de arranque.</summary>
     private async Task<AssistantModelPriceResponse?> FindModelAsync(AssistantOperationsResponse? policy, string? startupModelId, Guid effectiveModelId,
         CancellationToken ct) => (await models.ListAllAsync(ct)).SingleOrDefault(value => value.Provider == AssistantProvider.Anthropic && value.IsActive
-            && (policy is { HasStoredPolicy: true } ? value.Id == effectiveModelId : value.ProviderModelId == startupModelId));
+            && (policy is not null ? value.Id == effectiveModelId : value.ProviderModelId == startupModelId));
 
     private static Guid? SelectModelId(AssistantOperationsResponse? policy, bool documents) =>
         documents ? policy?.DocumentModelId : policy?.ChannelModelId;

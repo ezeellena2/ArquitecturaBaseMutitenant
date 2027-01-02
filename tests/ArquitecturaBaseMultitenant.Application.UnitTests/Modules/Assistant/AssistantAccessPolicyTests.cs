@@ -321,10 +321,10 @@ public sealed class AssistantAccessPolicyTests
 
     [Theory]
     [InlineData(false, true, true, true)]
-    [InlineData(false, false, true, false)]
+    [InlineData(false, false, true, true)]
     [InlineData(true, true, false, false)]
     [InlineData(true, false, true, true)]
-    public async Task Home_authoring_keeps_the_startup_choice_until_the_first_save_and_then_follows_the_model_in_force(
+    public async Task Home_authoring_uses_the_effective_model_even_before_the_first_save(
         bool stored, bool startup, bool resolves, bool offered)
     {
         var current = new AssistantOperationsResponse { HasStoredPolicy = stored };
@@ -342,7 +342,7 @@ public sealed class AssistantAccessPolicyTests
         var resolves = true;
         var policy = Home(() => current, () => resolves, startup: false);
         var actor = new ExecutionActor(UserId, Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires");
-        Assert.Empty(await policy.OfferAsync(actor, Ct));
+        Assert.Contains(AssistantAuthoringTools.ProposeForm, await policy.OfferAsync(actor, Ct));
 
         current = new() { HasStoredPolicy = true };
         Assert.Contains(AssistantAuthoringTools.ProposeForm, await policy.OfferAsync(actor, Ct));
