@@ -7,3 +7,5 @@ Necesitás **Ver organizaciones** para consultar la ficha y **Administrar organi
 3. Si figura **Espera aprobación**, revisá la solicitud antes de elegir **Aprobar**. Escribí el motivo y confirmá.
 
 Si la ficha cambió, volvé a abrirla y verificá el estado actual antes de decidir.
+
+Si el Asistente te prepara un cambio de estado, abre esta ficha con la confirmación lista. Nada se guarda hasta que escribís el motivo y confirmás. Si se pide tu segundo factor, escribí el código solo en esa ventana, nunca en el chat.

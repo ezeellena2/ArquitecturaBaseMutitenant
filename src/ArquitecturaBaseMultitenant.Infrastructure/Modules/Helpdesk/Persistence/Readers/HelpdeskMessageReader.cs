@@ -35,9 +35,13 @@ internal sealed class HelpdeskMessageReader(ApplicationDbContext db, ITenantCont
             visible = visible.Where(m => m.CreatedAtUtc > cursor.SortUtc
                 || m.CreatedAtUtc == cursor.SortUtc && m.Id.CompareTo(cursor.Id) > 0);
         }
+        // Lo que espera detrás de un envío frenado no va a salir solo.
+        var stopped = db.Set<HelpdeskRequest>().Where(r => r.TenantId == tenantId && r.Id == requestId
+            && r.DeliveryState == HelpdeskDeliveryState.Stopped);
         var rows = await visible.OrderBy(m => m.CreatedAtUtc).ThenBy(m => m.Id).Take(limit + 1)
             .Select(m => new HelpdeskMessageRow(m.AuthorId, new HelpdeskMessageResponse(m.Id, null, m.FromSupport,
-                m.Text!, m.CreatedAtUtc, m.EditedAtUtc, m.DeliveryState))).ToListAsync(ct);
+                m.Text!, m.CreatedAtUtc, m.EditedAtUtc,
+                m.DeliveryState == HelpdeskDeliveryState.Pending && stopped.Any() ? HelpdeskDeliveryState.Stopped : m.DeliveryState))).ToListAsync(ct);
         if (rows.Count <= limit) return new(rows, null, revision);
 
         rows.RemoveAt(limit);

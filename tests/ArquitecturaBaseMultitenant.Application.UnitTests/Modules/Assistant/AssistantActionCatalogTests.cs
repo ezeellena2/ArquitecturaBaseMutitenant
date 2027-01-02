@@ -439,10 +439,10 @@ public sealed class AssistantActionCatalogTests
         var repo = Stub.Of<IAssistantProposalRepository>(new()
         {
             ["ExistsForMessageAsync"] = _ => Task.FromResult(false),
-            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposal>>(rows),
+            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposalBase>>(rows),
             ["Add"] = args => { rows.Add(Assert.IsType<AssistantProposal>(args[0])); return null; },
         });
-        var user = Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)UserId });
+        var user = Stub.Of<ICurrentUser>(new() { ["get_UserId"] = _ => (Guid?)UserId, ["get_Access"] = _ => (Access?)Access.Business });
         var proposals = new AssistantProposalWriter(repo, user, null!, null!, TimeProvider.System, null!, null!, null!);
         var writer = new AssistantToolResultWriter(proposals, null!, user, TimeProvider.System);
         var role = new AssistantActionReference("role", FakeSource.RoleId, 7);
@@ -494,7 +494,7 @@ public sealed class AssistantActionCatalogTests
         var values = new AssistantProposalValues(null, [new("roles", Json("Ventas"), Json(role.Id), null)]);
         var row = AssistantProposal.Create(Guid.NewGuid(), turn.ConversationId, turn.AssistantMessageId, UserId, Invite.Id, Invite.Version,
             AssistantTurnJson.Serialize(values), null, null, TimeProvider.System.GetUtcNow().UtcDateTime, AssistantTurnJson.Serialize(seal));
-        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["LockAsync"] = _ => Task.FromResult<AssistantProposal?>(row) });
+        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["LockAsync"] = _ => Task.FromResult<AssistantProposalBase?>(row) });
         var turns = Stub.Of<IAssistantTurnRepository>(new() { ["GetAsync"] = _ => Task.FromResult<IAssistantTurn?>(turn) });
         AssistantProposalConfirmationWriter Writer(uint version)
         {

@@ -131,6 +131,7 @@
   <data name="Companies.Membership.LastCompanyAdmin" xml:space="preserve"><value>Tiene que quedar al menos un administrador en la empresa.</value></data>
   <data name="Companies.Membership.RolesNotHeld" xml:space="preserve"><value>No podés dar ni quitar un rol de la empresa con permisos que no tenés en ella.</value></data>
   <data name="Companies.Membership.HasMorePermissions" xml:space="preserve"><value>Esta persona tiene en la empresa permisos que vos no tenés: no podés cambiarle los roles, darla de baja ni reactivarla.</value></data>
+  <data name="Tenancy.Tenant.Ambiguous" xml:space="preserve"><value>Ese nombre coincide con más de una organización: decí cuál.</value></data>
   <data name="Tenancy.Tenant.InvalidTransition" xml:space="preserve"><value>La organización no puede pasar a ese estado.</value></data>
   <data name="Tenancy.Tenant.ProvisioningConflict" xml:space="preserve"><value>La organización ya existe con otros datos de configuración.</value></data>
   <data name="Tenancy.Member.Inactive" xml:space="preserve"><value>Estás de baja en esta organización.</value></data>
@@ -180,6 +181,7 @@
   <data name="PublicSite.PublicPage.PublishBlocked" xml:space="preserve"><value>La plataforma bloqueó esta página. No podés volver a publicarla hasta que se habilite.</value></data>
   <data name="PublicSite.PublicPage.BlockReasonRequired" xml:space="preserve"><value>El bloqueo de moderación necesita un motivo.</value></data>
   <data name="PublicSite.PublicPage.NotFound" xml:space="preserve"><value>No se encontró la página pública.</value></data>
+  <data name="Settings.Jira.ServiceAccountEmailRequired" xml:space="preserve"><value>Esa clave es de una cuenta de servicio. Usá el correo de esa cuenta, que termina en @serviceaccount.atlassian.com. Está en admin.atlassian.com, en Directorio → Cuentas de servicio.</value></data>
   <data name="Settings.System.InvalidConfiguration" xml:space="preserve"><value>Elegí modos de registro válidos y permití al menos una organización por persona.</value></data>
   <data name="Tenancy.Tenant.NotFound" xml:space="preserve"><value>No encontramos la organización.</value></data>
   <data name="Platform.ScheduledJob.NotFound" xml:space="preserve"><value>No encontramos ese trabajo programado.</value></data>

@@ -104,7 +104,7 @@ Mientras llega la lista de modelos, el elegido dice **Cargando…** en lugar de 
 </Frame>
 
 <Warning>
-  Hasta el primer guardado, WhatsApp, la lectura de documentos y el armado de formularios siguen como venían. Desde ese guardado, las tareas en **Usar el modelo configurado** empiezan a usarlo, y eso puede sumar gasto.
+  Las tareas en **Usar el modelo configurado** heredan el modelo de B2B o Plataforma incluso antes del primer guardado. Solo elegí otro si necesitás una excepción. Cada tarea conserva sus controles de compatibilidad, permisos y presupuesto.
 </Warning>
 
 Si otra persona cambió la configuración mientras editabas, se conserva tu borrador y podés **Ver lo nuevo** antes de volver a guardar.
@@ -167,7 +167,7 @@ Usá una organización y una Plataforma de prueba. Ninguno de estos pasos necesi
 - **Máximos.** En **Topes**, poné 999999999999 en **Consultas por persona por día** y guardá: tiene que decir «Ingresá un número entero de 1 a 2.147.483.647.». Corregilo y, en **WhatsApp y retención**, poné 31 días: tiene que decir «Ingresá un número entero de 1 a 30.». Mientras haya un error no se guarda nada.
 - **Lista de modelos.** Dejá un modelo elegido en **Conversaciones de WhatsApp**. En un entorno de prueba, demorá la lista de modelos y abrí **Funcionamiento**: el campo dice **Cargando…** y después el nombre. Cortala y volvé a entrar: dice **No se pudo cargar el nombre**. Restablecela y tocá **Reintentar**: aparece el nombre. Nunca tiene que verse un código en su lugar.
 - **Catálogo.** Buscá parte de un nombre y filtrá **De baja**: la lista se achica y **Limpiar** la devuelve.
-- **Funcionamiento.** Antes del primer guardado tiene que avisar qué cambia. Abrí **Ajustes avanzados**, poné en la espera del proveedor un valor mayor que la duración del turno, ocultalos y guardá con un motivo: se tienen que volver a abrir con el error marcado. Corregilo y guardá: el cambio vale sin reiniciar y el aviso del primer guardado desaparece.
+- **Funcionamiento.** Las tareas sin excepción tienen que indicar que usan el modelo configurado. Abrí **Ajustes avanzados**, poné en la espera del proveedor un valor mayor que la duración del turno, ocultalos y guardá con un motivo: se tienen que volver a abrir con el error marcado. Corregilo y guardá: el cambio vale sin reiniciar y las tareas sin excepción siguen heredando el modelo configurado.
 - **Modelo sin evaluar.** En **Conversaciones de WhatsApp**, elegí un modelo marcado **Sin evaluar**: tiene que aparecer «Sin evaluar: todavía no pasó nuestras pruebas para esta tarea. Podés usarlo igual.» y dejarte guardar. Con el modelo evaluado, el aviso no aparece.
 - **Dos personas a la vez.** Abrí **Funcionamiento** en dos ventanas y guardá en las dos: la segunda tiene que conservar lo escrito y ofrecer **Ver lo nuevo**.
 

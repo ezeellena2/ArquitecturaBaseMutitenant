@@ -21,11 +21,19 @@ public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptur
     int VideoMaxDurationSeconds = HelpdeskSettingsLimits.DefaultVideoMaxDurationSeconds,
     int VideoGrantsPerHour = HelpdeskSettingsLimits.DefaultVideoGrantsPerHour)
 {
+    /// <summary>Los topes de una instalación que nadie cambió todavía, con la versión cero que espera el primer guardado.</summary>
+    internal static HelpdeskSettingsResponse Defaults { get; } = new(HelpdeskSettingsLimits.DefaultRequestsPerHour,
+        HelpdeskSettingsLimits.DefaultCaptures, HelpdeskSettingsLimits.DefaultCaptureMegabytes,
+        HelpdeskSettingsLimits.DefaultClosedRetentionDays, HelpdeskSettingsLimits.DefaultInactiveRetentionDays, 0);
+
     /// <summary>Si falta FFmpeg, los topes de video se guardan pero nadie puede adjuntar uno.</summary>
     public VideoToolStatus VideoTools { get; init; }
     public string? ClassificationCurrency { get; init; }
     public Money? DailyClassificationBudget { get; init; }
     public Money? MonthlyClassificationBudget { get; init; }
+    /// <summary>Con los dos presupuestos cargados, por qué Jira no puede recibir la sugerencia. Ausente si puede.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HelpdeskClassificationIssue? ClassificationIssue { get; init; }
 }
 
 public sealed record HelpdeskCreatedResponse(Guid Id, string Title, HelpdeskRequestStatus Status)

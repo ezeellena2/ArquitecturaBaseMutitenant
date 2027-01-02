@@ -9,7 +9,7 @@ keywords: ["soporte", "topes", "pedidos por hora", "capturas", "videos", "conser
 
 ## Dónde está
 
-En Plataforma, abrí **Administración** y elegí **Configuración de Soporte**. En el celular, buscá esa opción en **Más**.
+En Plataforma, abrí **Administración** y, en el grupo **Configuración**, elegí **Soporte**. En el celular, buscá **Configuración de Soporte** en **Más**.
 
 ## Antes de empezar
 
@@ -29,6 +29,18 @@ Si todavía no guardaste y preferís volver a los valores originales, usá **Des
 <Frame caption="En este ejemplo, el tope diario se configuró en 37 incidentes por organización y otros 37 para Plataforma.">
   <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con el tope de 37 incidentes por día y la sección Videos entre Capturas y Pedidos resueltos." />
 </Frame>
+
+### Pedirle al Asistente que lo prepare
+
+Cuando la plataforma lo habilite, vas a poder escribir en el Asistente de Plataforma «Subí a 20 los pedidos por hora de Soporte». La tarjeta abre esta pantalla con ese valor cargado y la marca **Propuesta del asistente**, sin guardar. Revisá el cambio, escribí el motivo y confirmá con tu segundo factor. Los presupuestos de la clasificación no se preparan desde el chat.
+
+**Volver al Asistente** te lleva a la conversación. Si todavía no guardaste, antes te pregunta. Si otra persona guardó mientras revisabas y elegís **Volver a leer**, la propuesta se descarta: lo que cambies después es una edición tuya.
+
+<Frame caption="Revisá el valor anterior y el nuevo antes de escribir el motivo.">
+  <img src="/manual/plataforma/img/soporte-topes-propuesta.jpg" alt="Confirmación de un cambio de 10 a 20 pedidos por hora preparado por el Asistente, con el motivo vacío." />
+</Frame>
+
+Ya podés preguntarle cuáles son los topes vigentes.
 
 ## Qué cambia
 
@@ -73,7 +85,7 @@ Antes de acortar un plazo de conservación, tené en cuenta los pedidos existent
 
 ## Clasificación con IA
 
-La IA elige la prioridad y el componente con los que cada pedido nuevo llega a Jira. Nace apagada. Para encenderla:
+La IA elige la prioridad y el componente con los que cada pedido nuevo llega a Jira. Si tu proyecto de Jira usa uno solo de esos datos, elige ese. Nace apagada. Para encenderla:
 
 1. Conectá [Jira](/manual/plataforma/configuracion#conectar-jira) desde **Integraciones**.
 2. Conectá [OpenRouter](/manual/plataforma/configuracion#conectar-openrouter) desde la misma sección.
@@ -92,12 +104,17 @@ Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene q
 - Si alguno de los dos topes falta, está en cero o no alcanza, el pedido entra una sola vez sin clasificación automática. No hace falta reenviarlo.
 - Si Jira rechaza el pedido solo por la prioridad o el componente sugeridos, la aplicación vuelve a enviarlo una vez sin esos dos datos. Conserva el mismo pedido y no vuelve a pedirle una clasificación a la IA. Si el rechazo incluye otros motivos o no está claro qué pasó, revisá [la entrega en la bandeja de Soporte](/manual/plataforma/soporte#revisar-una-entrega-a-jira).
 - Cada pedido reserva el costo máximo posible, menos de un centavo de dólar con el modelo inicial. Una vez por día se reemplaza por lo que cobró OpenRouter. Por eso un presupuesto muy chico puede agotarse antes de gastarse. Si algún costo no se pudo leer, la tarea diaria de Soporte figura como **Parcial** en [Trabajos](/manual/plataforma/trabajos) y lo vuelve a intentar al día siguiente.
+- Si el alta de problemas y la de mejoras no ofrecen prioridades ni componentes, o pasan las 50 opciones, los pedidos salen sin clasificar y sin gasto. En **Clasificación con IA** aparece el motivo y **Nuevo pedido** deja de mostrar **Lo ordena**. Los presupuestos se conservan. Después de corregirlo en Jira, el aviso puede tardar hasta dos minutos en irse. Si solo uno de los dos tipos tiene opciones, se clasifican los pedidos de ese tipo y no hay aviso. Si Jira no responde, aparece el motivo y **Lo ordena** se sigue mostrando, porque el pedido todavía puede salir hacia la IA.
 - Si OpenRouter no responde o devuelve algo que no sirve, el pedido sale sin clasificar. La aplicación no insiste ni cambia de cuenta, de modelo o de proveedor.
 - Si OpenRouter deja sin respuesta tres pedidos seguidos, la clasificación se detiene cinco minutos para no demorar a los demás. Mientras tanto los pedidos salen sin clasificar. Después se prueba con uno y, si responde a tiempo, sigue sola. La pausa queda registrada en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema).
 - Si OpenRouter rechaza el pedido porque la clave no es válida, falta saldo, ningún proveedor admite la configuración o hay demasiadas consultas, no hay cargo y la reserva se devuelve enseguida. Salvo el exceso de consultas, el rechazo aparece en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema), con el origen de la organización que envió el pedido y la categoría `OpenRouterClassificationTransport`. Revisá la clave y el saldo de la cuenta.
 - Si se apaga Soporte o se suspende la organización mientras se espera a la IA, el pedido no se pierde. Queda pendiente y sale una sola vez cuando vuelven a estar activos.
 - Si renovás la clave, los pedidos siguientes usan la nueva. Uno que se estaba clasificando en ese momento sale sin clasificar.
 - Para pausar la clasificación, escribí **0** en uno de los importes. Antes de guardar, revisá el cambio e indicá el motivo. La intervención queda registrada en la auditoría de Plataforma.
+
+<Frame caption="El aviso explica por qué Jira no puede recibir la sugerencia. Los presupuestos se conservan.">
+  <img src="/manual/plataforma/img/soporte-topes-ia-jira.jpg" alt="Clasificación con IA con los dos presupuestos cargados y el aviso de que Jira no ofrece prioridades ni componentes." />
+</Frame>
 
 <Frame caption="Ejemplo de revisión en el celular. Con el importe diario en cero, Soporte sigue recibiendo pedidos sin clasificarlos.">
   <img src="/manual/plataforma/img/soporte-topes-ia-revision.jpg" alt="Importes anteriores y nuevos de ambos presupuestos, con Guardar cambios deshabilitado hasta indicar un motivo." />
@@ -113,12 +130,16 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 
 | Mensaje | Qué hacer |
 |---|---|
+| «El proyecto de Jira no ofrece prioridades ni componentes…» | En Jira, agregá el campo **Prioridad** al alta del tipo que quieras clasificar, o creá al menos un componente. |
+| «Jira ofrece más de 50 opciones…» | Dejá hasta 50 prioridades o hasta 50 componentes en el proyecto. |
+| «No pudimos leer qué opciones ofrece Jira…» | Probá la [conexión con Jira](/manual/plataforma/configuracion#conectar-jira). Si responde bien, pedile a quien administra la instalación que revise los tipos de pedido. |
 | Completá los dos importes. Para pausar, ingresá cero. | Completá el presupuesto que falta. Con un tope en cero se reciben los pedidos sin clasificarlos. |
 | Tiene que ser igual o mayor que «Después de cerrado». | Revisá ambos plazos. Por ejemplo, con 365 días después del cierre, elegí 365 o más en **Sin cambios**. |
 | «Otra persona cambió la configuración de Soporte mientras la editabas. Tus cambios siguen acá.» | Revisá tu borrador antes de elegir **Volver a leer**. Si tenés cambios pendientes, confirmá **Salir sin guardar** para cargar los valores vigentes. Volvé a aplicar solo los cambios necesarios. |
 
 ## Para probar
 
+- En la computadora, abrí **Administración** y elegí **Soporte** en el grupo **Configuración**. Comprobá que se abra esta pantalla y que cada panel, como **Capturas** o **Videos**, tenga su encabezado de color.
 - En una instalación de prueba sin FFmpeg, abrí la configuración y comprobá el aviso en **Videos**. Desde una organización, verificá que **Nuevo pedido** no ofrezca grabar ni adjuntar video y que sí admita capturas. Indicá una carpeta sin las herramientas, reiniciá y comprobá que el aviso cambie. Con la carpeta correcta, el aviso tiene que desaparecer y la opción de video, volver.
 - En una instalación de prueba, cambiá solo **Incidentes por día** a 0. Revisá el valor anterior y el nuevo. Comprobá que se exija un motivo y que, al guardar y volver a entrar, el campo siga en 0. Verificá que un operador con permiso de lectura de la bandeja solamente no pueda configurarlo.
 - En **Esperar la confirmación**, probá 0 y 91 días. Verificá que se indiquen los límites. Elegí un valor válido y comprobá que al revisar el cambio no aparezca una advertencia de borrado por ese campo.
@@ -134,6 +155,7 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 - En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
 - En una instalación de prueba con Jira y OpenRouter simulados, conectá solo Jira y enviá un pedido. Tiene que llegar sin prioridad sugerida y **Nuevo pedido** no debe mostrar **Lo ordena**. Conectá OpenRouter sin cargar presupuestos y repetí: el resultado es el mismo. Cargá 1 y 5 dólares, volvé a entrar en **Nuevo pedido** y comprobá que aparezca **Lo ordena: La IA de la app**. Enviá un pedido privado que incluya un correo y un teléfono. En Jira debe quedar uno solo, con prioridad y componente. En lo que recibió OpenRouter no deben figurar el correo, el teléfono, tu nombre ni la organización. Repetí con «Mi clave es Prueba1 y falla https://ejemplo.com/a?b=1». No deben figurar la clave ni la dirección. Con «No me llega el código», el texto tiene que salir completo.
 - En la misma instalación, demorá la respuesta de OpenRouter y apagá Soporte en la organización mientras el pedido espera. Comprobá que no llegue a Jira. Volvé a encenderlo y verificá que llegue una sola vez.
+- En la misma instalación, sacá los componentes del Jira simulado y enviá un pedido. Tiene que llegar con prioridad y sin componente. Sacá también las prioridades, probá la conexión con Jira y volvé a los topes: debe aparecer el aviso con los dos presupuestos a la vista. Comprobá que **Nuevo pedido** no muestre **Lo ordena** y que el pedido salga sin consultar a OpenRouter. Devolvé la prioridad solo a las mejoras: el aviso se tiene que ir y **Lo ordena** tiene que volver.
 - En la misma instalación, hacé que OpenRouter no responda y enviá cuatro pedidos, uno después de otro. Los tres primeros esperan un minuto. El cuarto tiene que salir enseguida y sin consultar a la IA.
 - En la misma instalación, clasificá un pedido, hacé que OpenRouter no informe su costo y ejecutá la tarea diaria de Soporte. Comprobá que figure como **Parcial**. Hacé que lo informe, repetila y verificá que figure como **Completada**.
 - En la misma instalación, hacé que OpenRouter responda que falta saldo y enviá un pedido. Debe llegar sin clasificar y la falla tiene que aparecer en **Incidentes**. Los presupuestos no deben quedar con un importe reservado por ese pedido.
@@ -143,6 +165,9 @@ Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el f
 - En computadora y celular, cambiá **Pedidos por hora** y volvé a la pestaña antes de abrir la revisión. Mientras se comprueba el permiso, verificá que no aparezcan **Revisar cambios** ni **Descartar cambios**. Con el permiso vigente, ambos botones deben volver con el valor que escribiste, sin guardar.
 - Repetí el cambio de pestaña con la revisión abierta y el permiso vigente. Comprobá que se conserven el cambio y el motivo, que nada se guarde al volver y que al confirmar se registre una sola modificación.
 - Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. Elegí **Volver a leer** y cancelá la salida. Comprobá que siga tu borrador. Repetí y confirmá **Salir sin guardar** para ver los valores de la primera sesión.
+
+- En una instalación de prueba con los cambios de Plataforma habilitados, pedile al Asistente 20 pedidos por hora y abrí la tarjeta. Tiene que cambiar solo ese campo y el motivo debe estar vacío. Antes de guardar, cambiá otro tope desde una segunda sesión. Al confirmar en la primera, la pantalla debe avisar que otra persona guardó y no pisar su cambio. La tarjeta debe decir **Ya no disponible**. Elegí **Volver a leer**, confirmá la salida y guardá otro tope: la marca **Propuesta del asistente** no debe estar y la tarjeta no debe pasar a guardada.
+- Pedile que guarde los pedidos cerrados 300 días y los que no cambian 200. Tiene que explicar que el segundo plazo no puede ser menor, sin armar la tarjeta.
 
 ## Seguí con
 

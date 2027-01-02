@@ -6,7 +6,7 @@ La configuración global del servicio: registro y altas, contacto, nombre y corr
 
 ## Integraciones · Jira
 
-En `/api/platform/settings/integrations/jira`, el permiso `platform.settings.manage` habilita la consulta de estado, la prueba de identidad y la renovación. Las dos últimas requieren una prueba reciente del segundo factor. El `POST /test` devuelve una referencia temporal para la misma cuenta, sesión y versión. El `PUT` confirma con esa referencia y el motivo. El estado nunca contiene la clave ni el resultado completo del proveedor.
+En `/api/platform/settings/integrations/jira`, el permiso `platform.settings.manage` habilita la consulta de estado, la prueba de identidad y la renovación. Las dos últimas requieren una prueba reciente del segundo factor. El `POST /test` devuelve una referencia temporal para la misma cuenta, sesión y versión. El `PUT` confirma con esa referencia y el motivo. El estado nunca contiene la clave ni el resultado completo del proveedor. Una clave de cuenta de servicio con el correo de otra cuenta se rechaza sin consultar a Jira, con 400 `Settings.Jira.ServiceAccountEmailRequired` en `email`.
 
 La conexión queda disponible aunque se retire Soporte. Cada módulo comprueba los permisos de su proyecto. Para probar la rotación sin afectar a los pedidos, seguí la [guía de la conexión](../despliegue/jira.md).
 

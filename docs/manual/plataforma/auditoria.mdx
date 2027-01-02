@@ -30,7 +30,7 @@ Necesitás **Ver la auditoría**. No hace falta permiso sobre organizaciones par
     Elegí el tipo (**Ingresos**, **Organizaciones**, **Cuentas**, **Operadores** o **Configuración**), una **Organización** o usá **Buscar en la auditoría** para buscar nombres y motivos. Si abriste la lista filtrada por una cuenta, vas a ver su nombre cuando haya datos disponibles o **Cuenta filtrada**. Tocá la cruz de ese filtro para quitar solo la cuenta.
   </Step>
   <Step title="Abrí el detalle">
-    En **Evento**, buscá la acción y quién la hizo. Revisá la **Fecha y hora** y tocá la acción. Con **Cerrar** o la tecla **Escape** volvés a la misma fila sin perder los filtros. Para ver eventos anteriores, tocá **Cargar más**.
+    Cada columna muestra un dato: **Evento**, **Sobre**, **Quién**, **Motivo** y **Fecha y hora**. Tocá la acción para ver el resto. Con **Cerrar** o la tecla **Escape** volvés a la misma fila sin perder los filtros. La lista muestra 10 eventos por página. Para ver los anteriores usá **Página siguiente**, al pie. En el celular, tocá **Cargar más**.
   </Step>
 </Steps>
 
@@ -71,15 +71,15 @@ Los ingresos correctos y fallidos no muestran dirección IP ni motivo administra
 - **Nada coincide con los filtros**. Ampliá el período o quitá filtros.
 - **No hay movimientos para mostrar**. Todavía no pasó nada en ese período.
 
-Si alcanzás el límite de consultas al buscar eventos anteriores, **Cargar más** desaparece mientras se muestra el error. Cuando termine la cuenta, tocá **Reintentar**. Una vez recuperada la lista, podés volver a pedir eventos anteriores.
+Si alcanzás el límite de consultas al buscar eventos anteriores, el paginado desaparece mientras se muestra el error. Cuando termine la cuenta, tocá **Reintentar**. Una vez recuperada la lista, podés volver a pedir eventos anteriores.
 
 <Frame caption="Durante la espera, la tabla muestra el tiempo restante.">
-  <img src="/manual/plataforma/img/auditoria-espera.jpg" alt="Auditoría con el botón Reintentar en espera y sin la opción Cargar más." />
+  <img src="/manual/plataforma/img/auditoria-espera.jpg" alt="Auditoría con el botón Reintentar en espera y sin el paginado." />
 </Frame>
 
 ## Para probar
 
-Elegí un período con más de una tanda de eventos. Simulá un límite al tocar **Cargar más**. Verificá que la opción desaparezca, que **Reintentar** respete la espera y que no haya una consulta automática. Tocá **Reintentar** y después **Cargar más**. Comprobá que se mantenga el período y se agreguen los eventos anteriores sin duplicados.
+Elegí un período con más de 10 eventos. En la computadora, comprobá que **Quién** y **Motivo** tengan su columna y que el pie diga **1–10** y **Página 1**. Pasá a la página siguiente y volvé: tienen que estar los mismos eventos. Simulá un límite al pasar de página. Verificá que el paginado desaparezca, que **Reintentar** respete la espera y que no haya una consulta automática. Tocá **Reintentar** y después **Página siguiente**. Comprobá que se mantenga el período y aparezcan los eventos anteriores sin duplicados.
 
 Con un operador que tenga **Administrar cuentas** y **Ver la auditoría**, suspendé y reactivá una cuenta de prueba. Usá los motivos «Ensayo de suspensión» y «Ensayo de regreso». En **Auditoría**, elegí **Cuentas** y **Hoy**. Deben aparecer ambas filas con tu nombre. Abrí cada evento y verificá la cuenta afectada y el motivo correspondiente. Buscá «regreso» y comprobá que de esas dos filas solo quede la reactivación.
 

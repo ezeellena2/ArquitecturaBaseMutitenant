@@ -43,7 +43,9 @@ public static partial class HelpdeskModule
             services.AddScoped<HelpdeskReplyBuilder>();
             services.AddScoped<IReadCapabilitySource, HelpdeskReadSource>();
             services.AddScoped<IReadCapabilitySource, PlatformHelpdeskReadSource>();
+            services.AddScoped<IReadCapabilitySource, PlatformHelpdeskSettingsReadSource>();
             services.AddScoped<IAssistantActionSource, HelpdeskActionSource>();
+            services.AddScoped<IAssistantActionSource, PlatformHelpdeskSettingsActionSource>();
             services.AddSingleton<IAssistantScreenSource, HelpdeskScreenSource>();
         }
         if (!configured)

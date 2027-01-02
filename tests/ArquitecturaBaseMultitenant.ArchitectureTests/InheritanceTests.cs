@@ -14,7 +14,8 @@ public sealed class InheritanceTests
 {
     private const string FileName = "BaseClasses.txt";
     private const int MaxDepth = 2;
-    private const int BaseClassCeiling = 56;
+    // Excepción de E4 (02/01/2027): tres más, las de las tablas mellizas de propuestas y reportes de Plataforma y sus rutas.
+    private const int BaseClassCeiling = 59;
 
     private static readonly Type[] SourceTypes =
     [

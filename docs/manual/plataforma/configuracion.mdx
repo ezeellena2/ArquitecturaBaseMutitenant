@@ -24,7 +24,7 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 
 <Steps>
   <Step title="Elegí una sección">
-    En la computadora usá la barra de secciones. En el celular abrí el selector o usá las flechas. Podés pasar de **Registro** a **Contacto** y volver sin perder lo escrito.
+    En la computadora usá las solapas de arriba. La sección donde estás lleva un contorno. En el celular abrí el selector o usá las flechas. Podés pasar de **Registro** a **Contacto** y volver sin perder lo escrito.
   </Step>
   <Step title="Revisá los valores">
     Consultá los rangos con el ícono de información. En **Correos**, mirá el ejemplo **Así llega** mientras editás el nombre o el remitente. La vista previa no envía correos.
@@ -45,13 +45,19 @@ Con **Ver la configuración** podés consultar los valores en **Solo lectura**. 
 
 Entrá en **Plataforma → Configuración → Integraciones → Conexión con Jira**. Necesitás **Cambiar la configuración** para ver este bloque, incluso la primera vez. La conexión pertenece a Plataforma. Soporte la usa para enviar y consultar pedidos con una cuenta técnica independiente de la tuya.
 
-1. En **Sin configurar**, tocá **Configurar conexión**. Ingresá la dirección del sitio de Jira Cloud, por ejemplo `https://equipo.atlassian.net`, sin la ruta de un proyecto. Completá el correo de la cuenta técnica y la clave de API. Para una cuenta de servicio de Atlassian, usá su correo completo y una clave con los permisos necesarios. Ingresá siempre la dirección del sitio, incluso si la cuenta usa la pasarela de Atlassian.
+1. En **Sin configurar**, tocá **Configurar conexión**. Ingresá la dirección del sitio de Jira Cloud, por ejemplo `https://equipo.atlassian.net`, sin la ruta de un proyecto. Completá el correo de la cuenta técnica y la clave de API. Para una cuenta de servicio de Atlassian, usá su correo completo, que termina en `@serviceaccount.atlassian.com`, y una clave con los permisos necesarios. Lo encontrás en `admin.atlassian.com`, en **Directorio → Cuentas de servicio**. Ingresá siempre la dirección del sitio, incluso si la cuenta usa la pasarela de Atlassian.
 2. Tocá **Probar conexión**. La prueba verifica la identidad de la cuenta sin leer ni crear pedidos. Si Soporte ya tiene su proyecto configurado, también muestra si la cuenta puede ver y crear pedidos, comentar y cambiar el estado. Cuando falta un permiso podés guardar igual, pero Soporte no va a poder hacer esa parte. Si dice que no se pudieron comprobar, revisá que la cuenta tenga acceso al proyecto de Soporte y que la clave permita leerlo. Si aparece **Confirmá que sos vos**, usá tu segundo factor. También puede pedírtelo al guardar.
 3. Cuando veas **Prueba correcta**, revisá el sitio y la cuenta. Escribí el **Motivo** y tocá **Revisar y guardar**. Se registra quién hizo el cambio, cuándo y por qué. Los demás ajustes de la pantalla se guardan por separado.
 4. Comprobá que diga **Conectada**. Podés volver a probar el acceso sin ingresar la clave. Para cambiarla, tocá **Renovar clave**, ingresá la nueva y el motivo, probala y confirmá el cambio. La anterior se mantiene hasta que guardes.
 
 <Frame caption="La clave se ingresa solo para probar la conexión y nunca vuelve a mostrarse.">
-  <img src="/manual/plataforma/img/jira-alta.jpg" alt="Alta de la cuenta técnica de Jira con el sitio, el correo y el campo de clave vacío." />
+  <img src="/manual/plataforma/img/jira-alta.jpg" alt="Alta de la cuenta técnica de Jira con el sitio, el correo, la ayuda sobre las cuentas de servicio y el campo de clave vacío." />
+</Frame>
+
+Si debajo del correo aparece **Esa clave es de una cuenta de servicio**, cargaste la clave de una cuenta de servicio con otro correo. Cambiá el correo por el de esa cuenta, volvé a ingresar la clave y probá otra vez. Al renovar la clave, el aviso aparece debajo de la clave nueva, porque la cuenta no se puede cambiar.
+
+<Frame caption="El aviso aparece antes de consultar a Jira. El sitio se conserva y la clave se vuelve a ingresar.">
+  <img src="/manual/plataforma/img/jira-correo.jpg" alt="Alta de Jira con el correo marcado en rojo y el aviso de que la clave es de una cuenta de servicio." />
 </Frame>
 
 Si al lado de un permiso dice **falta**, pedile a quien administra Jira que lo habilite para la cuenta técnica en el proyecto de Soporte y volvé a probar. Cuando la conexión ya está guardada, los permisos se ven debajo de su estado después de cada prueba. La prueba informa lo que puede hacer la cuenta. Al crear la clave, habilitá también lectura y escritura de Jira, porque una clave de solo lectura puede verse bien acá y fallar al crear un pedido.
@@ -175,13 +181,15 @@ Para verificar la clave guardada, tocá **Probar conexión**. Para cambiarla, el
 
 ## Para probar
 
+En la computadora, abrí **Administración**. Comprobá que haya tres grupos, **Seguimiento**, **Configuración** y **Módulos**, y que **General** abra esta pantalla. Tocá **Límites** y volvé a **Registro**: el contorno tiene que pasar a la solapa que elegiste.
+
 En una instalación de prueba con OpenRouter simulado, hacé el alta en computadora y celular. Con **Ver la configuración** solamente, la conexión debe quedar oculta. Con **Cambiar la configuración**, cancelá la verificación de identidad y comprobá que no se guarde nada. Completá el alta con una clave ficticia. Deben verse el estado y las fechas sin revelar la clave ni modificar Jira.
 
 Durante una renovación, completá el motivo y probá la clave. Intentá salir y elegí seguir editando. Comprobá que se pida otra prueba. Tocá **Descartar cambios** y volvé a entrar en **Renovar clave**. Los dos campos deben estar vacíos.
 
 Simulá un rechazo al renovar y comprobá que se conserve la conexión anterior. Hacé vencer una prueba antes de guardar y verificá que se pida volver a leer la configuración. Al cambiar de cuenta o perder el permiso, el borrador debe desaparecer.
 
-En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Con una cuenta de servicio, simulá primero un sitio sin identificador de nube válido. La prueba debe fallar antes de enviar la clave. Repetí con el identificador correcto y verificá que la consulta de identidad se dirija solo a la nube de ese sitio. Probá también una conexión anterior con su dirección habitual. Con el proyecto de Soporte configurado, simulá los cuatro permisos concedidos, uno denegado y una respuesta incompleta. Deben verse los cuatro permitidos, el que falta o el aviso de que no se pudieron comprobar, y en los tres casos se puede guardar. Tocá **Volver a editar** y comprobá que los permisos desaparezcan hasta la próxima prueba. Simulá que la cuenta no tiene acceso al proyecto. Debe pedir que revises ese acceso y la clave. Con la conexión guardada y permisos a la vista, hacé fallar otra prueba y verificá que los anteriores ya no se muestren. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
+En una instalación de prueba con Jira simulado, comprobá que **Integraciones** esté disponible con **Cambiar la configuración**, aunque todavía no haya un sitio y Soporte esté desactivado. Con **Ver la configuración**, el bloque de Jira debe quedar oculto. Usá datos ficticios para probar el acceso y verificá que no se creen pedidos. Ingresá una clave ficticia que empiece con `ATSTT` y un correo de otra cuenta. El aviso debe aparecer debajo del correo, sin consultar a Jira. Con una cuenta de servicio, simulá primero un sitio sin identificador de nube válido. La prueba debe fallar antes de enviar la clave. Repetí con el identificador correcto y verificá que la consulta de identidad se dirija solo a la nube de ese sitio. Probá también una conexión anterior con su dirección habitual. Con el proyecto de Soporte configurado, simulá los cuatro permisos concedidos, uno denegado y una respuesta incompleta. Deben verse los cuatro permitidos, el que falta o el aviso de que no se pudieron comprobar, y en los tres casos se puede guardar. Tocá **Volver a editar** y comprobá que los permisos desaparezcan hasta la próxima prueba. Simulá que la cuenta no tiene acceso al proyecto. Debe pedir que revises ese acceso y la clave. Con la conexión guardada y permisos a la vista, hacé fallar otra prueba y verificá que los anteriores ya no se muestren. Cancelá la verificación de identidad y comprobá que nada se haya guardado.
 
 Simulá un rechazo en el alta. Verificá que aparezca **Revisar conexión** sin **Volver a probar**. Ingresá otra clave ficticia, probala, completá el alta con un motivo y recargá la página. Buscá **Conectada**, la fecha de la prueba y el último cambio. Comprobá que la clave no aparezca.
 

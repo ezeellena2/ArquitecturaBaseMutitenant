@@ -6,6 +6,8 @@ Para apagar Soporte en una organización, usá la configuración de módulos. Pa
 
 Apagá las altas y comprobá las entregas pendientes, incluidas las de resultado incierto. Si hay datos, conservá las tablas y coordiná su retención. Las migraciones y el historial de versiones quedan en el repositorio. Ningún código de una versión anterior debe intentar consumir un turno nuevo. La migración inversa rechaza el retiro con datos o turnos activos.
 
+La migración `PlatformOperatorHelpdeskPermissions` dejó `platform.helpdesk.read` y `platform.helpdesk.manage` en las asignaciones de quienes administran operadores, y su `Down` los conserva. La migración de retiro quita solo esos dos códigos y se niega si alguna asignación quedaría vacía, como en [el Asistente](quitar-asistente.md#permisos-persistidos-y-aprovisionamiento).
+
 ## Desconectar la entrada
 
 1. Deshabilitá el módulo en la organización de prueba. Comprobá que la otra conserve sus permisos. Con `Helpdesk:CustomerLabel` se puede instalar Soporte sin URL previa. Los envíos quedan pendientes hasta configurar Jira. El secreto de la señal se controla aparte.

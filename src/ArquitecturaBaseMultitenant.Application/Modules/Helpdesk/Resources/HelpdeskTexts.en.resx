@@ -198,4 +198,27 @@ Photos · {4}</value></data>
   <data name="Proposal.Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="Proposal.No" xml:space="preserve"><value>No</value></data>
   <data name="Proposal.Similar" xml:space="preserve"><value>There are similar open requests. Review them before sending yours.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Read.platform_helpdesk_settings@1.CatalogDescription" xml:space="preserve"><value>Shows the current Support limits.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Description" xml:space="preserve"><value>Checks the Support limits that apply to every organization, with their version. It does not include the classification budgets.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Prompt" xml:space="preserve"><value>Current Support limits in the units shown on screen.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Subject" xml:space="preserve"><value>the Support settings</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Example" xml:space="preserve"><value>How many requests can each person send per hour?</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Name" xml:space="preserve"><value>Change Support limits</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Description" xml:space="preserve"><value>Prepares a change to the Support limits for every organization. The target is "Support settings". Send only the limits they asked to change. The person reviews them on screen, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Example" xml:space="preserve"><value>Raise Support requests per hour to 20</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Area" xml:space="preserve"><value>Support</value></data>
+  <data name="Action.helpdesk.settings.edit@1.CatalogDescription" xml:space="preserve"><value>Prepares a change to the Support limits.</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Effect" xml:space="preserve"><value>Applies to every organization once saved.</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Target" xml:space="preserve"><value>Support settings</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.requestsPerHour" xml:space="preserve"><value>Requests per hour</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.dailyIncidentLimit" xml:space="preserve"><value>Incidents per day</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.maxCaptures" xml:space="preserve"><value>Screenshots per request</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.maxCaptureMegabytes" xml:space="preserve"><value>Size per screenshot (MB)</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.videoMaxMegabytes" xml:space="preserve"><value>Maximum size per video (MiB)</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.videoMaxMinutes" xml:space="preserve"><value>Maximum video length (minutes)</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.videoGrantsPerHour" xml:space="preserve"><value>Video upload grants per hour</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.confirmationDays" xml:space="preserve"><value>Days to wait for confirmation</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.closedRetentionDays" xml:space="preserve"><value>Days a closed request is kept</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.inactiveRetentionDays" xml:space="preserve"><value>Days an unchanged request is kept</value></data>
 </root>

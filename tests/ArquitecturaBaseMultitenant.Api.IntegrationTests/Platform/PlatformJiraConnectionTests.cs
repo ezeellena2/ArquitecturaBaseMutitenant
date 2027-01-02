@@ -94,6 +94,38 @@ public sealed partial class PlatformJiraConnectionTests
     }
 
     [Fact]
+    public async Task A_service_account_key_with_another_email_is_explained_without_contacting_Jira()
+    {
+        const string key = "ATSTT-ficticia-de-prueba";
+        await using var database = new ApiFactory();
+        await database.InitializeAsync();
+        var jira = new Jira();
+        await using var host = jira.Start(database);
+        using var manager = Client(host);
+        await OperatorAsync(host, manager);
+        await ExplainedAsync(new { version = 0, site = Site, email = Email, apiKey = key });
+        Assert.Empty(jira.Calls);
+
+        // Al renovar, la cuenta guardada tampoco admite esa clave.
+        var version = await SaveAsync(manager, 0, SuccessfulTest(await TestAsync(manager, Initial)));
+        await ExplainedAsync(new { version, apiKey = key });
+        Assert.Equal(First, Assert.Single(jira.Calls));
+        Assert.Equal(version, await CurrentVersionAsync(manager));
+
+        async Task ExplainedAsync(object candidate)
+        {
+            using var response = await PlatformJourney.PostAsync(manager, Path + "/test", candidate, Ct);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var problem = JsonDocument.Parse(body);
+            Assert.Equal("Settings.Jira.ServiceAccountEmailRequired", problem.RootElement.GetProperty("code").GetString());
+            var message = Assert.Single(problem.RootElement.GetProperty("errors").GetProperty("email").EnumerateArray()).GetString();
+            Assert.Contains("@serviceaccount.atlassian.com", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("ATSTT", body, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task A_successful_probe_does_not_grant_another_authorized_operator_the_right_to_save_it()
     {
         await using var database = new ApiFactory();

@@ -98,7 +98,7 @@ internal sealed class AssistantProposalConfirmationWriter(IAssistantProposalRepo
 
     // La revisión previa a la transacción solo identifica qué bloquear. Bajo esos bloqueos se vuelve a autorizar y a
     // contrastar el sello antes de marcar, también si la UoW reintenta la operación.
-    private async Task<bool> CheckWriteAsync(AssistantProposal proposal, AssistantActionReview review, uint version, CancellationToken ct)
+    private async Task<bool> CheckWriteAsync(AssistantProposalBase proposal, AssistantActionReview review, uint version, CancellationToken ct)
     {
         var guards = writeGuards.Where(guard => guard.ActionKey == proposal.ActionKey).ToArray();
         if (!review.RequiresWriteGuard) return guards.Length == 0;
@@ -112,7 +112,7 @@ internal sealed class AssistantProposalConfirmationWriter(IAssistantProposalRepo
             && review.References.Count == verified.References.Count && review.References.ToHashSet().SetEquals(verified.References);
     }
 
-    private static Error? Closed(AssistantProposal proposal) => proposal.State switch
+    private static Error? Closed(AssistantProposalBase proposal) => proposal.State switch
     {
         AssistantProposalStatus.Applied => AssistantErrors.ProposalAlreadyApplied(proposal.AppliedLocation),
         AssistantProposalStatus.Replaced => AssistantErrors.ProposalUnavailable("replaced", null),

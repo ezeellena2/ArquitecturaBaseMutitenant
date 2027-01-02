@@ -45,33 +45,45 @@ internal sealed class HelpdeskRequestQueryService(HelpdeskAccessGuard access, IH
             return summary with { Title = Title(summary, scope, current.Value.Policy, PrivateTitle), RequestedBy = null };
         });
 
+    // La entrega a Jira escribe varias veces el pedido mientras la persona lo abre. Cada vuelta autoriza desde cero.
+    private const int DetailAttempts = 5;
+
     public Task<Result<HelpdeskRequestDetailResponse>> GetAsync(Guid id, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskRequestDetailResponse>(logger, clock, "HelpdeskGet", async () =>
         {
-            var member = await access.CheckMemberAsync(ct);
-            if (member.IsFailure) return member.Error;
-            if (await reader.FindScopeAsync(id, ct, member.Value) is not { Scope: var scope } row
-                || !member.Value.Policy.CanRead(scope, row.Participates))
-                return HelpdeskRequestErrors.NotFound;
-            if (await reader.FindDetailAsync(id, scope, ct) is not { } detail) return HelpdeskRequestErrors.NotFound;
-
-            string? author = null;
-            if (member.Value.CanReadAll && scope.AuthorId is { } authorId)
-                author = (await names.FindAsync([authorId], ct)).GetValueOrDefault(authorId);
-
-            var days = scope.Status == HelpdeskRequestStatus.Resolved
-                ? (await settings.FindAsync(ct))?.ConfirmationDays ?? HelpdeskSettingsLimits.DefaultConfirmationDays
-                : HelpdeskSettingsLimits.DefaultConfirmationDays;
-            var authorActive = await access.AuthorActiveAsync(scope, member.Value, ct);
-            var state = await reader.ConversationAsync(id, member.Value, ct);
-            var current = await access.CheckMemberAsync(ct);
-            if (current.IsFailure) return current.Error;
-            if (!current.Value.SamePeriod(member.Value) || state?.Scope != scope
-                || !current.Value.Policy.CanRead(scope, state.Participates) || state.Version != detail.Version) return HelpdeskRequestErrors.NotFound;
-            var visible = detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
-            return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive,
-                options.Value.JoinWritesEnabled);
+            for (var attempt = 0; attempt < DetailAttempts; attempt++)
+                if (await ReadDetailAsync(id, ct) is { } settled) return settled;
+            return HelpdeskRequestErrors.NotFound;
         });
+
+    /// <summary>Nulo si el pedido cambió entre las dos lecturas. No dice nada del acceso, que se decide al volver a leer.</summary>
+    private async Task<Result<HelpdeskRequestDetailResponse>?> ReadDetailAsync(Guid id, CancellationToken ct)
+    {
+        var member = await access.CheckMemberAsync(ct);
+        if (member.IsFailure) return Result.Failure<HelpdeskRequestDetailResponse>(member.Error);
+        if (await reader.FindScopeAsync(id, ct, member.Value) is not { Scope: var scope } row
+            || !member.Value.Policy.CanRead(scope, row.Participates))
+            return Result.Failure<HelpdeskRequestDetailResponse>(HelpdeskRequestErrors.NotFound);
+        if (await reader.FindDetailAsync(id, scope, ct) is not { } detail) return null;
+
+        string? author = null;
+        if (member.Value.CanReadAll && scope.AuthorId is { } authorId)
+            author = (await names.FindAsync([authorId], ct)).GetValueOrDefault(authorId);
+
+        var days = scope.Status == HelpdeskRequestStatus.Resolved
+            ? (await settings.FindAsync(ct))?.ConfirmationDays ?? HelpdeskSettingsLimits.DefaultConfirmationDays
+            : HelpdeskSettingsLimits.DefaultConfirmationDays;
+        var authorActive = await access.AuthorActiveAsync(scope, member.Value, ct);
+        var state = await reader.ConversationAsync(id, member.Value, ct);
+        var current = await access.CheckMemberAsync(ct);
+        if (current.IsFailure) return Result.Failure<HelpdeskRequestDetailResponse>(current.Error);
+        if (!current.Value.SamePeriod(member.Value) || state is null || !current.Value.Policy.CanRead(state.Scope, state.Participates))
+            return Result.Failure<HelpdeskRequestDetailResponse>(HelpdeskRequestErrors.NotFound);
+        if (state.Scope != scope || state.Version != detail.Version) return null;
+        var visible = detail with { Request = detail.Request with { RequestedBy = current.Value.CanReadAll ? author : null } };
+        return state.Present(visible, current.Value, clock.GetUtcNow().UtcDateTime, days, authorActive,
+            options.Value.JoinWritesEnabled);
+    }
 
     public Task<Result<HelpdeskCreatedResponse>> GetOwnReceiptAsync(Guid id, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskCreatedResponse>(logger, clock, "HelpdeskOwnReceipt", async () =>

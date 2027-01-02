@@ -84,9 +84,11 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
     public async Task A_lost_acknowledgement_is_reconciled_from_storage_without_reposting_or_creating_a_support_reply(bool interrupted)
     {
         var jira = new HelpdeskDeliveryTests.LocalClient();
+        var notices = new HelpdeskNoticeRecorder();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = jira.Attach(installed);
-        using var replica = jira.Attach(installed);
+        using var recorded = notices.Attach(installed);
+        using var host = jira.Attach(recorded);
+        using var replica = jira.Attach(recorded);
         using var client = Client(host);
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Acuse de respuesta");
@@ -104,6 +106,7 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         var uncertain = await OnlyMessageAsync(replica.Services, tenant, request.Id);
         Assert.Equal(HelpdeskDeliveryState.Uncertain, uncertain.DeliveryState);
         Assert.Null(uncertain.CommentId);
+        var before = notices.Count(request.Id, owner.UserId);
         if (interrupted)
         {
             jira.Inaccessible = true;
@@ -112,6 +115,8 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
             var reader = scope.ServiceProvider.GetRequiredService<IHelpdeskInboxRepository>();
             Assert.Equal(HelpdeskDeliveryState.Stopped, (await reader.ReadRequestAsync(request.Id, Ct))!.DeliveryState);
             Assert.Equal(HelpdeskDeliveryState.Uncertain, (await OnlyMessageAsync(replica.Services, tenant, request.Id)).DeliveryState);
+            // El freno también se avisa. Desde acá se cuenta solo la entrega.
+            before = notices.Count(request.Id, owner.UserId);
             jira.Inaccessible = false;
             using var refresh = new HttpRequestMessage(HttpMethod.Post, $"/api/organization/helpdesk/requests/{request.Id}/refresh");
             refresh.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
@@ -123,6 +128,8 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         var reconciled = await OnlyMessageAsync(host.Services, tenant, request.Id);
         Assert.Equal(HelpdeskDeliveryState.Delivered, reconciled.DeliveryState);
         Assert.Equal("901", reconciled.CommentId);
+        // Sin este aviso la respuesta sigue como pendiente en la ficha abierta y no se puede escribir otra.
+        Assert.Equal(before + 1, notices.Count(request.Id, owner.UserId));
         await DeliverAsync(host.Services);
 
         var saved = await OnlyMessageAsync(replica.Services, tenant, request.Id);
@@ -138,6 +145,52 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         async Task DeliverAsync(IServiceProvider provider)
         {
             await using var scope = OpenScope(provider, tenant);
+            foreach (var step in scope.ServiceProvider.GetServices<IHelpdeskSyncStep>())
+                Assert.True((await step.ExecuteAsync(request.Id, Ct)).IsSuccess);
+        }
+    }
+
+    [Theory]
+    [InlineData(HelpdeskVisibility.Shared)]
+    [InlineData(HelpdeskVisibility.Private)]
+    public async Task A_confirmed_reply_is_announced_once_to_everyone_who_can_see_the_request(HelpdeskVisibility visibility)
+    {
+        var jira = new HelpdeskDeliveryTests.LocalClient();
+        var notices = new HelpdeskNoticeRecorder();
+        using var installed = HelpdeskTestHost.Installed(factory);
+        using var recorded = notices.Attach(installed);
+        using var host = jira.Attach(recorded);
+        using var client = Client(host);
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Respuesta a la vista");
+        var author = await MemberAsync("Lucía");
+        var follower = await MemberAsync("Bruno");
+        var outsider = await MemberAsync("Carla");
+        var request = await SeedAsync(host.Services, tenant, author, withReply: true, visibility,
+            visibility == HelpdeskVisibility.Shared ? follower : null);
+        var pending = await OnlyMessageAsync(host.Services, tenant, request.Id);
+        jira.ExpectReply(tenant, request.Id, pending.Id, ReplyText, () => Task.CompletedTask);
+        await DeliverAsync();
+        Assert.Equal(HelpdeskDeliveryState.Uncertain, (await OnlyMessageAsync(host.Services, tenant, request.Id)).DeliveryState);
+        Guid[] people = [author, owner.UserId, follower, outsider];
+        var before = people.Select(user => notices.Count(request.Id, user)).ToArray();
+
+        await DeliverAsync();
+
+        Assert.Equal(HelpdeskDeliveryState.Delivered, (await OnlyMessageAsync(host.Services, tenant, request.Id)).DeliveryState);
+        Assert.Equal([1, 1, visibility == HelpdeskVisibility.Shared ? 1 : 0, 0],
+            people.Select((user, index) => notices.Count(request.Id, user) - before[index]));
+
+        async Task<Guid> MemberAsync(string name)
+        {
+            var member = await OrganizationJourney.AddNamedMemberAsync(factory, tenant, name, Ct);
+            await using var scope = OpenScope(host.Services, tenant);
+            return (await scope.ServiceProvider.GetRequiredService<IMemberReader>().FindUserIdAsync(member, Ct))!.Value;
+        }
+
+        async Task DeliverAsync()
+        {
+            await using var scope = OpenScope(host.Services, tenant);
             foreach (var step in scope.ServiceProvider.GetServices<IHelpdeskSyncStep>())
                 Assert.True((await step.ExecuteAsync(request.Id, Ct)).IsSuccess);
         }
@@ -160,20 +213,24 @@ public sealed class HelpdeskConversationDeliveryTests(ApiFactory factory)
         return member!.PeriodId!.Value;
     }
 
-    private static async Task<HelpdeskRequest> SeedAsync(IServiceProvider provider, Guid tenant, Guid user, bool withReply)
+    private static async Task<HelpdeskRequest> SeedAsync(IServiceProvider provider, Guid tenant, Guid user, bool withReply,
+        HelpdeskVisibility visibility = HelpdeskVisibility.Private, Guid? follower = null)
     {
         var period = await PeriodAsync(provider, tenant, user);
+        var followerPeriod = follower is { } joined ? await PeriodAsync(provider, tenant, joined) : Guid.Empty;
         await using var scope = OpenScope(provider, tenant);
         var services = scope.ServiceProvider;
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime;
         var request = HelpdeskRequest.Create(user, period, HelpdeskRequestOrigin.Web, HelpdeskRequestType.Problem,
-            "Pedido reservado", "Detalle privado", HelpdeskVisibility.Private, now).Value;
+            "Pedido reservado", "Detalle privado", visibility, now).Value;
         Assert.True(request.LinkTicket("4123516", "SOP-216", now));
         Assert.True(request.ApplyStatus(HelpdeskRequestStatus.InProgress, now));
         var unit = services.GetRequiredService<IUnitOfWork>();
         var saved = await unit.ExecuteInTransactionAsync(_ =>
         {
             services.GetRequiredService<IHelpdeskRequestRepository>().Add(request, HelpdeskParticipant.ForAuthor(request));
+            if (follower is { } other)
+                services.GetRequiredService<ApplicationDbContext>().Add(HelpdeskParticipant.ForFollower(request, other, followerPeriod));
             if (withReply)
                 services.GetRequiredService<ApplicationDbContext>().Add(HelpdeskMessage.Reply(request, user, period, ReplyText, now).Value);
             return Task.FromResult(Result.Success());

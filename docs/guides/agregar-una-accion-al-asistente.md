@@ -46,7 +46,7 @@ flowchart TD
    - **Un consentimiento** es `Consent`: llega sin tildar.
    - **Una lista de filas,** como los casos o las preguntas frecuentes, es `Items`: tiene un solo nivel, un tope de filas y una clave por fila. Al editar, suma, quita o cambia una fila por su clave.
    - **No declares** claves, conexiones, URL ni campos de tenant o de usuario. No existen como tipo, y el test los rechaza por nombre.
-   - **Tampoco son acciones** los métodos de ingreso, la baja de una cuenta, aceptar una invitación o un documento legal, ni lo que pide una prueba reciente o un segundo factor.
+   - **Tampoco son acciones** los métodos de ingreso, la baja de una cuenta, aceptar una invitación o un documento legal, ni lo que pide una prueba reciente o un segundo factor, salvo un cambio de Plataforma [preparado para su pantalla](#si-es-de-plataforma).
 3. **Resolvé y validá sin guardar.**
    - **`ListChoicesAsync`:** solo para un `Choice` o un `Choices` (un rol, un formulario, un catálogo), con su reader, 20 por página y solo lo que quien pide puede dar.
    - **`ResolveAsync`:** convierte cada texto o referencia en un id.
@@ -123,6 +123,18 @@ Una acción con `ConfirmIn = Chat` que admite WhatsApp también la tiene que pod
 3. El servicio llama a `IDurableIdempotencyWriter.BindReceipt` dentro de su transacción, y un `IDurableIdempotencyContributor` rearma el comprobante después de volver a autorizar. Solo lleva identificadores.
 
 `CapabilityDeclarationTests` falla si falta el escritor. Sumá la acción a `AssistantActionContractTests.ButtonActions`: la prueba la confirma en dos copias y comprueba que la aplicación la vea guardada. Copiá de `FormPersonDataActionWriter` y `FormPersonDataReplayContributor`.
+
+## Si es de Plataforma
+
+La ruta pide el segundo factor, así que el Asistente prepara y el operador confirma en su pantalla ([enmienda de la 0068](../decisions/0068-acciones-del-asistente.md#enmiendas)).
+
+1. La fuente implementa `IPlatformAssistantActionSource`, nunca `IAssistantActionSaveSource`: así ningún canal puede guardar por ella. Usá `WebOnly` en `Exposure` y `Screen` en `ConfirmIn`.
+2. No declares el motivo. Si el validador de la ruta lo exige, ignorá solo ese error al validar.
+3. El permiso de la ruta tiene que incluir el de la lista que nombra al destino (`PlatformPermissions.Includes`). Si no lo incluye, comprobalo en la fuente.
+4. Probala con `PlatformActionStage`, que trae operadores con segundo factor y el modelo simulado. La batería genérica es de las organizaciones.
+5. Anotala en la [matriz de Plataforma](../features/asistente-acciones.md#matriz-de-plataforma). Lo que excluye la 0068 sigue afuera aunque abra una pantalla.
+
+Copiá de `PlatformTenantActionSource` y `PlatformProposalEndpointTests`.
 
 ## Ejemplo: «Proveedores»
 

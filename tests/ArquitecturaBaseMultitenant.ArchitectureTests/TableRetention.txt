@@ -63,6 +63,8 @@ platform.PlatformAssistantConversations | pendiente
 platform.PlatformAssistantDurableOperations | pendiente
 platform.PlatformAssistantFileCleanups | pendiente
 platform.PlatformAssistantMessages | pendiente
+platform.PlatformAssistantProposals | purga: AssistantRetentionJob | Se borra en cascada con su mensaje cuando vence o se borra la conversación del operador.
+platform.PlatformAssistantReports | purga: AssistantRetentionJob | Se borra en cascada con su mensaje cuando vence o se borra la conversación del operador. Nunca guarda filas ni nombres.
 platform.PlatformAssistantTurns | pendiente
 platform.PlatformAssistantUsageDaily | pendiente
 platform.PlatformStoredFiles | pendiente

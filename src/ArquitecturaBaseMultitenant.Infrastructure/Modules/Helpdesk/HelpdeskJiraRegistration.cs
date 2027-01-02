@@ -49,6 +49,7 @@ internal static class HelpdeskJiraRegistration
         services.AddTransient<IHelpdeskInterventionClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
         services.AddTransient<IHelpdeskJiraOptionsClient>(provider => provider.GetRequiredService<HelpdeskPlatformJiraClient>());
         services.AddScoped<IHelpdeskJiraSelectionReader, HelpdeskJiraSelectionReader>();
+        services.AddScoped<IHelpdeskClassificationIssueReader, HelpdeskClassificationIssueReader>();
         services.AddExternalHttpClient<HelpdeskPlatformJiraClient>(ExternalHttpProfile.ProviderApi,
             client =>
             {

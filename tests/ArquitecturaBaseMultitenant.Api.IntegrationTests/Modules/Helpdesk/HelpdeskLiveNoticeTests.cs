@@ -85,6 +85,28 @@ public sealed class HelpdeskLiveNoticeTests(ApiFactory factory)
         Assert.Equal(["id", "topic"], data.RootElement.EnumerateObject().Select(property => property.Name).Order().ToArray());
     }
 
+    [Fact]
+    public async Task The_recorder_only_keeps_what_was_committed()
+    {
+        var notices = new HelpdeskNoticeRecorder();
+        using var host = notices.Attach(factory);
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var unit = services.GetRequiredService<IUnitOfWork>();
+        var outbox = services.GetRequiredService<ILiveNoticeOutbox>();
+        Guid request = Guid.CreateVersion7(), user = Guid.CreateVersion7();
+        Assert.True((await AnnounceAsync(HelpdeskRequestErrors.NotFound)).IsFailure);
+        Assert.Equal(0, notices.Count(request, user));
+        Assert.True((await AnnounceAsync(Result.Success())).IsSuccess);
+        Assert.Equal(1, notices.Count(request, user));
+
+        Task<Result> AnnounceAsync(Result outcome) => unit.ExecuteInTransactionAsync(_ =>
+        {
+            outbox.Add(LiveNoticeAddress.User(user), new LiveNotice(LiveNoticeKind.Helpdesk, request));
+            return Task.FromResult(outcome);
+        }, CommitPolicy.OnSuccess, Ct);
+    }
+
     private sealed class Outbox : ILiveNoticeOutbox
     {
         public List<LiveNoticeDelivery> Deliveries { get; } = [];

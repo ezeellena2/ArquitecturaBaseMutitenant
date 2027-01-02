@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Decide si dos propuestas apuntan al mismo destino resuelto, sin fiarse de una instrucción del modelo.</summary>
 internal static class AssistantProposalCorrectionPolicy
 {
-    internal static bool Corrects(AssistantProposal previous, AssistantActionResolution next)
+    internal static bool Corrects(AssistantProposalBase previous, AssistantActionResolution next)
     {
         if (previous.ActionKey != next.Action.Key || previous.TargetId != next.TargetId) return false;
         var stored = AssistantTurnJson.Restore<AssistantProposalValues>(previous.Values);

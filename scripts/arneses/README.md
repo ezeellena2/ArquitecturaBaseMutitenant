@@ -206,6 +206,8 @@ La [prueba con repositorios ficticios](coordinador/ticket.test.mjs) cubre las do
 
 ## Turnos de pruebas
 
+**Optativa desde el 02/01/2027, por decisión del dueño.** Las pruebas corren directo. Donde otra guía pida turno, manda esta línea. Sirve si la PC está muy cargada o si dos corridas necesitan los mismos puertos. Una prueba que falla por tiempo se repite sola antes de tocar el código.
+
 Ejecutá desde el back principal con Node 24 del proyecto. Pasá un paso por llamada. El carril reconoce el comando y comparte los turnos entre chats mediante SQLite local de Node en `.local/copias/`. No guarda los argumentos del comando.
 
 ```powershell
@@ -236,7 +238,7 @@ Se necesitan perfiles distintos y copias independientes, incluidos los repos her
 
 `node scripts/arneses/reglas/indice.mjs` solo comprueba formato. Toma una pesada normal y permite un recorrido en otro entorno. Para registrar la salida, redirigila por fuera de las comillas de la orden y conservá su código de salida. Mientras esperás, avanzá con otra tarea independiente sin editar los archivos en prueba.
 
-Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas, salvo los pasos rápidos entre sí o junto a una captura. Los rápidos se reparten los núcleos con `VITEST_MAX_WORKERS`. Para una captura propia con datos simulados y un puerto libre usá `--tipo visual "node mi-captura.mjs"`. La fila rechaza esa opción en compilaciones, pruebas, recorridos y capturas de puerto fijo. Quien prepara el script debe comprobar que solo capture. El back y el front hermanos de una copia solo se excluyen con un recorrido o una corrida exclusiva, que pueden usar los dos. Quien espera a su propia copia no les quita el lugar a las demás. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar. **`scripts/tocado.mjs` va siempre por la fila, con `--dir <tu copia>`:** corrido directo desde una copia clonada de GitHub arma una fila propia y se junta con las compilaciones de los otros chats.
+Los turnos que usan la misma copia se excluyen aunque sean de categorías distintas, salvo los pasos rápidos entre sí o junto a una captura. Los rápidos se reparten los núcleos con `VITEST_MAX_WORKERS`. Para una captura propia con datos simulados y un puerto libre usá `--tipo visual "node mi-captura.mjs"`. La fila rechaza esa opción en compilaciones, pruebas, recorridos y capturas de puerto fijo. Quien prepara el script debe comprobar que solo capture. El back y el front hermanos de una copia solo se excluyen con un recorrido o una corrida exclusiva, que pueden usar los dos. Quien espera a su propia copia no les quita el lugar a las demás. Mantené las reservas de archivos y no uses los puertos de otra sesión. El análisis de código y la edición de documentos no piden turno. `ticket.mjs` ya lo solicita para verificar.
 
 El orden es el de llegada para cada recurso. Usá `fila --prioridad alta` para un bloqueo puntual. A los dos minutos, un turno normal obtiene la misma prioridad y conserva su orden original. `--espera-ms 600000` permite limitar la espera a diez minutos. Por defecto son tres horas para la consola y diez minutos para un ticket. El vencimiento solo retira al que espera. Si un proceso termina, el próximo solicitante recupera su lugar una vez que también terminó el hijo registrado.
 

@@ -80,10 +80,14 @@ internal sealed partial class JiraTicketClient
         var path = $"{IssuePath}/{jiraId}/transitions";
         var page = await GetAsync<TransitionPage>(path, ct);
         if (page?.Transitions is not { } transitions) return new(HelpdeskTicketOutcome.Unavailable);
-        var matches = transitions.Where(t => t?.To?.StatusCategory?.Key == "indeterminate").ToArray();
-        if (matches.Length != 1 || !NumericId(matches[0].Id)) return new(HelpdeskTicketOutcome.Rejected);
-        var body = new { transition = new { id = matches[0].Id } };
+        // Un tablero puede tener varias columnas en curso, o ninguna. Alcanza con que el pedido deje de estar resuelto.
+        var match = First("indeterminate") ?? First("new");
+        if (match is null) return new(HelpdeskTicketOutcome.Rejected);
+        var body = new { transition = new { id = match.Id } };
         return (await SendJsonAsync<object>(HttpMethod.Post, path, body, HttpStatusCode.NoContent, ct)).Failure;
+
+        Transition? First(string category) =>
+            transitions.FirstOrDefault(t => t?.To?.StatusCategory?.Key == category && NumericId(t.Id));
     }
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken ct) where T : class =>

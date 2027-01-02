@@ -38,4 +38,19 @@
   <data name="Report.audit_entries@1.CatalogDescription" xml:space="preserve"><value>Counts changes by person, type or date.</value></data>
   <data name="Report.members@1.Area" xml:space="preserve"><value>Users</value></data>
   <data name="Report.members@1.CatalogDescription" xml:space="preserve"><value>Counts members by status, role, company or date joined.</value></data>
+  <data name="Report.organizations@1.Name" xml:space="preserve"><value>Organizations</value></data>
+  <data name="Report.organizations@1.Example" xml:space="preserve"><value>How many organizations signed up each month this year?</value></data>
+  <data name="Report.organizations@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Report.organizations@1.CatalogDescription" xml:space="preserve"><value>Counts organizations by status, source or creation date.</value></data>
+  <data name="Report.organizations@1.Column.status" xml:space="preserve"><value>Status</value></data>
+  <data name="Report.organizations@1.Column.source" xml:space="preserve"><value>Source</value></data>
+  <data name="Report.organizations@1.Column.created_at" xml:space="preserve"><value>Created</value></data>
+  <data name="Report.organizations@1.Column.count" xml:space="preserve"><value>Count</value></data>
+  <data name="Report.organizations@1.Value.status.PendingApproval" xml:space="preserve"><value>Awaiting approval</value></data>
+  <data name="Report.organizations@1.Value.status.Provisioning" xml:space="preserve"><value>Setup failed</value></data>
+  <data name="Report.organizations@1.Value.status.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Report.organizations@1.Value.status.Suspended" xml:space="preserve"><value>Suspended</value></data>
+  <data name="Report.organizations@1.Value.status.Closed" xml:space="preserve"><value>Closed</value></data>
+  <data name="Report.organizations@1.Value.source.SelfService" xml:space="preserve"><value>Self service</value></data>
+  <data name="Report.organizations@1.Value.source.Platform" xml:space="preserve"><value>Created by the platform</value></data>
 </root>

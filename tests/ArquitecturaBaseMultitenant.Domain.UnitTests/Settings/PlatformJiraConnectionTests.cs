@@ -23,6 +23,15 @@ public sealed class PlatformJiraConnectionTests
     public void Rejects_an_invalid_site_before_attempting_to_use_the_account(string value) =>
         Assert.Null(PlatformJiraConnection.NormalizeSite(value));
 
+    [Theory]
+    [InlineData("ATSTT-ficticia", "persona@example.test", true)]
+    [InlineData("ATSTT-ficticia", "persona@serviceaccount.atlassian.com.example.test", true)]
+    [InlineData("ATSTT-ficticia", "soporte@ServiceAccount.atlassian.com", false)]
+    [InlineData("ATATT-ficticia", "persona@example.test", false)]
+    [InlineData("otra-ATSTT", "persona@example.test", false)]
+    public void Only_a_service_account_key_requires_the_email_of_that_account(string key, string email, bool expected) =>
+        Assert.Equal(expected, PlatformJiraConnection.NeedsServiceAccount(key, Email.Create(email).Value));
+
     [Fact]
     public void Only_a_successful_test_for_the_same_account_can_replace_the_protected_key()
     {

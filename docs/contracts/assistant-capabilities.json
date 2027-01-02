@@ -1600,6 +1600,35 @@
       ]
     },
     {
+      "key": "platform_helpdesk_settings",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.settings.manage"
+      ],
+      "routes": [
+        "GET api/platform/helpdesk/settings"
+      ],
+      "screen": "platform.helpdesk.settings",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El operador requiere la vinculaci\u00F3n de Plataforma de E5."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "El operador requiere E5 y la autorizaci\u00F3n personal de P5."
+        }
+      ]
+    },
+    {
       "key": "platform_helpdesk_summary",
       "version": 1,
       "access": "platform",
@@ -2110,6 +2139,36 @@
         {
           "channel": "mcp",
           "on": true
+        }
+      ]
+    },
+    {
+      "key": "organizations",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.tenants.read"
+      ],
+      "routes": [
+        "GET api/platform/tenants/paged",
+        "GET api/platform/tenants/filter-counts"
+      ],
+      "screen": "platform.organizations",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "El operador requiere la vinculaci\u00F3n de Plataforma de E5."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "El operador requiere E5 y la autorizaci\u00F3n personal de P5."
         }
       ]
     },
@@ -2947,6 +3006,37 @@
       ]
     },
     {
+      "id": "helpdesk.settings.edit",
+      "version": 1,
+      "kind": "edit",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.settings.manage"
+      },
+      "saveRoute": "PUT api/platform/helpdesk/settings",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "platform.helpdesk.settings",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
+        }
+      ]
+    },
+    {
       "id": "missingforms.dismiss",
       "version": 1,
       "kind": "other",
@@ -3123,6 +3213,161 @@
         {
           "channel": "mcp",
           "on": true
+        }
+      ]
+    },
+    {
+      "id": "tenants.approve",
+      "version": 1,
+      "kind": "other",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.tenants.manage"
+      },
+      "saveRoute": "POST api/platform/tenants/{id}/approve",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
+        }
+      ]
+    },
+    {
+      "id": "tenants.close",
+      "version": 1,
+      "kind": "other",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.tenants.manage"
+      },
+      "saveRoute": "POST api/platform/tenants/{id}/close",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
+        }
+      ]
+    },
+    {
+      "id": "tenants.reactivate",
+      "version": 1,
+      "kind": "other",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.tenants.manage"
+      },
+      "saveRoute": "POST api/platform/tenants/{id}/reactivate",
+      "confirmation": "page",
+      "confirmIn": "screen",
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
+        }
+      ]
+    },
+    {
+      "id": "tenants.reject",
+      "version": 1,
+      "kind": "other",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.tenants.manage"
+      },
+      "saveRoute": "POST api/platform/tenants/{id}/reject",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
+        }
+      ]
+    },
+    {
+      "id": "tenants.suspend",
+      "version": 1,
+      "kind": "other",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.tenants.manage"
+      },
+      "saveRoute": "POST api/platform/tenants/{id}/suspend",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "platform.organizations.detail",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
         }
       ]
     },
