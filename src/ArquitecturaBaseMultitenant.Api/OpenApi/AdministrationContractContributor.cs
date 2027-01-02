@@ -1,5 +1,7 @@
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Messaging;
 using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Domain.Settings;
@@ -102,6 +104,50 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
             "Demoras y fallas por función, sin identificar organizaciones ni personas.", [], true);
         Describe(document, "/api/platform/stuck-work/technical", HttpMethod.Get,
             "Escuchas de esta copia y mensajes con problemas por contrato.", [], true);
+        DescribeJobControls(document, missing);
+        DescribeWorkCases(document);
+    }
+
+    private static void DescribeJobControls(OpenApiDocument document, HttpContractError missing)
+    {
+        const string Job = "/api/platform/scheduled-jobs/{id}";
+        var conflict = E(409, RequestErrors.ConcurrencyConflictCode);
+        var locked = E(422, ScheduledJobErrors.NotConfigurableCode);
+        Describe(document, Job + "/next-runs", HttpMethod.Get,
+            "Los tres turnos siguientes de un horario, sin guardarlo. Los días van de lunes 1 a domingo 7 y solo con kind=weekly.",
+            [E(400, "Validation.Failed"), missing, locked], true);
+        Describe(document, Job, HttpMethod.Put,
+            "Guarda el horario con su motivo. No corre el trabajo. Requiere platform.jobs.manage y la versión que se leyó. Una pausa dura hasta siete días desde que empezó.",
+            [E(400, "Validation.Failed"), missing, conflict, locked], false);
+        Describe(document, Job + "/runs", HttpMethod.Post,
+            "Pide una corrida con su motivo y devuelve el número con que se busca en el historial. Requiere platform.jobs.run. Vence a los diez minutos y, si ya había una en curso o pedida, devuelve esa.",
+            [E(400, "Validation.Failed"), missing, conflict, E(409, ScheduledJobErrors.TurnedOffCode), locked], false);
+    }
+
+    private static void DescribeWorkCases(OpenApiDocument document)
+    {
+        const string Case = "/api/platform/stuck-work/cases/{caseRef}";
+        const string Scope = " La referencia de la consulta va en X-Case-Scope. Una ausente, vencida o de otra consulta da el mismo 404.";
+        var missing = E(404, WorkCaseErrors.NotFoundCode);
+        var invalid = E(400, "Validation.Failed");
+        var changed = E(409, WorkCaseErrors.ChangedCode);
+        var notTaken = E(409, WorkCaseErrors.NotTakenCode);
+        var notApplicable = E(422, WorkCaseErrors.NotApplicableCode);
+        Describe(document, "/api/platform/stuck-work/scopes", HttpMethod.Post,
+            "Abre los casos de una organización, o los de Plataforma, y deja el evento con el motivo antes de leer. La referencia vence a los quince minutos.",
+            [invalid, missing], false);
+        Describe(document, "/api/platform/stuck-work/cases", HttpMethod.Get,
+            "Casos de los últimos 30 días, del más nuevo al más viejo, sin nombres, teléfonos ni textos." + Scope, [missing], true);
+        Describe(document, Case, HttpMethod.Get, "Qué pasó, qué se sabe y qué admite el caso. El cursor recorre solo sus partes." + Scope, [missing], true);
+        Describe(document, Case + "/take", HttpMethod.Post,
+            "Anota quién lo mira, o se lo pasa a quien lo pide con la última versión. No cambia turnos ni entregas." + Scope, [invalid, missing, changed], false);
+        Describe(document, Case + "/release", HttpMethod.Post, "Cierra el seguimiento de quien lo tiene." + Scope, [invalid, missing, changed, notTaken], false);
+        Describe(document, Case + "/reconcile", HttpMethod.Post,
+            "Registra qué se comprobó de un resultado dudoso. No envía nada." + Scope, [invalid, missing, changed, notTaken, notApplicable], false);
+        Describe(document, Case + "/recovery", HttpMethod.Get,
+            "Qué archivos se volverían a pedir y cuáles quedan afuera, sin pedirlos. Vale cinco minutos." + Scope, [missing, notApplicable], true);
+        Describe(document, Case + "/recovery", HttpMethod.Post,
+            "Vuelve a pedir el borrado de lo que mostró la vista previa. Si algo cambió, 409 y no se pide nada." + Scope, [invalid, missing, changed], false);
     }
 
     private static void DescribeReads(OpenApiDocument document)
@@ -140,6 +186,18 @@ internal sealed class AdministrationContractContributor : IHttpContractContribut
         {
             Require(schemas, "OutboxValidityInput", field);
             if (Property(schemas, "OutboxValidityInput", field) is { } input) input.Type = JsonSchemaType.Integer;
+        }
+        foreach (var (schema, property, limit) in new[]
+        {
+            ("JobScheduleResponse", "days", 7), ("ScheduledJobPolicyResponse", "allowedModes", Enum.GetValues<ScheduledJobMode>().Length),
+            ("WorkCaseDetailResponse", "actions", Enum.GetValues<WorkCaseAction>().Length), ("WorkCaseDetailResponse", "history", 10),
+        })
+            if (Property(schemas, schema, property) is { } closed) closed.MaxItems = limit;
+        // El generador no describe el elemento de una lista de fechas, y el front quedaría sin su tipo.
+        if (Property(schemas, "NextScheduledRunsResponse", "nextRunsUtc") is { } turns)
+        {
+            turns.Items = new OpenApiSchema { Type = JsonSchemaType.String, Format = "date-time" };
+            turns.MaxItems = 3;
         }
         // La auditoría de Plataforma sigue siendo una página por cursor: como mucho, el límite del cursor.
         if (Property(schemas, "PlatformAuditListResponse", "items") is { } page) page.MaxItems = CursorRequest.MaxLimit;

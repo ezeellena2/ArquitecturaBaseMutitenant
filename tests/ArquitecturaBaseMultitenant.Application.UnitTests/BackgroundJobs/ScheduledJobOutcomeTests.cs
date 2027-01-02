@@ -68,7 +68,7 @@ public sealed partial class ScheduledJobOutcomeTests
                 [nameof(IScheduledJobRunService.StartAsync)] = _ =>
                 {
                     scopes.Add(id);
-                    return unavailableAtStart ? throw new IOException() : Task.FromResult(Result.Success(1L));
+                    return unavailableAtStart ? throw new IOException() : Task.FromResult(Result.Success(new ScheduledJobStart(1, null)));
                 },
                 [nameof(IScheduledJobRunService.FinishAsync)] = _ =>
                 {

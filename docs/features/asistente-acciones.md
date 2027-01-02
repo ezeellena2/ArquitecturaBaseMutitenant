@@ -65,6 +65,7 @@ El Asistente le prepara un cambio a un operador y **nunca lo guarda**. Abre la p
 | Operación | En el Asistente | Motivo |
 |---|---|---|
 | Aprobar, rechazar, suspender, reactivar y cerrar una organización | prepara: `tenants.approve@1`, `tenants.reject@1`, `tenants.suspend@1`, `tenants.reactivate@1` y `tenants.close@1` | la ficha ya tiene su confirmación, con motivo y versión |
+| Cambiar el horario de un trabajo, pausarlo o apagarlo | prepara: `jobs.reschedule@1` | la ficha del trabajo, con el motivo vacío y segundo factor. Ejecutar se excluye: borra datos |
 | Cambiar los topes de Soporte | prepara: `helpdesk.settings.edit@1` | la pantalla revisa el antes y el después |
 | Contar organizaciones | reporte `organizations@1` | solo cantidades, sin nombres |
 | Consultar los topes de Soporte | consulta `platform_helpdesk_settings@1` | sin los presupuestos de la clasificación |

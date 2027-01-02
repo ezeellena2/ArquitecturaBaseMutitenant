@@ -260,6 +260,11 @@ internal static class PersistenceRegistration
         services.AddScoped<IPlatformPermissionAssignmentReader, PlatformPermissionAssignmentReader>();
         services.AddScoped<IPlatformSettingsReader, PlatformSettingsReader>();
         services.AddScoped<IScheduledJobRunRepository, ScheduledJobRunRepository>();
+        services.AddScoped<IScheduledJobPolicyRepository, ScheduledJobPolicyRepository>();
+        services.AddScoped<IWorkCaseFollowUpRepository, WorkCaseFollowUpRepository>();
+        services.AddScoped<IFileBatchRepository, FileBatchRepository>();
+        services.AddScoped<IQueuedWorkCaseReader, QueuedWorkCaseReader>();
+        services.AddScoped<IStuckWorkCaseReader, FileBatchCaseReader>();
         services.AddScoped<IScheduledJobCalendarReader, ScheduledJobCalendarReader>();
         services.AddScoped<IScheduledJobRunReader, ScheduledJobRunReader>();
         services.AddScoped<IStuckWorkReader, StuckWorkReader>();

@@ -26,10 +26,14 @@ public enum JobScheduleKind
     [JsonStringEnumMemberName("hourly")] Hourly,
     [JsonStringEnumMemberName("daily")] Daily,
     [JsonStringEnumMemberName("custom")] Custom,
+    [JsonStringEnumMemberName("weekly")] Weekly,
 }
 
 public sealed record JobScheduleResponse(JobScheduleKind Kind, int? IntervalMinutes, int? MinuteOfHour,
-    TimeOnly? TimeOfDay, string TimeZoneId);
+    TimeOnly? TimeOfDay, string TimeZoneId)
+{
+    public IReadOnlyList<int> Days { get; init; } = [];
+}
 
 public sealed record JobFunctionResponse(string Key, string Name);
 
@@ -56,6 +60,9 @@ public sealed record ScheduledJobResponse(string Id, string Name, string Purpose
     DateTime? LastCompletedAtUtc, int FailuresLast30Days, DateTime? NextRunAtUtc, bool Editable, string? NotEditableReason)
 {
     public int PartialLast30Days { get; init; }
+
+    /// <summary>Solo en un trabajo que se puede cambiar.</summary>
+    public ScheduledJobPolicyResponse? Policy { get; init; }
     public string? ReasonText { get; init; }
 }
 
@@ -67,5 +74,8 @@ public sealed record ScheduledJobDetailResponse(string Id, string Name, JobFunct
     bool Editable, string? NotEditableReason, string Purpose, WorkFunctionResponse? Work)
 {
     public int PartialLast30Days { get; init; }
+
+    /// <summary>Solo en un trabajo que se puede cambiar.</summary>
+    public ScheduledJobPolicyResponse? Policy { get; init; }
     public string? ReasonText { get; init; }
 }

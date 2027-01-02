@@ -11,7 +11,7 @@ internal sealed class ScheduledJobCalendarReader(ApplicationDbContext context, S
     WorkFunctionCatalog functions) : IScheduledJobCalendarReader
 {
     public IReadOnlyCollection<ScheduledJobDefinitionRow> Installed { get; } = [.. catalog.All.Select(job =>
-        new ScheduledJobDefinitionRow(job.Id, job.Cron, functions.ForJob(job.Id), job.Texts))];
+        new ScheduledJobDefinitionRow(job.Id, job.Cron, functions.ForJob(job.Id), job.Texts) { AllowedModes = job.AllowedModes })];
 
     public async Task<IReadOnlyList<ScheduledJobCalendarRow>> ListAsync(string[] ids, CancellationToken ct)
     {

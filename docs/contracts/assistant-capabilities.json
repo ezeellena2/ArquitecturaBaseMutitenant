@@ -1686,6 +1686,33 @@
       ]
     },
     {
+      "key": "platform_job_preview",
+      "version": 1,
+      "access": "platform",
+      "permissions": [
+        "platform.jobs.read"
+      ],
+      "routes": [
+        "GET api/platform/scheduled-jobs/{id}/next-runs"
+      ],
+      "screen": "platform.jobs.detail",
+      "exposure": "platformWithoutPeople",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": true
+        }
+      ]
+    },
+    {
       "key": "platform_jobs",
       "version": 1,
       "access": "platform",
@@ -3018,6 +3045,37 @@
       "confirmation": "page",
       "confirmIn": "screen",
       "screen": "platform.helpdesk.settings",
+      "exposure": "platform",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": false,
+          "reason": "Un cambio de Plataforma se confirma en la web con el segundo factor del operador."
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Un cambio de Plataforma exige la conexi\u00F3n personal del operador y su segundo factor reciente."
+        }
+      ]
+    },
+    {
+      "id": "jobs.reschedule",
+      "version": 1,
+      "kind": "edit",
+      "access": "platform",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.jobs.manage"
+      },
+      "saveRoute": "PUT api/platform/scheduled-jobs/{id}",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "platform.jobs.detail",
       "exposure": "platform",
       "channels": [
         {

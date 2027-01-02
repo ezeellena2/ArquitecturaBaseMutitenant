@@ -4,3 +4,4 @@ GET api/platform/scheduled-jobs/{id}	platform_job	-	-
 GET api/platform/scheduled-jobs/runs	platform_job	-	-
 GET api/platform/stuck-work	platform_stuck_work	-	-
 GET api/platform/stuck-work/technical	platform_queues	-	-
+GET api/platform/scheduled-jobs/{id}/next-runs	platform_job_preview	-	-

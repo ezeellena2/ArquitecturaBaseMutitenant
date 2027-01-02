@@ -140,4 +140,39 @@
   <data name="StuckWork.RetryingMeanwhile" xml:space="preserve"><value>El sistema está esperando el próximo intento.</value></data>
   <data name="StuckWork.RetryingNextStep" xml:space="preserve"><value>Nada. Se vuelve a intentar solo.</value></data>
   <data name="StuckWork.NextStep" xml:space="preserve"><value>Por ahora no tenés que hacer nada.</value></data>
+  <data name="Jobs.Reason.NotDue" xml:space="preserve"><value>No le tocaba correr según el horario guardado.</value></data>
+  <data name="Jobs.Reason.Paused" xml:space="preserve"><value>El trabajo está en pausa.</value></data>
+  <data name="Jobs.Reason.TurnedOff" xml:space="preserve"><value>El trabajo está apagado.</value></data>
+  <data name="Jobs.Reason.RequestExpired" xml:space="preserve"><value>El pedido venció antes de empezar.</value></data>
+  <data name="Jobs.Reason.RequesterNotAllowed" xml:space="preserve"><value>Quien lo pidió ya no tiene permiso para ejecutarlo.</value></data>
+  <data name="WorkFunction.jobs.Name" xml:space="preserve"><value>Trabajos automáticos</value></data>
+  <data name="WorkFunction.jobs.Includes" xml:space="preserve"><value>Cambios de horario y ejecuciones pedidas a mano</value></data>
+  <data name="WorkFunction.jobs.Measurement" xml:space="preserve"><value>Revisamos los pedidos en la cola.</value></data>
+  <data name="WorkFunction.jobs.Meanwhile" xml:space="preserve"><value>Un cambio de horario o una ejecución pedida todavía no se aplicó.</value></data>
+  <data name="WorkFunction.jobs.NextStep" xml:space="preserve"><value>Mirá el trabajo en Horarios. Si sigue igual, avisale a quien mantiene el servicio.</value></data>
+  <data name="WorkFunction.jobs.Unit" xml:space="preserve"><value>pedidos</value></data>
+  <data name="WorkFunction.jobs.UnitOne" xml:space="preserve"><value>pedido</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Warning" xml:space="preserve"><value>Mientras no corra, los contadores vencidos siguen ocupando lugar. Los límites siguen andando.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.RunWarning" xml:space="preserve"><value>Borra los contadores vencidos de todo el servicio. No se puede deshacer.</value></data>
+  <data name="Job.idempotency.cleanup.Warning" xml:space="preserve"><value>Mientras esté en pausa, quedan guardados textos de chats sin cifrar. La pausa dura como máximo siete días y termina sola.</value></data>
+  <data name="Job.idempotency.cleanup.RunWarning" xml:space="preserve"><value>Borra las respuestas guardadas que ya vencieron, en todo el servicio. No se puede deshacer.</value></data>
+  <data name="WorkScope.Incident" xml:space="preserve"><value>Seguimiento de una incidencia</value></data>
+  <data name="WorkScope.OrganizationRequest" xml:space="preserve"><value>Lo pidió la organización</value></data>
+  <data name="WorkScope.Control" xml:space="preserve"><value>Control de rutina</value></data>
+  <data name="WorkCase.Part" xml:space="preserve"><value>Envío {0}</value></data>
+  <data name="WorkCase.Taken" xml:space="preserve"><value>Un operador tomó el caso.</value></data>
+  <data name="WorkCase.Accepted" xml:space="preserve"><value>Se comprobó que se aceptó.</value></data>
+  <data name="WorkCase.NotSent" xml:space="preserve"><value>Se comprobó que no salió.</value></data>
+  <data name="WorkCase.Requested" xml:space="preserve"><value>Se hizo el pedido.</value></data>
+  <data name="WorkCase.Published" xml:space="preserve"><value>Salió hacia la cola.</value></data>
+  <data name="WorkCase.unpublished" xml:space="preserve"><value>Sigue sin salir hacia la cola.</value></data>
+  <data name="WorkCase.unclaimed" xml:space="preserve"><value>Nadie lo tomó todavía.</value></data>
+  <data name="WorkCase.interrupted" xml:space="preserve"><value>Se cortó mientras se hacía.</value></data>
+  <data name="WorkCase.unreadable" xml:space="preserve"><value>No se pudo leer el pedido.</value></data>
+  <data name="WorkCase.exhausted" xml:space="preserve"><value>Se acabaron los intentos.</value></data>
+  <data name="WorkCase.uncertain" xml:space="preserve"><value>No se sabe si llegó a hacerse.</value></data>
+  <data name="WorkCase.retrying" xml:space="preserve"><value>Falló y el sistema vuelve a probar.</value></data>
+  <data name="WorkCase.files.Released" xml:space="preserve"><value>Los archivos dejaron de usarse.</value></data>
+  <data name="WorkCase.files.Requested" xml:space="preserve"><value>Se pidió borrarlos.</value></data>
+  <data name="WorkCase.files.Attempt" xml:space="preserve"><value>El último intento no terminó de borrarlos.</value></data>
 </root>

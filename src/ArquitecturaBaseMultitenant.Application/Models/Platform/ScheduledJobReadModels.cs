@@ -8,7 +8,11 @@ namespace ArquitecturaBaseMultitenant.Application.Models.Platform;
 /// <summary>Filtros opcionales de una página de diez corridas, en orden de la más reciente a la más antigua.</summary>
 public sealed record ListScheduledJobRunsRequest(string? JobId, long? Number, bool? Attention) : CursorRequest;
 
-public sealed record ScheduledJobDefinitionRow(string Id, string Cron, WorkFunction Function, ResourceManager Texts);
+public sealed record ScheduledJobDefinitionRow(string Id, string Cron, WorkFunction Function, ResourceManager Texts)
+{
+    /// <summary>Los modos que se pueden elegir desde el panel. Vacío, el trabajo está protegido.</summary>
+    public IReadOnlyList<ScheduledJobMode> AllowedModes { get; init; } = [];
+}
 
 public sealed record ScheduledJobCalendarRow(string Id, string? Cron, string? TimeZoneId, DateTime? NextRunAtUtc,
     DateTime? LastExecutionAtUtc, DateTime? WaitingSinceUtc, bool Locked);

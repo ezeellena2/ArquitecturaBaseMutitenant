@@ -56,4 +56,7 @@
   <data name="ReportMixedCurrencies" xml:space="preserve"><value>To add up amounts, group or filter by their currency.</value></data>
   <data name="ReportTooComplex" xml:space="preserve"><value>The report asks for too much at once. Simplify it.</value></data>
   <data name="ModuleExpiryShortens" xml:space="preserve"><value>The module is already active through {0}. Choose that date or a later one.</value></data>
+  <data name="JobDaysInvalid" xml:space="preserve"><value>Choose at least one day of the week, without repeating any.</value></data>
+  <data name="JobTimeInvalid" xml:space="preserve"><value>Enter hours and minutes, without seconds.</value></data>
+  <data name="JobPauseInvalid" xml:space="preserve"><value>Choose a future end, no more than seven days after the pause started.</value></data>
 </root>

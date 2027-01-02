@@ -122,5 +122,7 @@ internal static class TenantIsolationModelValidator
         type == typeof(AccountRecoveryNotice) ||
         type == typeof(DataExport) ||
         type == typeof(ScheduledJobRun) ||
+        type == typeof(ScheduledJobPolicy) ||
+        type == typeof(WorkCaseFollowUp) ||
         type == typeof(SecurityEvent);
 }

@@ -47,4 +47,11 @@ public enum SecurityEventType
     ModuleOfferChanged,
     ModuleRequestApproved,
     ModuleRequestRejected,
+    ScheduledJobChanged,
+    ScheduledJobRunRequested,
+    PlatformWorkInspected,
+    WorkCaseTaken,
+    WorkCaseReleased,
+    WorkCaseReconciled,
+    WorkCaseRecovered,
 }

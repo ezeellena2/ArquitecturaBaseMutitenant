@@ -83,7 +83,7 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
         long number = 0;
         for (var row = 0; row < 11; row++)
         {
-            number = (await runs.StartAsync(id, Ct)).Value;
+            number = (await runs.StartAsync(id, Ct)).Value.Number;
             Assert.True((await runs.FinishAsync(number, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
                 FailedScopes: 1), Ct)).IsSuccess);
         }
@@ -98,6 +98,7 @@ public sealed class PlatformListQueryCountTests(ApiFactory factory)
         var commands = recorder.Take();
         Assert.Single(commands, query => query.Sql.Contains("hangfire.hash", StringComparison.Ordinal));
         Assert.Equal(2, commands.Count(query => query.Sql.Contains("ScheduledJobRuns", StringComparison.Ordinal)));
+        Assert.Single(commands, query => query.Sql.Contains("ScheduledJobPolicies", StringComparison.Ordinal));
 
         async Task ReadAsync(string query, int rows)
         {

@@ -17,5 +17,11 @@ public interface IScheduledJob
 
     static abstract string Cron { get; }
 
+    /// <summary>
+    /// Los modos que un operador puede elegir. Vacío, el horario lo fija el código y no se corre a pedido. Solo se habilita un trabajo con
+    /// horario diario y con su fila de la matriz por tarea cumplida.
+    /// </summary>
+    static virtual IReadOnlyList<ScheduledJobMode> AllowedModes => [];
+
     Task<ScheduledJobResult> RunAsync(CancellationToken cancellationToken);
 }

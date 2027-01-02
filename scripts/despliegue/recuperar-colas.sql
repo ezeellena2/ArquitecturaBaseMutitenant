@@ -51,7 +51,8 @@ BEGIN
           AND (e.contract <> 'whatsapp.resume-person-question' OR (e.queue='whatsappassistant' AND e.tenant_id IS NULL))
           AND (e.contract <> 'identity.prepare-data-export' OR (e.queue='files' AND e.tenant_id IS NULL))
           AND (e.contract NOT IN ('identity.notify-account-recovery','identity.process-account-deletion',
-                    'identity.expire-data-export','assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices')
+                    'identity.expire-data-export','assistant.recheck-budget-alerts','whatsapp.recheck-waiting-notices',
+                    'platform.apply-scheduled-jobs')
                OR (e.queue='work' AND e.tenant_id IS NULL))
           AND f.first_unknown_at IS NULL
           AND (f.status IS NULL OR (f.tenant_id IS NOT DISTINCT FROM e.tenant_id AND (
@@ -65,7 +66,7 @@ BEGIN
                     'whatsapp.prepare-form-document','whatsapp.resend-lost-flow-reply','whatsapp.sync-templates',
                     'whatsapp.check-flow-deprecation','whatsapp.check-waiting-notices','assistant.recheck-budget-alerts',
                     'whatsapp.recheck-waiting-notices','identity.process-account-deletion','invitations.check-expiries',
-                    'identity.prepare-data-export','identity.expire-data-export',
+                    'identity.prepare-data-export','identity.expire-data-export','platform.apply-scheduled-jobs',
                     'whatsapp.check-broadcasts','whatsapp.recheck-broadcasts',
                     'whatsapp.ask-person-question','whatsapp.deliver-person-answer','whatsapp.resume-person-question',
                     'integrations.check-credential-expiries','assistant.delete-released-files')))))

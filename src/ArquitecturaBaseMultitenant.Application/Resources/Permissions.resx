@@ -153,4 +153,14 @@
   <data name="PermissionDescription.platform.helpdesk.manage" xml:space="preserve"><value>Ver la bandeja de Soporte, elegir el pedido correcto en Jira y reanudar entregas frenadas.</value></data>
   <data name="Permission.platform.helpdesk.read" xml:space="preserve"><value>Ver la bandeja de Soporte</value></data>
   <data name="PermissionDescription.platform.helpdesk.read" xml:space="preserve"><value>Ver los pedidos de las organizaciones y sus capturas, incluidos los pedidos privados.</value></data>
+  <data name="Permission.platform.jobs.manage" xml:space="preserve"><value>Cambiar horarios de trabajos</value></data>
+  <data name="PermissionDescription.platform.jobs.manage" xml:space="preserve"><value>Cambiar el horario de los trabajos que lo admiten, pausarlos y apagarlos. Incluye ver trabajos.</value></data>
+  <data name="Permission.platform.jobs.run" xml:space="preserve"><value>Ejecutar trabajos</value></data>
+  <data name="PermissionDescription.platform.jobs.run" xml:space="preserve"><value>Pedir que un trabajo corra ahora. Incluye ver trabajos.</value></data>
+  <data name="Permission.platform.jobs.inspect" xml:space="preserve"><value>Ver casos por organización</value></data>
+  <data name="PermissionDescription.platform.jobs.inspect" xml:space="preserve"><value>Consultar qué tiene trabado una organización, con un motivo que queda en Auditoría. No muestra mensajes ni datos de personas.</value></data>
+  <data name="Permission.platform.jobs.review" xml:space="preserve"><value>Seguir y conciliar casos</value></data>
+  <data name="PermissionDescription.platform.jobs.review" xml:space="preserve"><value>Tomar un caso trabado y registrar el resultado de un envío dudoso. Incluye ver casos por organización.</value></data>
+  <data name="Permission.platform.jobs.recover" xml:space="preserve"><value>Recuperar borrados de archivos</value></data>
+  <data name="PermissionDescription.platform.jobs.recover" xml:space="preserve"><value>Volver a pedir el borrado de los archivos que ya nadie usa. Incluye ver casos por organización.</value></data>
 </root>

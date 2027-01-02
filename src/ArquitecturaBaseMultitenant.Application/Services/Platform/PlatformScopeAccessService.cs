@@ -22,9 +22,9 @@ internal sealed class PlatformScopeAccessService(ICurrentUser currentUser, IPlat
         string permission = PlatformPermissions.Tenants.Manage, SecurityEventChanges? evidence = null) =>
         OperationLog.RunAsync<Guid>(logger, clock, "AuthorizePlatformTenantScope", async () =>
         {
-            if (currentUser.Access != Access.Platform || currentUser.UserId is not { } actorId
-                || !await permissions.HasPermissionAsync(actorId, permission, cancellationToken))
-                return AccessErrors.Wrong;
+            var verified = await ReadAsync(permission, cancellationToken);
+            if (verified.IsFailure) return verified.Error;
+            var actorId = verified.Value;
             if (tenantId == Guid.Empty) return TenantErrors.NotFound;
             if (string.IsNullOrWhiteSpace(reason)) return FieldErrors.Validation("reason", ValidationTexts.Required);
             if (reason.Length > TextLimits.Description) return FieldErrors.Validation("reason", ValidationTexts.MaxLength);
@@ -35,4 +35,11 @@ internal sealed class PlatformScopeAccessService(ICurrentUser currentUser, IPlat
                 return Task.FromResult<Result<Guid>>(actorId);
             }, CommitPolicy.OnSuccess, cancellationToken);
         });
+
+    public Task<Result<Guid>> VerifyAsync(string permission, CancellationToken cancellationToken) =>
+        OperationLog.RunQuietAsync<Guid>(logger, clock, "VerifyPlatformTenantScope", () => ReadAsync(permission, cancellationToken));
+
+    private async Task<Result<Guid>> ReadAsync(string permission, CancellationToken cancellationToken) =>
+        currentUser.Access == Access.Platform && currentUser.UserId is { } actorId
+            && await permissions.HasPermissionAsync(actorId, permission, cancellationToken) ? actorId : AccessErrors.Wrong;
 }

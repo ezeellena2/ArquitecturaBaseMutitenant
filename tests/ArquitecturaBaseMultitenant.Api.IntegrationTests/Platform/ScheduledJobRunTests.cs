@@ -168,7 +168,7 @@ public sealed class ScheduledJobRunTests(ApiFactory factory)
         var service = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
         var started = await service.StartAsync(jobId, Ct);
         Assert.True(started.IsSuccess);
-        return started.Value;
+        return started.Value.Number;
     }
 
     private static async Task FinishAsync(IServiceProvider root, long number, ScheduledJobResult result)

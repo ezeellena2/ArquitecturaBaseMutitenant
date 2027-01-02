@@ -127,7 +127,13 @@ public sealed partial class RouteIsolationMatrixTests(ApiFactory factory)
             "POST /api/platform/tenants/{id:guid}/retry-provisioning", "POST /api/platform/tenants/{id:guid}/suspend",
         })
             cases[route] = Shared(PlatformWide);
-        cases["GET /api/platform/scheduled-jobs/{id}"] = Shared("El id es la clave pública de un trabajo instalado, sin datos de una organización");
+        foreach (var route in new[] { "GET /api/platform/scheduled-jobs/{id}", "PUT /api/platform/scheduled-jobs/{id}",
+            "GET /api/platform/scheduled-jobs/{id}/next-runs", "POST /api/platform/scheduled-jobs/{id}/runs" })
+            cases[route] = Shared("El id es la clave pública de un trabajo instalado, sin datos de una organización");
+        foreach (var route in new[] { "GET /api/platform/stuck-work/cases/{caseref}", "POST /api/platform/stuck-work/cases/{caseref}/take",
+            "POST /api/platform/stuck-work/cases/{caseref}/release", "POST /api/platform/stuck-work/cases/{caseref}/reconcile",
+            "GET /api/platform/stuck-work/cases/{caseref}/recovery", "POST /api/platform/stuck-work/cases/{caseref}/recovery" })
+            cases[route] = Shared("La referencia sellada depende del encabezado de la consulta abierta: PlatformWorkCaseTests cruza dos organizaciones");
         cases["POST /api/notifications/{id}/read"] = Shared(ViewerNotification);
         AddAssistantCases(cases);
         AddWhatsAppCases(cases);

@@ -193,4 +193,11 @@
   <data name="Value.OrganizationBrand.Font.poppins" xml:space="preserve"><value>Poppins</value></data>
   <data name="Channel.Linked" xml:space="preserve"><value>via a linked chat</value></data>
   <data name="Channel.Mcp" xml:space="preserve"><value>via MCP</value></data>
+  <data name="SecurityEvent.ScheduledJobChanged" xml:space="preserve"><value>Changed a job schedule</value></data>
+  <data name="SecurityEvent.ScheduledJobRunRequested" xml:space="preserve"><value>Requested a job run</value></data>
+  <data name="SecurityEvent.PlatformWorkInspected" xml:space="preserve"><value>Viewed platform cases</value></data>
+  <data name="SecurityEvent.WorkCaseTaken" xml:space="preserve"><value>Took a stuck case</value></data>
+  <data name="SecurityEvent.WorkCaseReleased" xml:space="preserve"><value>Closed the follow-up of a case</value></data>
+  <data name="SecurityEvent.WorkCaseReconciled" xml:space="preserve"><value>Recorded the outcome of an uncertain case</value></data>
+  <data name="SecurityEvent.WorkCaseRecovered" xml:space="preserve"><value>Requested file deletion again</value></data>
 </root>

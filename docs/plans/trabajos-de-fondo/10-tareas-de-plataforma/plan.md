@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-18 · rehecho el 2026-12-26_
 
-**Estado:** en curso · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. La entrega 1 arrancó el 27/12 con el contrato y las pantallas de consulta. [Hoja de ruta](../../plan-de-desarrollo.md).
+**Estado:** en curso · Un solo desarrollo para los dos paneles, el de trabajos automáticos (decisión 319) y el de colas. Es un desarrollo común: no espera la etapa 10. La entrega 1 está en `main`. El 02/01/2027 quedó el código de la 2, la 3 y la 4 en una sola rama. Faltan el reporte `job_runs` de B11, los demás trabajos de B12 y las comprobaciones de S2 y S3. [Hoja de ruta](../../plan-de-desarrollo.md).
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../../guides/condicion-de-cierre.md).
 
@@ -43,6 +43,24 @@ Contrato primero y después back y front a la par, con respuestas de prueba. Cad
 | Su E4: reportes de Plataforma y cambios con segundo factor | Base de IA | Solo B11 |
 
 **Como mucho una migración abierta** de este desarrollo. La 1 lleva dos, en serie: la de B1 y después la de B5.
+
+## Estado de las tareas
+
+| Entrega | Código hecho | Falta |
+|---|---|---|
+| 1 · Ver | K1, B1 a B7, F1, F2 | — |
+| 2 · Cambiar | K2, B8, B9, B10, F3 y, de B11, `platform_job_preview` y `jobs.reschedule@1` | `job_runs` (B11), los demás trabajos (B12) y S2: dos copias, recorrido y capturas |
+| 3 · Casos | K3, B13, B14, F4 | S3: dos copias, recorrido y capturas |
+| 4 · Intervenir | B15, B16 y F5 con los componentes que ya existen | Aprobar el tablero de F5 |
+
+**Cómo quedó, donde se aparta de lo escrito:**
+- **Una sola publicación.** B8 y B9 entran juntas: el servicio todavía no está publicado. Si se publica antes de integrarlas, van en dos pasos ([0060](../../../decisions/0060-dos-versiones-conviven.md)).
+- **Un solo mensaje,** `platform.apply-scheduled-jobs`, aplica los horarios y corre un pedido.
+- **En pausa** el trabajo conserva su calendario y cada vuelta queda Omitida. Solo manual y apagado llevan una fecha que no llega.
+- **Dos pedidos antes de empezar** son la misma corrida, con un evento cada uno.
+- **Los archivos se recuperan por lote,** no de a uno: el sistema no sabe cuál falló.
+- **Los casos se juntan en memoria,** con un tope de 1.000 por fuente.
+- **La lista de organizaciones** sigue en orden alfabético. Poner primero las que tienen algo frenado queda sin decidir.
 
 ## Entrega 1 · Ver
 
@@ -232,84 +250,85 @@ La pregunta 3 distingue corridas parciales y fallidas. La consulta agrupa ambas 
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Qué resuelve y para quién](../../../rules/documentacion.md) | Sí | T1 · K2 y K3 para que el operador gestione horarios y consulte casos | PlatformScheduledJobsController.cs | TR-07 y TR-09 con permisos separados |  |
-| ★ [Qué queda afuera](../../../rules/capas-y-flujo.md) | Sí | T2 · Excluir intervención y despliegue | spec-parte-casos.md | No exponer acciones de entrega 4 |  |
-| ★ [Qué puede fallar](../../../rules/result-y-errores.md) | Sí | T3 · Contener repetición y cruce de organizaciones | PlatformActionGuard.cs | TR-08 y TR-09 |  |
+| ★ [Qué resuelve y para quién](../../../rules/documentacion.md) | Sí | T1 · K2 y K3 para que el operador gestione horarios y consulte casos | PlatformScheduledJobsController.cs | TR-07 y TR-09 con permisos separados | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformWorkCaseService.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · Un operador cambió un horario y otro consultó una organización con su permiso |
+| ★ [Qué queda afuera](../../../rules/capas-y-flujo.md) | Sí | T2 · Excluir pausar o reanudar colas, reenviar mensajes y despliegue | spec-parte-casos.md | Ninguna ruta reenvía ni frena una cola |  |
+| ★ [Qué puede fallar](../../../rules/result-y-errores.md) | Sí | T3 · Contener repetición y cruce de organizaciones | PlatformActionGuard.cs | TR-08 y TR-09 | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformWorkInterventionService.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · La referencia de Norte no abrió nada de Sur y la repetición devolvió lo mismo |
 
 ## 2. Módulo
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Va en el núcleo o es un módulo](../../../rules/modulos.md) | Sí | T4 · Mantener Trabajos en el núcleo | PlatformScheduledJobService.cs | Catálogo sin módulos opcionales |  |
+| ★ [Va en el núcleo o es un módulo](../../../rules/modulos.md) | Sí | T4 · Mantener Trabajos en el núcleo | PlatformScheduledJobService.cs | Catálogo sin módulos opcionales | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformRegistration.cs · tests/ArquitecturaBaseMultitenant.ArchitectureTests/ModuleIsolationTests.cs · El núcleo no nombra módulos |
 | ★ [Se quita sin romper nada](../../../rules/modulos.md) | Sí | T5 · Quitar lectores con su módulo | PlatformStuckWorkService.cs | Sin módulo, ni caso ni herramienta accesible por nombre |  |
-| ★ [A quién necesita y quién lo necesita](../../../rules/modulos.md) | Sí | T6 · Conectar auditoría y catálogo, con lectores por módulo | PlatformActionGuard.cs | TR-09 sin lector da solo estado de cola |  |
-| ☆ [Se prende por organización](../../../rules/modulos-habilitados.md) | No | El panel es de Plataforma. Cada lectura respeta los módulos de la organización |  |  |  |
-| ☆ [Podría separarse como servicio](../../../rules/capas-y-flujo.md) | No | El panel usa permisos y eventos de la API en la misma operación |  |  |  |
+| ★ [A quién necesita y quién lo necesita](../../../rules/modulos.md) | Sí | T6 · Conectar auditoría y catálogo, con lectores por módulo | PlatformActionGuard.cs | TR-09 sin lector da solo estado de cola | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/WorkCaseResolver.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · Sin lector propio el caso muestra solo lo de la cola |
+| ☆ [Se prende por organización](../../../rules/modulos-habilitados.md) | No | El panel es de Plataforma. Cada lectura respeta los módulos de la organización |  |  | Revisado · El panel sigue siendo de Plataforma. Los lectores respetan el módulo de cada organización |
+| ☆ [Podría separarse como servicio](../../../rules/capas-y-flujo.md) | No | El panel usa permisos y eventos de la API en la misma operación |  |  | Revisado · El evento y el cambio se guardan en la misma transacción |
 
 ## 3. Datos y seguridad
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [De quién es cada dato](../../../rules/multitenancy.md) | Sí | T7 · Separar políticas centrales de filas de cada organización | ScheduledJobRunConfiguration.cs | TR-09 sin datos cruzados aun en tablas centrales |  |
-| ★ [Permisos](../../../rules/permisos.md) | Sí | T8 · Separar read, manage, run e inspect | PlatformPermissions.cs | TR-04 y revocación entre lecturas |  |
+| ★ [De quién es cada dato](../../../rules/multitenancy.md) | Sí | T7 · Separar políticas centrales de filas de cada organización | ScheduledJobRunConfiguration.cs | TR-09 sin datos cruzados aun en tablas centrales | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20270102173157_PlatformWorkCases.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · Ningún dato cruzado entre dos organizaciones |
+| ★ [Permisos](../../../rules/permisos.md) | Sí | T8 · Separar read, manage, run, inspect, review y recover | PlatformPermissions.cs | TR-04 y revocación entre lecturas | Hecho · src/ArquitecturaBaseMultitenant.Domain/Authorization/PlatformPermissions.cs · tests/ArquitecturaBaseMultitenant.Domain.UnitTests/Authorization/PermissionInclusionsTests.cs · Cinco permisos separados que incluyen la lectura |
 | ★ [Base y migración, con dos versiones a la vez](../../../rules/persistencia-ef.md) | Sí | T9 · B8 lector primero y B9 escritor después | ScheduledJobCatalogSync.cs | TR-07 con dos versiones |  |
-| ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../rules/datos-personales.md) | Sí | T10 · Excluir contenido, teléfonos y montos de casos e historial | StuckWorkModels.cs | TR-09 sin datos personales ni copias para exportar |  |
-| ★ [Auditoría](../../../rules/auditoria.md) | Sí | T11 · Registrar cambio, ejecución y apertura con motivo | PlatformActionGuard.cs | Un evento por apertura antes de leer |  |
+| ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../rules/datos-personales.md) | Sí | T10 · Excluir contenido, teléfonos y montos de casos e historial | StuckWorkModels.cs | TR-09 sin datos personales ni copias para exportar | Hecho · src/ArquitecturaBaseMultitenant.Application/Models/Platform/WorkCaseModels.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · La respuesta no trae teléfonos, nombres ni archivos |
+| ★ [Auditoría](../../../rules/auditoria.md) | Sí | T11 · Registrar cambio, ejecución y apertura con motivo | PlatformActionGuard.cs | Un evento por apertura antes de leer | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformWorkAuditWriter.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Cada cambio dejó su evento en la misma transacción |
+| ★ [Crecimiento e históricos a diez años](../../../rules/ciclo-de-vida.md) | Sí | T41 · Crecimiento ilimitado de eventos de Auditoría, unos 600 B por intervención. El seguimiento de casos y las corridas son limitados, 400 B por fila, y hay como mucho una fila de horario por trabajo · Escala 10 años a 50 intervenciones diarias, 182.500 eventos y 105 MiB. Seguimiento, 4.500 filas vigentes. Corridas, 3.400 filas · Operación los casos miran los últimos 30 días, hasta 1.000 por fuente, y salen por cursor · Historia las corridas por cursor y lo intervenido en Auditoría, por período · Índices pendientes parciales de dispatch, caso con función y fecha del seguimiento, sin índices nuevos en tablas existentes · Retención seguimiento y corridas 90 días, purga al escribir, y eventos según la política de Auditoría · Aislamiento cada función de la base exige que la organización pedida sea la activa | StuckWorkFunctionTests.cs | Volumen de 100.000 mensajes con una organización que concentra el 90 %, en menos de 500 ms y sin recorrer la tabla | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20270102173157_PlatformWorkCases.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Persistence/StuckWorkFunctionTests.cs · Con 100.000 mensajes, los casos de la organización con el 90 % salieron en menos de 500 ms |
 
 ## 4. Reglas del negocio
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Validaciones y errores](../../../rules/validacion.md) | Sí | T12 · Validar horario, modo y plazo por trabajo | ListScheduledJobRunsRequestValidator.cs | TR-07 rechaza fechas y modos incompatibles |  |
-| ★ [Dos personas a la vez y no repetir](../../../rules/concurrencia.md) | Sí | T13 · Exigir versión y clave de ejecución | DurableIdempotencyService.cs | TR-08 doble clic y conflicto |  |
-| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../../rules/fechas-y-zonas.md) | Sí | T14 · Aplicar zona elegida y devolver instantes UTC | ScheduledJobModels.cs | Hora ausente y repetida en TR-07 |  |
-| ☆ [Límites que se cambian en pantalla](../../../rules/validacion.md) | No | Las retenciones se administran en Configuración, fuera de K2 y K3 |  |  |  |
+| ★ [Validaciones y errores](../../../rules/validacion.md) | Sí | T12 · Validar horario, modo y plazo por trabajo | ListScheduledJobRunsRequestValidator.cs | TR-07 rechaza fechas y modos incompatibles | Hecho · src/ArquitecturaBaseMultitenant.Application/Validation/Platform/ScheduledJobPolicyRequestValidators.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Modos, pausas y trabajos protegidos rechazados sin dejar rastro |
+| ★ [Dos personas a la vez y no repetir](../../../rules/concurrencia.md) | Sí | T13 · Exigir versión y clave de ejecución | DurableIdempotencyService.cs | TR-08 doble clic y conflicto | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformJobScheduleService.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Dos pedidos fueron una corrida y la versión vieja dio 409 |
+| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../../rules/fechas-y-zonas.md) | Sí | T14 · Aplicar zona elegida y devolver instantes UTC | ScheduledJobModels.cs | Hora ausente y repetida en TR-07 | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobScheduler.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Hora repetida y hora inexistente iguales a las de Hangfire |
+| ☆ [Límites que se cambian en pantalla](../../../rules/validacion.md) | No | Las retenciones se administran en Configuración, fuera de K2 y K3 |  |  | Revisado · Los plazos siguen en Configuración. Siete días de pausa y 15 minutos de consulta son límites de seguridad |
 
 ## 5. Pantallas
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Diseño aprobado](../../../rules/documentacion.md) | Sí | T15 · Respetar JP1 y ARQ de consulta aprobados | jp1-cotejo-de-tableros.md | F3 y F4 en los dos anchos |  |
-| ★ [Textos y traducciones](../../../rules/textos-y-traducciones.md) | Sí | T16 · Traducir los textos de cada permiso y estado | platformJobs.json | Paridad es y en |  |
-| ★ [Paginado, búsqueda y filtros](../../../rules/paginado-y-busqueda.md) | Sí | T17 · Vincular cursores a la consulta y sus filtros | PlatformScheduledJobsController.cs | TR-09 rechaza el cursor ajeno |  |
+| ★ [Textos y traducciones](../../../rules/textos-y-traducciones.md) | Sí | T16 · Traducir los textos de cada permiso y estado | platformJobs.json | Paridad es y en | Hecho · src/ArquitecturaBaseMultitenant.Application/Resources/Permissions.resx · tests/ArquitecturaBaseMultitenant.Application.UnitTests/Resources/ResourceParityTests.cs · Los dos idiomas con las mismas claves |
+| ★ [Paginado, búsqueda y filtros](../../../rules/paginado-y-busqueda.md) | Sí | T17 · Vincular cursores a la consulta y sus filtros | PlatformScheduledJobsController.cs | TR-09 rechaza el cursor ajeno | Hecho · front/src/areas/platform/jobs/pages/WorkCasesPage.tsx · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · El cursor de otra consulta dio 404 |
 | ★ [Celular y accesibilidad](../../../rules/tests.md) | Sí | T18 · Mantener foco y posición al volver | StuckWorkPage.tsx | Teclado y axe en F3 y F4 |  |
 | ☆ [Marca](../../../rules/integrarse-con-lo-comun.md) | Sí | T19 · Usar el marco existente de Plataforma | JobsPage.tsx | Galería de las cuatro marcas |  |
 | ☆ [Inicio](../../../rules/integrarse-con-lo-comun.md) | Sí | T20 · Conservar resumen agregado sin casos privados | PlatformToResolve.tsx | TR-04 sin acceso no muestra pendientes |  |
-| ☆ [Ver cambios sin recargar](../../../rules/concurrencia.md) | No | Actualizar solo a pedido y al abrir, sin refresco periódico |  |  |  |
+| ☆ [Ver cambios sin recargar](../../../rules/concurrencia.md) | No | Actualizar solo a pedido y al abrir, sin refresco periódico |  |  | Revisado · Las pantallas releen al abrir y después de cada acción |
 
 ## 6. Avisos
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
 | ★ [Campana y «Para resolver»](../../../rules/integrarse-con-lo-comun.md) | Sí | T21 · Mantener Para resolver sin avisos nuevos | PlatformToResolve.tsx | Un fallo no tapa los demás grupos |  |
-| ☆ [Correo](../../../rules/emails.md) | No | No se envía correo desde estos paneles |  |  |  |
-| ☆ [WhatsApp](../../../rules/integrarse-con-lo-comun.md) | No | Consultar casos no contacta a destinatarios |  |  |  |
-| ☆ [Recordatorios y demoras](../../../rules/trabajos-de-fondo.md) | No | El calendario ejecuta trabajos, no crea recordatorios |  |  |  |
+| ☆ [Correo](../../../rules/emails.md) | No | No se envía correo desde estos paneles |  |  | Revisado · Ningún recorrido manda correo |
+| ☆ [WhatsApp](../../../rules/integrarse-con-lo-comun.md) | No | Consultar casos no contacta a destinatarios |  |  | Revisado · Ningún recorrido le escribe a un destinatario |
+| ☆ [Recordatorios y demoras](../../../rules/trabajos-de-fondo.md) | No | El calendario ejecuta trabajos, no crea recordatorios |  |  | Revisado · No se crearon recordatorios |
 
 ## 7. IA
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Preguntar](../../../rules/capas-y-flujo.md) | Sí | T22 · B11 para previsualizar el horario con permiso | PlatformJobReadSource.cs | Preguntas 10 y 11 |  |
-| ★ [Pedir que lo haga](../../../rules/capas-y-flujo.md) | Sí | T23 · B11 para preparar el cambio solo en pantalla | spec-parte-canales.md | No corre ni guarda por IA |  |
+| ★ [Preguntar](../../../rules/capas-y-flujo.md) | Sí | T22 · B11 para previsualizar el horario con permiso | PlatformJobReadSource.cs | Preguntas 10 y 11 | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformJobReadSource.cs · tests/ArquitecturaBaseMultitenant.Application.UnitTests/Modules/Assistant/ReadCapabilityCatalogTests.cs · La lectura quedó publicada con su permiso |
+| ★ [Pedir que lo haga](../../../rules/capas-y-flujo.md) | Sí | T23 · B11 para preparar el cambio solo en pantalla | spec-parte-canales.md | No corre ni guarda por IA | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformJobActionSource.cs · tests/ArquitecturaBaseMultitenant.Application.UnitTests/BackgroundJobs/PlatformJobActionSourceTests.cs · Prepara solo lo que la pantalla puede guardar y no ejecuta |
 | ★ [Ícono en la pantalla](../../../rules/capas-y-flujo.md) | Sí | T24 · Conservar contexto de trabajo sin referencias privadas | PlatformJobScreenSource.cs | TR-04 al perder permiso |  |
-| ★ [Usarlo desde Claude u otra IA](../../../rules/integrarse-con-lo-comun.md) | Después | E5 · Identificar al operador externo solo para consultas, sin casos ni escrituras |  |  |  |
+| ★ [Usarlo desde Claude u otra IA](../../../rules/integrarse-con-lo-comun.md) | Después | E5 · Identificar al operador externo solo para consultas, sin casos ni escrituras |  |  | Derivado · E5 |
 | ★ [Ayuda](../../../rules/documentacion.md) | Sí | T25 · Actualizar ayuda del artículo platform.jobs | PlatformJobScreenSource.cs | Pregunta 5 y enlaces según permiso |  |
-| ★ [MCP](../../../rules/api-http.md) | Después | E5 · Exponer solo lecturas permitidas según spec-parte-canales, sin ejecutar |  |  |  |
-| ☆ [Por WhatsApp](../../../rules/permisos.md) | Después | E5 · Reconocer operador por WhatsApp sin permisos adicionales |  |  |  |
-| ☆ [Reportes](../../../rules/paginado-y-busqueda.md) | Después | B11 · Reporte de corridas agregado sin motivos |  |  |  |
+| ★ [MCP](../../../rules/api-http.md) | Después | E5 · Exponer solo lecturas permitidas según spec-parte-canales, sin ejecutar |  |  | Derivado · E5 |
+| ☆ [Por WhatsApp](../../../rules/permisos.md) | Después | E5 · Reconocer operador por WhatsApp sin permisos adicionales |  |  | Derivado · E5 |
+| ☆ [Reportes](../../../rules/paginado-y-busqueda.md) | Después | B11 · Reporte de corridas agregado sin motivos |  |  | Derivado · B11 |
 
 ## 8. Por detrás
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ☆ [RabbitMQ](../../../rules/rabbitmq.md) | Sí | T26 · Aplicar cambios por mensaje transaccional | ScheduledJobCatalogSync.cs | TR-08 tras caída sin repetir el efecto |  |
-| ☆ [Hangfire](../../../rules/trabajos-de-fondo.md) | Sí | T27 · Conservar calendario común sin barridos nuevos | ScheduledJobDispatcher.cs | TR-07 al reiniciar copias |  |
-| ☆ [Caché en Redis](../../../rules/cache.md) | No | No almacenar permisos ni consultas de casos en caché |  |  |  |
+| ☆ [RabbitMQ](../../../rules/rabbitmq.md) | Sí | T26 · Aplicar cambios por mensaje transaccional | ScheduledJobCatalogSync.cs | TR-08 tras caída sin repetir el efecto | Hecho · src/ArquitecturaBaseMultitenant.Application/Models/Platform/ApplyScheduledJobs.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · El mensaje repetido no volvió a ejecutar |
+| ☆ [Hangfire](../../../rules/trabajos-de-fondo.md) | Sí | T27 · Conservar calendario común sin barridos nuevos | ScheduledJobDispatcher.cs | TR-07 al reiniciar copias | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobCatalogSync.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Lo guardado sobrevivió a una copia que declara otro horario |
+| ☆ [Caché en Redis](../../../rules/cache.md) | No | No almacenar permisos ni consultas de casos en caché |  |  | Revisado · No se guarda nada en caché |
 | ☆ [Cuotas](../../../rules/cuotas.md) | Sí | T28 · Usar el perfil de rutas de Plataforma | PlatformStuckWorkController.cs | Verificar cuota por ruta con la matriz |  |
-| ☆ [Archivos](../../../rules/archivos.md) | Sí | T29 · Leer estado agregado de archivos liberados | StoredFileCleanupReader.cs | TR-09 sin exponer nombres ni borrar |  |
-| ☆ [Formularios](../../../rules/integrarse-con-lo-comun.md) | No | El trabajo 14 administra sesiones vencidas, no cambia formularios |  |  |  |
-| ★ [Paneles de Plataforma, si hay trabajos](../../../rules/trabajos-de-fondo.md) | Sí | T30 · Ofrecer controles solo a los trabajos habilitados | JobsPage.tsx | TR-08 devuelve 422 para protegidos |  |
+| ☆ [Archivos](../../../rules/archivos.md) | Sí | T29 · Leer estado agregado de archivos liberados | StoredFileCleanupReader.cs | TR-09 sin exponer nombres ni borrar | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Readers/FileBatchCaseReader.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · Contó el lote sin nombrar archivos |
+| ☆ [Formularios](../../../rules/integrarse-con-lo-comun.md) | No | El trabajo 14 administra sesiones vencidas, no cambia formularios |  |  | Revisado · No se tocaron los formularios |
+| ★ [Paneles de Plataforma, si hay trabajos](../../../rules/trabajos-de-fondo.md) | Sí | T30 · Ofrecer controles solo a los trabajos habilitados | JobsPage.tsx | TR-08 devuelve 422 para protegidos | Hecho · front/src/areas/platform/jobs/components/JobControls.tsx · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Los trabajos protegidos dieron 422 |
 | ★ [Registros](../../../rules/logs.md) | Sí | T31 · Omitir referencia, motivo y datos privados en logs | PlatformActionGuard.cs | Revisar trazas en TR-09 |  |
 | ★ [Volumen y varias copias](../../../rules/rendimiento.md) | Sí | T32 · Consultar por demanda y limitar las páginas | PlatformStuckWorkService.cs | S2 y S3 con dos copias y reposo |  |
 
@@ -317,16 +336,16 @@ La pregunta 3 distingue corridas parciales y fallidas. La consulta agrupa ambas 
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Capas](../../../rules/capas-y-flujo.md) | Sí | T33 · Mantener controlador, servicio y lector separados | PlatformScheduledJobsController.cs | Pruebas de arquitectura por capa |  |
-| ★ [SOLID y responsabilidades](../../../rules/capas-y-flujo.md) | Sí | T34 · Separar políticas y adaptadores de cada módulo | WorkStatePolicy.cs | TR-09 lectores independientes |  |
-| ★ [Patrones y piezas que ya existen](../../../rules/duplicacion.md) | Sí | T35 · Reutilizar guarda e idempotencia | PlatformActionGuard.cs | Evento único y reentrega |  |
-| ★ [Inyección de dependencias](../../../rules/capas-y-flujo.md) | Sí | T36 · Registrar lectores desde su módulo | WhatsAppInfrastructureModule.cs | Retirar módulo sin romper el núcleo |  |
-| ☆ [Librería antes que código propio](../../../rules/duplicacion.md) | Sí | T37 · Usar Cronos en B9 sin construir calendario | ScheduledJobCatalogSync.cs | Comparar tres fechas con Hangfire |  |
+| ★ [Capas](../../../rules/capas-y-flujo.md) | Sí | T33 · Mantener controlador, servicio y lector separados | PlatformScheduledJobsController.cs | Pruebas de arquitectura por capa | Hecho · src/ArquitecturaBaseMultitenant.Api/Controllers/Platform/PlatformWorkCasesController.cs · tests/ArquitecturaBaseMultitenant.ArchitectureTests/ControllerServiceRepositoryTests.cs · Las capas se respetan |
+| ★ [SOLID y responsabilidades](../../../rules/capas-y-flujo.md) | Sí | T34 · Separar políticas y adaptadores de cada módulo | WorkStatePolicy.cs | TR-09 lectores independientes | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/WorkCaseScopeVerifier.cs · tests/ArquitecturaBaseMultitenant.ArchitectureTests/ServiceDependencyCountTests.cs · Ninguna clase pasa el tope de dependencias |
+| ★ [Patrones y piezas que ya existen](../../../rules/duplicacion.md) | Sí | T35 · Reutilizar guarda e idempotencia | PlatformActionGuard.cs | Evento único y reentrega | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/PlatformActionGuard.cs · tests/ArquitecturaBaseMultitenant.ArchitectureTests/DuplicateCodeTests.cs · Sin copias nuevas |
+| ★ [Inyección de dependencias](../../../rules/capas-y-flujo.md) | Sí | T36 · Registrar lectores desde su módulo | WhatsAppInfrastructureModule.cs | Retirar módulo sin romper el núcleo | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/WhatsAppInfrastructureModule.cs · tests/ArquitecturaBaseMultitenant.ArchitectureTests/ModuleIsolationTests.cs · Cada módulo registra su lector |
+| ☆ [Librería antes que código propio](../../../rules/duplicacion.md) | Sí | T37 · Usar Cronos en B9 sin construir calendario | ScheduledJobCatalogSync.cs | Comparar tres fechas con Hangfire | Hecho · src/ArquitecturaBaseMultitenant.Infrastructure/Scheduling/ScheduledJobScheduler.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformJobScheduleTests.cs · Los turnos calculados con Cronos coinciden con Hangfire |
 
 ## 10. Cierre
 
 | Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
 |---|---|---|---|---|---|
-| ★ [Pruebas que pueden fallar](../../../rules/tests.md) | Sí | T38 · Cubrir conflictos, duplicados y accesos ajenos | PlatformScheduledJobTests.cs | TR-07 a TR-09 con dobles y luego integración |  |
-| ★ [Manual y documentación](../../../rules/documentacion.md) | Sí | T39 · Contrastar manual y contrato con lo habilitado | trabajos.mdx | Pasos de verificación de cada entrega |  |
+| ★ [Pruebas que pueden fallar](../../../rules/tests.md) | Sí | T38 · Cubrir conflictos, duplicados y accesos ajenos | PlatformScheduledJobTests.cs | TR-07 a TR-09 con dobles y luego integración | Hecho · src/ArquitecturaBaseMultitenant.Application/Services/Platform/WorkCaseFollowUpBuilder.cs · tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Platform/PlatformWorkCaseTests.cs · Dos operadores, cruces y repeticiones |
+| ★ [Manual y documentación](../../../rules/documentacion.md) | Sí | T39 · Contrastar manual y contrato con lo habilitado | trabajos.mdx | Pasos de verificación de cada entrega | Hecho · docs/manual/plataforma/trabajos.mdx · tests/ArquitecturaBaseMultitenant.ArchitectureTests/CapabilityCoverageTests.cs · Cada ruta tiene su canal o su motivo |
 | ★ [Qué se le muestra a Ezequiel](../../../rules/tests.md) | Sí | T40 · Mostrar cambios y casos con datos ficticios | spec-parte-cierre.md | F3 y F4 con motivo y permisos |  |

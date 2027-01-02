@@ -130,4 +130,20 @@
   <data name="Action.tenants.close@1.Area" xml:space="preserve"><value>Platform</value></data>
   <data name="Action.tenants.close@1.CatalogDescription" xml:space="preserve"><value>Prepares the closure of a suspended organization.</value></data>
   <data name="Action.tenants.close@1.Effect" xml:space="preserve"><value>It cannot be undone: nobody can enter again and its data is kept until it is purged.</value></data>
+  <data name="Action.jobs.reschedule@1.Name" xml:space="preserve"><value>Change the schedule of a job</value></data>
+  <data name="Action.jobs.reschedule@1.Description" xml:space="preserve"><value>Prepares a schedule change, a pause or turning off an automatic Platform job. The target is the name of the job. Send only what the person asked to change. mode is automatic, manual, paused or disabled. days are numbers from Monday 1 to Sunday 7 separated by commas, and all seven mean every day. timeOfDay is HH:mm, timeZoneId is an IANA zone and pauseDays goes only with paused. The person reviews it on the screen, writes the reason and confirms with their second factor. Do not ask for the reason or for any code. It does not run the job.</value></data>
+  <data name="Action.jobs.reschedule@1.Example" xml:space="preserve"><value>Move the usage limit cleanup to Sundays at 4</value></data>
+  <data name="Action.jobs.reschedule@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Action.jobs.reschedule@1.CatalogDescription" xml:space="preserve"><value>Prepares a schedule change or a pause for an automatic job.</value></data>
+  <data name="Action.jobs.reschedule@1.Effect" xml:space="preserve"><value>Changes when it runs across the whole service. Saving does not run it.</value></data>
+  <data name="Action.jobs.reschedule@1.Field.mode" xml:space="preserve"><value>Mode</value></data>
+  <data name="Action.jobs.reschedule@1.Field.days" xml:space="preserve"><value>Days</value></data>
+  <data name="Action.jobs.reschedule@1.Field.timeOfDay" xml:space="preserve"><value>Time</value></data>
+  <data name="Action.jobs.reschedule@1.Field.timeZoneId" xml:space="preserve"><value>Time zone</value></data>
+  <data name="Action.jobs.reschedule@1.Field.pauseDays" xml:space="preserve"><value>Days paused</value></data>
+  <data name="Action.jobs.reschedule@1.EveryDay" xml:space="preserve"><value>every day</value></data>
+  <data name="Action.jobs.reschedule@1.Mode.Automatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Action.jobs.reschedule@1.Mode.Manual" xml:space="preserve"><value>Manual</value></data>
+  <data name="Action.jobs.reschedule@1.Mode.Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="Action.jobs.reschedule@1.Mode.Disabled" xml:space="preserve"><value>Off</value></data>
 </root>

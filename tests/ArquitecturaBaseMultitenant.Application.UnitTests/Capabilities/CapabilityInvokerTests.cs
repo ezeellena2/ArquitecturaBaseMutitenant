@@ -203,7 +203,7 @@ public sealed class CapabilityInvokerTests
     public async Task Platform_job_reads_are_unknown_even_by_key_outside_platform(Access access, CapabilityChannel channel)
     {
         var invoker = new CapabilityInvoker(new FakeCaller(access, channel), new FakeReadOnlyScope());
-        var reads = new PlatformJobReadSource(null!, null!, TimeProvider.System).Capabilities;
+        var reads = new PlatformJobReadSource(null!, null!, null!, TimeProvider.System).Capabilities;
         Assert.Empty(await invoker.ListAvailableAsync(reads, read => read, Ct));
         foreach (var read in reads)
         {

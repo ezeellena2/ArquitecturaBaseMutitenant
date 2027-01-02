@@ -644,6 +644,12 @@
     ]
   },
   {
+    "path": "/plataforma/trabajos/casos",
+    "accesses": [
+      "platform"
+    ]
+  },
+  {
     "path": "/plataforma/trabajos/tecnico",
     "accesses": [
       "platform"

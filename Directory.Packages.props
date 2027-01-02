@@ -79,6 +79,8 @@
     <PackageVersion Include="OpenIddict.Validation.ServerIntegration" Version="7.7.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.Google" Version="10.0.12" />
     <PackageVersion Include="libphonenumber-csharp" Version="9.0.39" />
+    <!-- El cálculo de turnos que Hangfire trae adentro y no expone. -->
+    <PackageVersion Include="Cronos" Version="0.11.0" />
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
     <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />

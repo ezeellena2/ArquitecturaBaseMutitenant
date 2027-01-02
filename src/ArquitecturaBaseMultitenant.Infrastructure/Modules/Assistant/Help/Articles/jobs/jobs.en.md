@@ -6,4 +6,8 @@
 
 WhatsApp form retirement no longer runs on a schedule. It happens as soon as a form changes. Track it in **WhatsApp forms**.
 
-This is read-only. You cannot change schedules or run jobs on demand yet.
+3. With **Change job schedules**, open **View history** for a job and select **Change schedule**. Choose every day or some days, the time and the time zone, and check the next runs before saving. Saving does not run the job. Cleanups that delete texts or locations can only be paused, for up to seven days. With **Run jobs**, **Run now** requests a single run. What it deletes cannot be undone. Other jobs cannot be changed yet.
+
+4. With **View cases by organization**, open **View by organization** in **Stuck work**. Choose an organization and a reason, which is recorded in the audit log. Access lasts 15 minutes. You can take a case to show you are looking at it, record what was confirmed about one **To review**, or request again the deletion of files nobody uses. Recording an outcome sends nothing.
+
+Every change asks for your reason and your second factor. I can explain what will happen and calculate the runs, but you confirm it on the screen.

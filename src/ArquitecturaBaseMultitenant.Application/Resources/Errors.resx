@@ -268,4 +268,10 @@
   <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>Usaste tus consultas de hoy.</value></data>
   <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>La organización llegó al tope de consultas de este mes.</value></data>
   <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>No se pudo recibir la pregunta. Probá en un rato.</value></data>
+  <data name="Platform.ScheduledJob.NotConfigurable" xml:space="preserve"><value>Este trabajo no se puede cambiar ni correr desde acá.</value></data>
+  <data name="Platform.ScheduledJob.TurnedOff" xml:space="preserve"><value>El trabajo está en pausa o apagado. Volvé a prenderlo antes de ejecutarlo.</value></data>
+  <data name="Platform.StuckWork.CaseNotFound" xml:space="preserve"><value>No encontramos ese caso. Puede haberse resuelto o la consulta venció.</value></data>
+  <data name="Platform.StuckWork.CaseChanged" xml:space="preserve"><value>El caso cambió desde que lo abriste. Volvé a mirarlo antes de seguir.</value></data>
+  <data name="Platform.StuckWork.CaseNotTaken" xml:space="preserve"><value>Tomá el caso antes de cerrarlo o de registrar un resultado.</value></data>
+  <data name="Platform.StuckWork.ActionNotApplicable" xml:space="preserve"><value>Esa acción no corresponde a este caso.</value></data>
 </root>

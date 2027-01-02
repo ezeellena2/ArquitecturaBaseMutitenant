@@ -25,6 +25,7 @@ internal sealed partial class WhatsAppFlowSessionCleanupJob(
     public static string Function => "whatsapp.forms";
     public static ResourceManager Texts => WhatsAppTexts.ResourceManager;
     public static string Cron => "50 3 * * *";
+    public static IReadOnlyList<ScheduledJobMode> AllowedModes { get; } = [ScheduledJobMode.Automatic, ScheduledJobMode.Paused];
 
     internal async Task<int> RunOnceAsync(CancellationToken ct) =>
         checked((int)(await RunAsync(ct)).Affected.GetValueOrDefault());

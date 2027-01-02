@@ -14,6 +14,11 @@ public enum JobRunReason
     [JsonStringEnumMemberName("interrupted")] Interrupted,
     [JsonStringEnumMemberName("executionFailed")] ExecutionFailed,
     [JsonStringEnumMemberName("notStarted")] NotStarted,
+    [JsonStringEnumMemberName("notDue")] NotDue,
+    [JsonStringEnumMemberName("paused")] Paused,
+    [JsonStringEnumMemberName("turnedOff")] TurnedOff,
+    [JsonStringEnumMemberName("requestExpired")] RequestExpired,
+    [JsonStringEnumMemberName("requesterNotAllowed")] RequesterNotAllowed,
 }
 
 /// <summary>Permite distinguir lo previsto por el calendario de una corrida pedida por un operador.</summary>

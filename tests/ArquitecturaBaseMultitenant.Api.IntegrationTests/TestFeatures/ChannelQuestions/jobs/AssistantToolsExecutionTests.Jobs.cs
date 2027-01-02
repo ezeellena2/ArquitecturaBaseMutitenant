@@ -62,9 +62,10 @@ public sealed partial class AssistantToolsExecutionTests
     {
         var ct = AssistantTestData.Ct;
         var runs = services.GetRequiredService<IScheduledJobRunService>();
-        var completed = (await runs.StartAsync(Cleanup, ct)).Value;
+        var completed = (await runs.StartAsync(Cleanup, ct)).Value.Number;
         Assert.True((await runs.FinishAsync(completed, new(JobRunOutcome.Completed), ct)).IsSuccess);
-        var partial = (await runs.StartAsync(Cleanup, ct)).Value;
+        await ScheduledJobHistory.PassADayAsync(services, Cleanup, ct);
+        var partial = (await runs.StartAsync(Cleanup, ct)).Value.Number;
         Assert.True((await runs.FinishAsync(partial, new(JobRunOutcome.Partial, JobRunReason.ScopesFailed,
             FailedScopes: 1, HasPendingWork: true), ct)).IsSuccess);
 

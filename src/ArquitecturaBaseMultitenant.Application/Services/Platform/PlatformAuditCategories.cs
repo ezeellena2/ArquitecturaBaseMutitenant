@@ -17,6 +17,7 @@ internal static class PlatformAuditCategories
     public static string Of(SecurityEventType type) => type switch
     {
         _ when IsOrganization(type) => Organizations,
+        _ when IsWork(type) => Settings,
         // Los automáticos del segundo factor (E9) son ingresos, como en el tablero; el restablecimiento es de una cuenta.
         SecurityEventType.PlatformAuthenticatorConfigured or SecurityEventType.PlatformReauthenticated
             or SecurityEventType.PlatformRecoveryCodeUsed => SignIns,
@@ -32,6 +33,11 @@ internal static class PlatformAuditCategories
             or SecurityEventType.ModuleOfferChanged => Settings,
         _ => Other,
     };
+
+    private static bool IsWork(SecurityEventType type) => type is
+        SecurityEventType.ScheduledJobChanged or SecurityEventType.ScheduledJobRunRequested or SecurityEventType.PlatformWorkInspected
+            or SecurityEventType.WorkCaseTaken or SecurityEventType.WorkCaseReleased or SecurityEventType.WorkCaseReconciled
+            or SecurityEventType.WorkCaseRecovered;
 
     private static bool IsOrganization(SecurityEventType type) => type is
         SecurityEventType.OrganizationRejected or SecurityEventType.OrganizationSuspended

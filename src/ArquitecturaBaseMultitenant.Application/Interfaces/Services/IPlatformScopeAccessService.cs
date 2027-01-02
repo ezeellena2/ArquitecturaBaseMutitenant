@@ -9,4 +9,7 @@ public interface IPlatformScopeAccessService
 {
     Task<Result<Guid>> AuthorizeAsync(Guid tenantId, string reason, CancellationToken cancellationToken,
         string permission = PlatformPermissions.Tenants.Manage, SecurityEventChanges? evidence = null);
+
+    /// <summary>Solo el permiso vigente del operador, sin otro evento: la entrada ya se registró al abrir la consulta.</summary>
+    Task<Result<Guid>> VerifyAsync(string permission, CancellationToken cancellationToken);
 }

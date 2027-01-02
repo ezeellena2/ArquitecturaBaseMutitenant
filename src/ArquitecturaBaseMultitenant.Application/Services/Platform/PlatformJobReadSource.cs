@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -11,11 +13,12 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
 /// <summary>Consultas del operador sobre trabajos. Solo el detalle técnico identifica colas y contratos.</summary>
-internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, IPlatformStuckWorkService work,
+internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, IPlatformStuckWorkService work, IPlatformJobScheduleService schedules,
     TimeProvider clock) : IReadCapabilitySource
 {
     internal const string Detail = "platform_job";
     private const string List = "platform_jobs";
+    private const string Preview = "platform_job_preview";
     private const string Stuck = "platform_stuck_work";
     private const string Technical = "platform_queues";
 
@@ -34,6 +37,15 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
         {
             Exposure = CapabilityExposure.PlatformWithoutPeople,
             Routes = ["GET api/platform/scheduled-jobs/{id}", "GET api/platform/scheduled-jobs/runs"],
+            Screen = "platform.jobs.detail",
+        },
+        new(Preview, 1, Access.Platform, [PlatformPermissions.Jobs.Read], null,
+            [new("jobId", "string", true) { TextLimit = 128 },
+                CapabilityParameter.Array("days", new("day", "integer", true) { IntegerLimit = 7 }, 7),
+                new("timeOfDay", "string", true) { TextLimit = 8 }, new("timeZoneId", "string", true) { TextLimit = 128 }])
+        {
+            Exposure = CapabilityExposure.PlatformWithoutPeople,
+            Routes = ["GET api/platform/scheduled-jobs/{id}/next-runs"],
             Screen = "platform.jobs.detail",
         },
         new(Stuck, 1, Access.Platform, [PlatformPermissions.Jobs.Read], null,
@@ -60,6 +72,7 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
         {
             List => ListAsync(arguments.Flag("attention"), cancellationToken),
             Detail => DetailAsync(arguments.Text("jobId")!, arguments.Number("number", 0), cancellationToken),
+            Preview => PreviewAsync(arguments, cancellationToken),
             Stuck => StuckAsync(arguments.Flag("attention"), arguments.Text("function"), cancellationToken),
             Technical => TechnicalAsync(cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(capability)),
@@ -88,6 +101,8 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
                 row.FailuresLast30Days,
                 row.PartialLast30Days,
                 row.NextRunAtUtc,
+                row.Policy?.Mode,
+                row.Policy?.PausedUntilUtc,
             }).ToArray();
         return Project(new { result.Value.ObservedAtUtc, Total = items.Length, Items = items });
     }
@@ -132,9 +147,25 @@ internal sealed class PlatformJobReadSource(IPlatformScheduledJobService jobs, I
             job.FailuresLast30Days,
             job.PartialLast30Days,
             job.NextRunAtUtc,
+            job.Editable,
+            job.Policy?.Mode,
+            job.Policy?.PausedUntilUtc,
+            job.Policy?.Warning,
+            job.Policy?.RunWarning,
             History = history,
             runs.Value.HasMore,
         });
+    }
+
+    // Calcular un horario no lo guarda: para eso el operador abre la ficha, escribe el motivo y pone su segundo factor.
+    private async Task<Result<CapabilityData>> PreviewAsync(CapabilityArguments arguments, CancellationToken ct)
+    {
+        var days = arguments.Items("days", item => item.GetInt32()) ?? [];
+        if (!TimeOnly.TryParseExact(arguments.Text("timeOfDay"), ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            return FieldErrors.Validation("timeOfDay", ValidationTexts.JobTimeInvalid);
+        var result = await schedules.PreviewAsync(arguments.Text("jobId")!, new JobScheduleInput(
+            days.Length == 0 ? JobScheduleKind.Daily : JobScheduleKind.Weekly, days, time, arguments.Text("timeZoneId")), ct);
+        return result.IsFailure ? result.Error : Project(new { ObservedAtUtc = clock.GetUtcNow().UtcDateTime, result.Value.NextRunsUtc });
     }
 
     private async Task<Result<CapabilityData>> StuckAsync(bool? attention, string? function, CancellationToken ct)

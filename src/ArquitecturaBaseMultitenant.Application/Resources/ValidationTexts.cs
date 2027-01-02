@@ -89,6 +89,12 @@ public static class ValidationTexts
 
     public static string ReportMixedCurrencies => Get(nameof(ReportMixedCurrencies));
 
+    public static string JobDaysInvalid => Get(nameof(JobDaysInvalid));
+
+    public static string JobTimeInvalid => Get(nameof(JobTimeInvalid));
+
+    public static string JobPauseInvalid => Get(nameof(JobPauseInvalid));
+
     public static string ReportTooComplex => Get(nameof(ReportTooComplex));
 
     public static string ModuleExpiryShortens(string currentEnd) =>

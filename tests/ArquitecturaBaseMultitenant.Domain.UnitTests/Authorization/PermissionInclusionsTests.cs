@@ -88,6 +88,11 @@ public sealed class PermissionInclusionsTests
             ["platform.settings.manage"] = ["platform.settings.read"],
             ["platform.integrations.manage"] = ["platform.integrations.read"],
             ["platform.helpdesk.manage"] = ["platform.helpdesk.read"],
+            ["platform.jobs.manage"] = ["platform.jobs.read"],
+            ["platform.jobs.run"] = ["platform.jobs.read"],
+            ["platform.jobs.inspect"] = ["platform.jobs.read"],
+            ["platform.jobs.review"] = ["platform.jobs.read", "platform.jobs.inspect"],
+            ["platform.jobs.recover"] = ["platform.jobs.read", "platform.jobs.inspect"],
         }, PlatformPermissions.All.Where(code => PlatformPermissions.Inclusions.Of(code).Count > 0)
             .ToDictionary(code => code, code => PlatformPermissions.Inclusions.Of(code).ToArray()));
         Assert.Equal(Permissions.All, Permissions.Inclusions.All);

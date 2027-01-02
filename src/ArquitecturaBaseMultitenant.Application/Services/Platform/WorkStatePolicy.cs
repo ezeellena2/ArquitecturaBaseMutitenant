@@ -61,8 +61,12 @@ internal static class WorkStatePolicy
         _ => throw new ArgumentOutOfRangeException(nameof(outcome))
     };
 
-    public static bool IsLate(ScheduledJobCalendarRow job, DateTime nowUtc) =>
-        job.NextRunAtUtc is null || MissedStartUtc(job, nowUtc).HasValue;
+    public static bool IsLate(ScheduledJobCalendarRow job, DateTime nowUtc, bool unscheduled = false) =>
+        (job.NextRunAtUtc is null && !unscheduled) || MissedStartUtc(job, nowUtc).HasValue;
+
+    /// <summary>Un pedido a mano que nadie empezó a tiempo.</summary>
+    public static bool IsForgotten(ScheduledJobRunRow? run, DateTime nowUtc) =>
+        run is { Outcome: JobRunOutcome.Requested } && run.RequestedAtUtc < nowUtc - Late;
 
     // El calendario puede haber avanzado al próximo turno mientras el anterior todavía espera.
     public static DateTime? MissedStartUtc(ScheduledJobCalendarRow job, DateTime nowUtc) =>

@@ -6,4 +6,8 @@
 
 El retiro de formularios de WhatsApp dejó de tener horario. Se hace apenas cambia un formulario y se sigue en **Formularios por WhatsApp**.
 
-Solo podés consultar. Todavía no se puede cambiar el horario ni correr un trabajo a pedido.
+3. Con **Cambiar horarios de trabajos**, abrí **Ver historial** de un trabajo y tocá **Cambiar horario**. Podés elegir todos los días o algunos, la hora y la zona, y ver los próximos turnos antes de guardar. Guardar no lo ejecuta. Las limpiezas que borran textos o ubicaciones solo se pausan, hasta siete días. Con **Ejecutar trabajos**, **Ejecutar ahora** pide que corra una vez. Lo que borra no se puede deshacer. Los demás trabajos todavía no se pueden cambiar.
+
+4. Con **Ver casos por organización**, abrí **Ver por organización** en **Qué está trabado**. Elegís una organización y el motivo, que queda en Auditoría. La consulta dura 15 minutos. Podés tomar un caso para avisar que lo estás mirando, registrar qué se comprobó de uno **A revisar** o volver a pedir el borrado de archivos que ya nadie usa. Registrar un resultado no envía nada.
+
+Cada cambio pide tu motivo y tu segundo factor. Desde acá te puedo explicar qué va a pasar y calcular los turnos, pero lo confirmás vos en la pantalla.

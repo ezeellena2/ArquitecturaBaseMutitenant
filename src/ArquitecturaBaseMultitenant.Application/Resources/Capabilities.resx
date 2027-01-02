@@ -309,4 +309,13 @@
   <data name="Read.org_brand_preview@1.Description" xml:space="preserve"><value>Simula colores (#RRGGBB o auto) y letra sin guardar.</value></data>
   <data name="Read.org_brand_preview@1.Subject" xml:space="preserve"><value>la vista previa de la marca</value></data>
   <data name="Read.org_brand_preview@1.Example" xml:space="preserve"><value>¿Cómo quedan los botones amarillos?</value></data>
+  <data name="Read.platform_job_preview@1.Description" xml:space="preserve"><value>Calcula los 3 próximos turnos de un horario sin guardarlo. Sin days, todos los días.</value></data>
+  <data name="Read.platform_job_preview@1.Subject" xml:space="preserve"><value>los próximos turnos</value></data>
+  <data name="Read.platform_job_preview@1.Example" xml:space="preserve"><value>¿Cuándo correría los domingos a las 4?</value></data>
+  <data name="Read.platform_job_preview@1.Keywords" xml:space="preserve"><value>horario cambiar pasar domingos próximos turnos pausar</value></data>
+  <data name="Read.platform_job_preview@1.Area" xml:space="preserve"><value>Plataforma</value></data>
+  <data name="Read.platform_job_preview@1.CatalogDescription" xml:space="preserve"><value>Calcula cuándo correría un trabajo con otro horario, sin cambiarlo.</value></data>
+  <data name="Screen.platform.jobs.cases.Name" xml:space="preserve"><value>Casos de una organización</value></data>
+  <data name="Screen.platform.jobs.cases.Ask.1" xml:space="preserve"><value>¿Qué quiere decir «A revisar»?</value></data>
+  <data name="Screen.platform.jobs.cases.Ask.2" xml:space="preserve"><value>¿Qué pasa si vuelvo a pedir un borrado?</value></data>
 </root>

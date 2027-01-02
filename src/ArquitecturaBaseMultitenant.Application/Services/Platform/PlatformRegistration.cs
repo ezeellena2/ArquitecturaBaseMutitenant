@@ -1,7 +1,10 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Configuration.Security;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
@@ -18,9 +21,8 @@ internal static class PlatformRegistration
         services.AddScoped<IReadCapabilitySource, PlatformRecoveryReadSource>();
         services.AddScoped<IReadCapabilitySource, PlatformSecurityReadSource>();
         services.AddScoped<IAssistantScreenSource, PlatformScreenSource>();
-        services.AddScoped<IReadCapabilitySource, PlatformJobReadSource>();
-        services.AddScoped<IAssistantScreenSource, PlatformJobScreenSource>();
         AddPlatformSettings(services);
+        AddPlatformWork(services);
         services.AddScoped<IPlatformFeatureService, PlatformFeatureService>();
         services.AddScoped<PlatformFeatureListBuilder>();
         services.AddScoped<PlatformFeatureWriter>();
@@ -50,11 +52,7 @@ internal static class PlatformRegistration
         services.AddScoped<IPlatformAuthenticatorService, PlatformAuthenticatorService>();
         services.AddScoped<PlatformOperatorProvisioner>();
         services.AddScoped<PlatformOperatorInvitationNotifier>();
-        services.AddScoped<IScheduledJobRunService, ScheduledJobRunService>();
         services.AddScoped<IPlatformAuditService, PlatformAuditService>();
-        services.AddScoped<IPlatformScheduledJobService, PlatformScheduledJobService>();
-        services.AddScoped<IWorkSummaryReader, WorkSummaryBuilder>();
-        services.AddScoped<IPlatformStuckWorkService, PlatformStuckWorkService>();
         services.AddScoped<IPlatformLegalService, PlatformLegalService>();
         services.AddScoped<PlatformOperatorGuard>();
         services.AddScoped<PlatformAccessNotifier>();
@@ -65,6 +63,27 @@ internal static class PlatformRegistration
         services.AddScoped<PlatformTenantCreator>();
         services.AddScoped<PlatformTenantActivator>();
         return services;
+    }
+
+    // Los horarios, lo trabado y las intervenciones sobre un caso.
+    private static void AddPlatformWork(IServiceCollection services)
+    {
+        services.AddScoped<IReadCapabilitySource, PlatformJobReadSource>();
+        services.AddScoped<IAssistantScreenSource, PlatformJobScreenSource>();
+        services.AddScoped<IAssistantActionSource, PlatformJobActionSource>();
+        services.AddScoped<IScheduledJobRunService, ScheduledJobRunService>();
+        services.AddScoped<IPlatformScheduledJobService, PlatformScheduledJobService>();
+        services.AddScoped<IWorkSummaryReader, WorkSummaryBuilder>();
+        services.AddScoped<IPlatformStuckWorkService, PlatformStuckWorkService>();
+        services.AddScoped<IPlatformJobScheduleService, PlatformJobScheduleService>();
+        services.AddScoped<IQueuedMessageConsumer<ApplyScheduledJobs>>(provider => provider.GetRequiredService<IPlatformJobScheduleService>());
+        services.AddScoped<PlatformWorkAuditWriter>();
+        services.AddScoped<IPlatformWorkCaseService, PlatformWorkCaseService>();
+        services.AddScoped<IPlatformWorkInterventionService, PlatformWorkInterventionService>();
+        services.AddScoped<WorkCaseScopeVerifier>();
+        services.AddScoped<WorkCaseResolver>();
+        services.AddScoped<WorkCaseFollowUpBuilder>();
+        services.AddScoped<IDurableIdempotencyContributor, WorkScopeReplayVerifier>();
     }
 
     private static void AddPlatformSettings(IServiceCollection services)

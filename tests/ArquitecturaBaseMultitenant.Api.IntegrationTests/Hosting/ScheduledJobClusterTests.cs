@@ -1,6 +1,7 @@
 using System.Resources;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Resources;
 using ArquitecturaBaseMultitenant.Domain.Platform;
@@ -569,6 +570,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
         services.AddSingleton(state);
         services.AddScoped(_ => new RecordingScope(factory.Services));
         services.AddScoped(provider => provider.GetRequiredService<RecordingScope>().Runs);
+        services.AddScoped(provider => provider.GetRequiredService<RecordingScope>().Policies);
         services.AddSingleton<JobStorage>(storage);
         // Los nodos de prueba comparten proceso y pueden apagarse en cualquier orden.
         // Sus clientes no deben instalar un ILoggerFactory de vida limitada en Hangfire.
@@ -645,6 +647,7 @@ public sealed class ScheduledJobClusterTests(ApiFactory factory)
     {
         private readonly AsyncServiceScope _scope = services.CreateAsyncScope();
         public IScheduledJobRunService Runs => _scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        public IScheduledJobPolicyRepository Policies => _scope.ServiceProvider.GetRequiredService<IScheduledJobPolicyRepository>();
         public ValueTask DisposeAsync() => _scope.DisposeAsync();
     }
 

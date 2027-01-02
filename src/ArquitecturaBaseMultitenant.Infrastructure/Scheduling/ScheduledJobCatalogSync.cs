@@ -1,9 +1,13 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using Hangfire;
 using Hangfire.Common;
 using Hangfire.Storage;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -13,12 +17,13 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 /// Sincroniza el catálogo de <see cref="IScheduledJob"/> registrados con Hangfire en UTC y elimina con
 /// <see cref="IRecurringJobManager.RemoveIfExists"/> únicamente los trabajos que ninguna réplica viva del clúster
 /// declara, evitando que una copia saliente que reinicia o escala durante un despliegue borre los trabajos nuevos de la
-/// versión entrante (ADR 0060 y 0076 §5 y §8).
+/// versión entrante (ADR 0060 y 0076 §5 y §8). El horario que guardó un operador manda sobre el declarado en el código.
 /// </summary>
 internal sealed partial class ScheduledJobCatalogSync(
     JobStorage jobStorage,
     IRecurringJobManager recurringJobs,
     ScheduledJobCatalog catalog,
+    IServiceScopeFactory scopes,
     TimeProvider clock,
     ILogger<ScheduledJobCatalogSync> logger) : IHostedService
 {
@@ -26,6 +31,9 @@ internal sealed partial class ScheduledJobCatalogSync(
     private const string ReplicasHashKey = "mt:scheduled-job-replicas";
     private static readonly TimeSpan SyncLockTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan BootGraceWindow = TimeSpan.FromSeconds(60);
+
+    // Registrar un trabajo no lo ejecuta: se nombra el método sin llamarlo.
+    private static readonly MethodInfo DispatcherRun = typeof(ScheduledJobDispatcher).GetMethod(nameof(ScheduledJobDispatcher.RunAsync))!;
 
     private bool _hosted;
 
@@ -39,33 +47,31 @@ internal sealed partial class ScheduledJobCatalogSync(
         return SyncCoreAsync(registerHostedReplica: true, unregisterHostedReplica: false, cancellationToken);
     }
 
-    public Task StopAsync(CancellationToken cancellationToken)
+    public async Task StopAsync(CancellationToken cancellationToken)
     {
         if (!_hosted)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         _hosted = false;
         try
         {
-            return SyncCoreAsync(registerHostedReplica: false, unregisterHostedReplica: true, cancellationToken);
+            await SyncCoreAsync(registerHostedReplica: false, unregisterHostedReplica: true, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return Task.CompletedTask;
         }
         catch
         {
             // Si la base ya cayó durante el apagado del contenedor, el ServerWatchdog vence el latido de esta copia solo.
-            return Task.CompletedTask;
         }
     }
 
     public Task SyncAsync(CancellationToken cancellationToken) =>
         SyncCoreAsync(registerHostedReplica: _hosted, unregisterHostedReplica: false, cancellationToken);
 
-    private Task SyncCoreAsync(bool registerHostedReplica, bool unregisterHostedReplica, CancellationToken cancellationToken)
+    private async Task SyncCoreAsync(bool registerHostedReplica, bool unregisterHostedReplica, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -118,7 +124,7 @@ internal sealed partial class ScheduledJobCatalogSync(
         // Si la última réplica viva se está apagando (reinicio de una sola copia), deja la tabla de recurrentes intacta.
         if (unregisterHostedReplica && aliveEntries.Count == 0)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         var desiredJobs = new Dictionary<string, string>(alivePeerJobs, StringComparer.Ordinal);
@@ -144,18 +150,34 @@ internal sealed partial class ScheduledJobCatalogSync(
             }
         }
 
-        var options = new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc };
-        foreach (var (jobId, cron) in desiredJobs)
+        // Se lee con el lock tomado: si otra copia guarda mientras tanto, su propio aviso vuelve a pasar por acá.
+        Schedule(desiredJobs, await ReadPoliciesAsync(cancellationToken), cancellationToken);
+    }
+
+    private void Schedule(Dictionary<string, string> desiredJobs, Dictionary<string, ScheduledJobPolicy> policies, CancellationToken cancellationToken)
+    {
+        foreach (var (jobId, declared) in desiredJobs)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var policy = policies.GetValueOrDefault(jobId);
+            var cron = policy is null ? declared : ScheduledJobScheduler.Cron(policy);
+            var options = new RecurringJobOptions
+            {
+                TimeZone = policy is null ? TimeZoneInfo.Utc : TimeZoneInfo.FindSystemTimeZoneById(policy.TimeZoneId),
+            };
             recurringJobs.AddOrUpdate(
                 jobId,
-                Job.FromExpression<ScheduledJobDispatcher>(dispatcher => dispatcher.RunAsync(jobId, CancellationToken.None)),
+                new Job(typeof(ScheduledJobDispatcher), DispatcherRun, jobId, CancellationToken.None),
                 cron,
                 options);
         }
+    }
 
-        return Task.CompletedTask;
+    private async Task<Dictionary<string, ScheduledJobPolicy>> ReadPoliciesAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return (await scope.ServiceProvider.GetRequiredService<IScheduledJobPolicyRepository>().ListAsync(ct))
+            .ToDictionary(policy => policy.JobId, StringComparer.Ordinal);
     }
 
     private static bool IsServerLive(string replicaId, string[] liveServerNames)

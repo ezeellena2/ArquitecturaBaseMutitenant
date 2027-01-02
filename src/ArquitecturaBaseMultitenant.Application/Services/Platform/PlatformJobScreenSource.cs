@@ -7,7 +7,7 @@ using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 
-/// <summary>Las tres vistas de Trabajos y la ficha elegida dentro de Horarios.</summary>
+/// <summary>Las vistas de Trabajos y la ficha elegida dentro de Horarios. De los casos solo se ofrece la ayuda: su contenido no sale al modelo.</summary>
 internal sealed class PlatformJobScreenSource : IAssistantScreenSource
 {
     public ResourceManager Texts => CapabilityTexts.ResourceManager;
@@ -28,6 +28,11 @@ internal sealed class PlatformJobScreenSource : IAssistantScreenSource
         new("platform.jobs.stuck", Access.Platform, "/plataforma/trabajos/trabados")
         {
             Permissions = [PlatformPermissions.Jobs.Read],
+            HelpTopics = ["platform.jobs"],
+        },
+        new("platform.jobs.cases", Access.Platform, "/plataforma/trabajos/casos")
+        {
+            Permissions = [PlatformPermissions.Jobs.Inspect],
             HelpTopics = ["platform.jobs"],
         },
         new("platform.jobs.technical", Access.Platform, "/plataforma/trabajos/tecnico")

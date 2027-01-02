@@ -28,6 +28,7 @@ public sealed class IdempotencyCleanupJob(
     public static string Function => "limits";
     public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "35 3 * * *";
+    public static IReadOnlyList<ScheduledJobMode> AllowedModes { get; } = [ScheduledJobMode.Automatic, ScheduledJobMode.Paused];
 
     internal async Task<int> CleanupOnceAsync(CancellationToken ct) =>
         checked((int)(await RunAsync(ct)).Affected.GetValueOrDefault());

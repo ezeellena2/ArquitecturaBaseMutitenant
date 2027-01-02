@@ -1,5 +1,7 @@
 using System.Resources;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -7,7 +9,10 @@ using Microsoft.Extensions.Logging;
 namespace ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 
 /// <summary>Identidad, horario y recursos del trabajo instalado por el núcleo o por un módulo.</summary>
-public sealed record ScheduledJobDescriptor(string Id, string Cron, Type JobType, string Function, ResourceManager Texts);
+public sealed record ScheduledJobDescriptor(string Id, string Cron, Type JobType, string Function, ResourceManager Texts)
+{
+    public IReadOnlyList<ScheduledJobMode> AllowedModes { get; init; } = [];
+}
 
 /// <summary>Indexa los trabajos instalados por identidad para ejecutar cada horario con su implementación.</summary>
 internal sealed class ScheduledJobCatalog
@@ -71,7 +76,7 @@ public static class ScheduledJobRegistration
                 $"Duplicate scheduled job id '{id}'. Scheduled job ids must be unique.");
         }
 
-        services.AddSingleton(new ScheduledJobDescriptor(id, cron, typeof(TJob), TJob.Function, TJob.Texts));
+        services.AddSingleton(new ScheduledJobDescriptor(id, cron, typeof(TJob), TJob.Function, TJob.Texts) { AllowedModes = TJob.AllowedModes });
         services.TryAddScoped<TJob>();
         return services;
     }
@@ -79,11 +84,14 @@ public static class ScheduledJobRegistration
     internal static IServiceCollection AddScheduledJobInfrastructure(this IServiceCollection services)
     {
         services.TryAddSingleton<ScheduledJobCatalog>();
+        services.TryAddScoped<IScheduledJobScheduler>(provider => new ScheduledJobScheduler(
+            provider.GetRequiredService<ScheduledJobCatalogSync>(), provider.GetRequiredService<Hangfire.IRecurringJobManager>()));
         services.TryAddScoped(provider => new ScheduledJobDispatcher(
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<ScheduledJobCatalog>(),
             provider.GetRequiredService<ILogger<ScheduledJobDispatcher>>(),
-            provider.GetService<Hangfire.JobStorage>()));
+            provider.GetService<Hangfire.JobStorage>(),
+            provider.GetService<ScheduledJobCatalogSync>()));
         return services;
     }
 }

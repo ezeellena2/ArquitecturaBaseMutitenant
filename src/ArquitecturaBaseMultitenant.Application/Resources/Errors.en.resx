@@ -268,4 +268,10 @@
   <data name="LinkedPerson.Question.DailyLimit" xml:space="preserve"><value>You used your queries for today.</value></data>
   <data name="LinkedPerson.Question.MonthlyLimit" xml:space="preserve"><value>The organization reached its limit of queries for this month.</value></data>
   <data name="LinkedPerson.Question.Unavailable" xml:space="preserve"><value>The question could not be received. Try again in a while.</value></data>
+  <data name="Platform.ScheduledJob.NotConfigurable" xml:space="preserve"><value>This job cannot be changed or run from here.</value></data>
+  <data name="Platform.ScheduledJob.TurnedOff" xml:space="preserve"><value>The job is paused or disabled. Turn it back on before running it.</value></data>
+  <data name="Platform.StuckWork.CaseNotFound" xml:space="preserve"><value>We could not find that case. It may have been resolved, or the session expired.</value></data>
+  <data name="Platform.StuckWork.CaseChanged" xml:space="preserve"><value>The case changed since you opened it. Check it again before continuing.</value></data>
+  <data name="Platform.StuckWork.CaseNotTaken" xml:space="preserve"><value>Take the case before closing it or recording an outcome.</value></data>
+  <data name="Platform.StuckWork.ActionNotApplicable" xml:space="preserve"><value>That action does not apply to this case.</value></data>
 </root>

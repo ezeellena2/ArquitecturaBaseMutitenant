@@ -232,6 +232,7 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppBroadcastDeliveryReader, WhatsAppBroadcastDeliveryReader>();
         services.AddScoped<IWhatsAppBroadcastReader, WhatsAppBroadcastReader>();
         services.AddScoped<IWorkBacklogReader, WhatsAppBroadcastBacklogReader>();
+        services.AddScoped<IStuckWorkCaseReader, WhatsAppBroadcastCaseReader>();
         services.AddScoped<WhatsAppBroadcastPacer>();
     }
 

@@ -153,4 +153,14 @@
   <data name="PermissionDescription.platform.helpdesk.manage" xml:space="preserve"><value>View the Support inbox, select the correct Jira issue and resume stopped deliveries.</value></data>
   <data name="Permission.platform.helpdesk.read" xml:space="preserve"><value>View the Support inbox</value></data>
   <data name="PermissionDescription.platform.helpdesk.read" xml:space="preserve"><value>View requests and screenshots from organizations, including private requests.</value></data>
+  <data name="Permission.platform.jobs.manage" xml:space="preserve"><value>Change job schedules</value></data>
+  <data name="PermissionDescription.platform.jobs.manage" xml:space="preserve"><value>Change the schedule of jobs that allow it, pause them and disable them. Includes viewing jobs.</value></data>
+  <data name="Permission.platform.jobs.run" xml:space="preserve"><value>Run jobs</value></data>
+  <data name="PermissionDescription.platform.jobs.run" xml:space="preserve"><value>Request that a job run now. Includes viewing jobs.</value></data>
+  <data name="Permission.platform.jobs.inspect" xml:space="preserve"><value>View cases by organization</value></data>
+  <data name="PermissionDescription.platform.jobs.inspect" xml:space="preserve"><value>See what is stuck in an organization, with a reason recorded in the audit log. It does not show messages or personal data.</value></data>
+  <data name="Permission.platform.jobs.review" xml:space="preserve"><value>Follow up and reconcile cases</value></data>
+  <data name="PermissionDescription.platform.jobs.review" xml:space="preserve"><value>Take a stuck case and record the outcome of an uncertain delivery. Includes viewing cases by organization.</value></data>
+  <data name="Permission.platform.jobs.recover" xml:space="preserve"><value>Recover file deletions</value></data>
+  <data name="PermissionDescription.platform.jobs.recover" xml:space="preserve"><value>Request again the deletion of files nobody uses. Includes viewing cases by organization.</value></data>
 </root>

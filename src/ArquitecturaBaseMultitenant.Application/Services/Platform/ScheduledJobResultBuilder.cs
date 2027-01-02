@@ -9,11 +9,11 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Platform;
 /// <summary>Explica el resultado en el idioma del operador, con la unidad del trabajo y los mismos topes que los datos publicados.</summary>
 internal sealed class ScheduledJobResultBuilder(DisplayFormatter formatter, DisplayFormatContext context)
 {
-    public string? ScheduleReason(ScheduledJobCalendarRow time, DateTime nowUtc)
+    public string? ScheduleReason(ScheduledJobCalendarRow time, DateTime nowUtc, bool unscheduled = false)
     {
         if (WorkStatePolicy.MissedStartUtc(time, nowUtc) is { } missedUtc)
             return Format(Common("Reason.NotStarted"), formatter.FormatTime(missedUtc, context));
-        return time.NextRunAtUtc is null ? Common("Reason.NotScheduled") : null;
+        return time.NextRunAtUtc is null && !unscheduled ? Common("Reason.NotScheduled") : null;
     }
 
     public JobExecutionResponse Execution(ScheduledJobDefinitionRow job, ScheduledJobRunRow run, bool locked)

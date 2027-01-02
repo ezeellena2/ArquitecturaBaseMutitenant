@@ -15,6 +15,18 @@ public sealed class SecurityEventChanges
     public void AddEnum<T>(string key, T? before, T? after) where T : struct, Enum =>
         Add(key, before?.ToString(), after?.ToString());
 
+    public void AddTime(string key, TimeOnly? before, TimeOnly? after) => Add(key, before, after);
+
+    /// <summary>Un código cerrado del sistema, como una zona horaria o una hora. Un texto con espacios no entra.</summary>
+    public void AddCode(string key, string? before, string? after)
+    {
+        if (!IsCode(before) || !IsCode(after)) throw new ArgumentException("Only technical codes are allowed.");
+        Add(key, before, after);
+    }
+
+    private static bool IsCode(string? value) =>
+        value is null || (value.Length is > 0 and <= 64 && value.All(c => char.IsAsciiLetterOrDigit(c) || "._-+/:,".Contains(c, StringComparison.Ordinal)));
+
     public void AddMoney(string key, Money? before, Money? after) =>
         Add(key, before is null ? null : new { amount = before.Amount, currency = before.Currency.Value },
             after is null ? null : new { amount = after.Amount, currency = after.Currency.Value });

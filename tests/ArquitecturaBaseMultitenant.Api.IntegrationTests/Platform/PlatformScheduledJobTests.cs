@@ -176,7 +176,8 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
         Assert.NotEmpty(partial.LastRun.Unit!);
         Assert.NotEmpty(partial.LastRun.ReasonText!);
         Assert.NotEmpty(partial.NextStep);
-        Assert.False(partial.Editable);
+        Assert.True(partial.Editable);
+        Assert.False(jobs[0].Editable);
 
         var detail = await client.GetFromJsonAsync<ScheduledJobDetailResponse>($"{Path}/{Cleanup}", Json, Ct);
         Assert.Equal(partial.LastRun, detail!.LastRun);
@@ -365,6 +366,7 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
 
         async Task<long> RunWithHistoryAsync()
         {
+            await ScheduledJobHistory.PassADayAsync(current.Services, Cleanup, Ct);
             await using var scope = current.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<ScheduledJobDispatcher>().RunAsync(Cleanup, Ct);
             var row = await JobAsync(client, Cleanup);
@@ -498,10 +500,11 @@ public sealed class PlatformScheduledJobTests(ApiFactory factory)
     {
         await using var scope = host.Services.CreateAsyncScope();
         var runs = scope.ServiceProvider.GetRequiredService<IScheduledJobRunService>();
+        await ScheduledJobHistory.PassADayAsync(host.Services, id, Ct);
         var start = await runs.StartAsync(id, Ct);
         Assert.True(start.IsSuccess);
         if (result is not null)
-            Assert.True((await runs.FinishAsync(start.Value, result, Ct)).IsSuccess);
-        return start.Value;
+            Assert.True((await runs.FinishAsync(start.Value.Number, result, Ct)).IsSuccess);
+        return start.Value.Number;
     }
 }

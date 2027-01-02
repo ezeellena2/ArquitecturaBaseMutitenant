@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Features;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
@@ -428,6 +429,24 @@ public sealed class StuckWorkFunctionTests
         Assert.Contains(scans, node => node.TryGetProperty("Index Cond", out var condition)
             && condition.GetString()!.Contains("work_id", StringComparison.Ordinal)
             && condition.GetString()!.Contains("inserted_at >", StringComparison.Ordinal));
+
+        // Los casos de la organización que concentra el 90 % del tráfico, sin recorrer las tablas enteras.
+        const string busiest = "00000000-0000-0000-0000-000000000100";
+        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.tenant_id',{busiest},false)", Ct);
+        plans.Clear();
+        await using var cases = new NpgsqlCommand("""
+            SELECT count(*) FROM messaging.read_scope_work($1,$2,$2-interval '30 days',$2-interval '2 minutes',$2-interval '5 minutes',
+                $2-interval '2 minutes',$3::jsonb,NULL,1000)
+            """, connection);
+        cases.Parameters.AddWithValue(Guid.Parse(busiest));
+        cases.Parameters.AddWithValue(Now);
+        cases.Parameters.AddWithValue(Catalog);
+        var timer = Stopwatch.StartNew();
+        Assert.Equal(902L, await cases.ExecuteScalarAsync(Ct));
+        TestContext.Current.TestOutputHelper?.WriteLine($"Casos de la organización con más tráfico: {timer.ElapsedMilliseconds} ms.");
+        Assert.True(timer.ElapsedMilliseconds < 500, $"Los casos tardaron {timer.ElapsedMilliseconds} ms.");
+        Assert.DoesNotContain(plans.Where(text => text.Contains("dispatch_events", StringComparison.Ordinal)),
+            text => Regex.IsMatch(text, "\"Node Type\": \"Seq Scan\"[^{}]*\"Relation Name\": \"dispatch_e(vents|ffects)\""));
     }
 
     // S1, en un servidor propio. El tiempo de espera es real y no alarga las corridas normales.

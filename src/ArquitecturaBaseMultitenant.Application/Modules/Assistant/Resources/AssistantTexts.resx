@@ -255,4 +255,5 @@
   <data name="Proposal.Review" xml:space="preserve"><value>Revisar en pantalla</value></data>
   <data name="Proposal.Message" xml:space="preserve"><value>Al guardar se envía un mensaje.</value></data>
   <data name="Proposal.WhatsApp" xml:space="preserve"><value>Al guardar cambia lo publicado en WhatsApp.</value></data>
+  <data name="WorkCase.assistant.budget.Reached" xml:space="preserve"><value>El uso del mes llegó a ese aviso.</value></data>
 </root>

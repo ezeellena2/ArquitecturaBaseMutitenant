@@ -51,4 +51,35 @@ internal sealed class ScheduledJobRunRepository(ApplicationDbContext context) : 
                 ORDER BY "FinishedAtUtc", "Number" LIMIT {batchSize} FOR UPDATE SKIP LOCKED)
             """, ct);
     }
+
+    public Task<ScheduledJobRun?> GetRequestedAsync(string jobId, CancellationToken ct)
+    {
+        context.RequireTransaction();
+        return Requested(jobId).OrderByDescending(run => run.Number).FirstOrDefaultAsync(ct);
+    }
+
+    public Task<long?> FindRunningAsync(string jobId, CancellationToken ct) =>
+        context.Set<ScheduledJobRun>().AsNoTracking()
+            .Where(run => run.JobId == jobId && run.StartedAtUtc != null && run.FinishedAtUtc == null)
+            .MaxAsync(run => (long?)run.Number, ct);
+
+    public Task<DateTime?> FindLastStartAsync(string jobId, CancellationToken ct) =>
+        context.Set<ScheduledJobRun>().AsNoTracking()
+            .Where(run => run.JobId == jobId && run.FinishedAtUtc != null && run.Outcome != JobRunOutcome.Skipped
+                && (run.Reason == null || run.Reason != JobRunReason.Interrupted))
+            .MaxAsync(run => run.StartedAtUtc, ct);
+
+    public Task<ScheduledJobRequester?> FindRequesterAsync(string jobId, CancellationToken ct) =>
+        (from run in Requested(jobId).AsNoTracking()
+         join requested in context.SecurityEvents.AsNoTracking() on run.SecurityEventId equals requested.Id
+         orderby run.Number descending
+         select new ScheduledJobRequester(requested.Id, requested.ActorId)).FirstOrDefaultAsync(ct);
+
+    public Task<string?> FindRequestedJobAsync(long number, CancellationToken ct) =>
+        context.Set<ScheduledJobRun>().AsNoTracking()
+            .Where(run => run.Number == number && run.Outcome == JobRunOutcome.Requested)
+            .Select(run => run.JobId).SingleOrDefaultAsync(ct);
+
+    private IQueryable<ScheduledJobRun> Requested(string jobId) =>
+        context.Set<ScheduledJobRun>().Where(run => run.JobId == jobId && run.StartedAtUtc == null && run.FinishedAtUtc == null);
 }

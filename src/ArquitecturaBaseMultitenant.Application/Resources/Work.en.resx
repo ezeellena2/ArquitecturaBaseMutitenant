@@ -140,4 +140,39 @@
   <data name="StuckWork.RetryingMeanwhile" xml:space="preserve"><value>The system is waiting for the next attempt.</value></data>
   <data name="StuckWork.RetryingNextStep" xml:space="preserve"><value>Nothing. The system will retry automatically.</value></data>
   <data name="StuckWork.NextStep" xml:space="preserve"><value>No action is needed for now.</value></data>
+  <data name="Jobs.Reason.NotDue" xml:space="preserve"><value>It was not due under the saved schedule.</value></data>
+  <data name="Jobs.Reason.Paused" xml:space="preserve"><value>The job is paused.</value></data>
+  <data name="Jobs.Reason.TurnedOff" xml:space="preserve"><value>The job is disabled.</value></data>
+  <data name="Jobs.Reason.RequestExpired" xml:space="preserve"><value>The request expired before it started.</value></data>
+  <data name="Jobs.Reason.RequesterNotAllowed" xml:space="preserve"><value>The person who requested it is no longer allowed to run it.</value></data>
+  <data name="WorkFunction.jobs.Name" xml:space="preserve"><value>Automatic jobs</value></data>
+  <data name="WorkFunction.jobs.Includes" xml:space="preserve"><value>Schedule changes and runs requested by hand</value></data>
+  <data name="WorkFunction.jobs.Measurement" xml:space="preserve"><value>We checked the requests in the queue.</value></data>
+  <data name="WorkFunction.jobs.Meanwhile" xml:space="preserve"><value>A schedule change or a requested run has not been applied yet.</value></data>
+  <data name="WorkFunction.jobs.NextStep" xml:space="preserve"><value>Check the job in Schedules. If nothing changes, tell whoever maintains the service.</value></data>
+  <data name="WorkFunction.jobs.Unit" xml:space="preserve"><value>requests</value></data>
+  <data name="WorkFunction.jobs.UnitOne" xml:space="preserve"><value>request</value></data>
+  <data name="Job.rate-limit.counter-cleanup.Warning" xml:space="preserve"><value>While it does not run, expired counters keep taking up space. Limits keep working.</value></data>
+  <data name="Job.rate-limit.counter-cleanup.RunWarning" xml:space="preserve"><value>Deletes expired counters across the whole service. This cannot be undone.</value></data>
+  <data name="Job.idempotency.cleanup.Warning" xml:space="preserve"><value>While it is paused, unencrypted chat texts stay stored. A pause lasts seven days at most and ends on its own.</value></data>
+  <data name="Job.idempotency.cleanup.RunWarning" xml:space="preserve"><value>Deletes expired saved responses across the whole service. This cannot be undone.</value></data>
+  <data name="WorkScope.Incident" xml:space="preserve"><value>Following up an incident</value></data>
+  <data name="WorkScope.OrganizationRequest" xml:space="preserve"><value>Requested by the organization</value></data>
+  <data name="WorkScope.Control" xml:space="preserve"><value>Routine check</value></data>
+  <data name="WorkCase.Part" xml:space="preserve"><value>Delivery {0}</value></data>
+  <data name="WorkCase.Taken" xml:space="preserve"><value>An operator took the case.</value></data>
+  <data name="WorkCase.Accepted" xml:space="preserve"><value>It was confirmed as accepted.</value></data>
+  <data name="WorkCase.NotSent" xml:space="preserve"><value>It was confirmed as not sent.</value></data>
+  <data name="WorkCase.Requested" xml:space="preserve"><value>The request was made.</value></data>
+  <data name="WorkCase.Published" xml:space="preserve"><value>It went out to the queue.</value></data>
+  <data name="WorkCase.unpublished" xml:space="preserve"><value>It has not gone out to the queue yet.</value></data>
+  <data name="WorkCase.unclaimed" xml:space="preserve"><value>Nobody has picked it up yet.</value></data>
+  <data name="WorkCase.interrupted" xml:space="preserve"><value>It was cut off while running.</value></data>
+  <data name="WorkCase.unreadable" xml:space="preserve"><value>The request could not be read.</value></data>
+  <data name="WorkCase.exhausted" xml:space="preserve"><value>It ran out of attempts.</value></data>
+  <data name="WorkCase.uncertain" xml:space="preserve"><value>It is not known whether it was done.</value></data>
+  <data name="WorkCase.retrying" xml:space="preserve"><value>It failed and the system will try again.</value></data>
+  <data name="WorkCase.files.Released" xml:space="preserve"><value>The files were no longer in use.</value></data>
+  <data name="WorkCase.files.Requested" xml:space="preserve"><value>Their deletion was requested.</value></data>
+  <data name="WorkCase.files.Attempt" xml:space="preserve"><value>The last attempt did not finish deleting them.</value></data>
 </root>

@@ -52,6 +52,11 @@ public static class PlatformPermissions
     public static class Jobs
     {
         public const string Read = "platform.jobs.read";
+        public const string Manage = "platform.jobs.manage";
+        public const string Run = "platform.jobs.run";
+        public const string Inspect = "platform.jobs.inspect";
+        public const string Review = "platform.jobs.review";
+        public const string Recover = "platform.jobs.recover";
     }
 
     public static class Audit
@@ -88,7 +93,8 @@ public static class PlatformPermissions
     /// </summary>
     public static IReadOnlyCollection<string> RequiringRecentProof { get; } =
     [Tenants.Manage, Accounts.Manage, Recoveries.Manage, Legal.Manage, Operators.Manage, Settings.Manage,
-        Assistant.Configure, WhatsApp.Manage, Integrations.Manage, Forms.ManageTemplates, Modules.Manage, Helpdesk.Manage];
+        Assistant.Configure, WhatsApp.Manage, Integrations.Manage, Forms.ManageTemplates, Modules.Manage, Helpdesk.Manage,
+        Jobs.Manage, Jobs.Run, Jobs.Review, Jobs.Recover];
 
     /// <summary>Permisos iniciales anteriores a módulos opcionales; solo para reparar indicadores de operador legados.</summary>
     public static IReadOnlyCollection<string> LegacyBootstrap { get; } =
@@ -119,6 +125,11 @@ public static class PlatformPermissions
         Modules.Manage,
         Helpdesk.Read,
         Helpdesk.Manage,
+        Jobs.Manage,
+        Jobs.Run,
+        Jobs.Inspect,
+        Jobs.Review,
+        Jobs.Recover,
     ];
 
     /// <summary>
@@ -136,6 +147,12 @@ public static class PlatformPermissions
             [Settings.Manage] = [Settings.Read],
             [Integrations.Manage] = [Integrations.Read],
             [Helpdesk.Manage] = [Helpdesk.Read],
+            [Jobs.Manage] = [Jobs.Read],
+            [Jobs.Run] = [Jobs.Read],
+            [Jobs.Inspect] = [Jobs.Read],
+            // Se interviene sobre un caso abierto, así que intervenir incluye poder abrirlo.
+            [Jobs.Review] = [Jobs.Inspect, Jobs.Read],
+            [Jobs.Recover] = [Jobs.Inspect, Jobs.Read],
         }.AsReadOnly();
 
     /// <summary>El catálogo de Plataforma con lo que incluye cada permiso; lo efectivo es <see cref="PermissionInclusions.Effective"/>.</summary>

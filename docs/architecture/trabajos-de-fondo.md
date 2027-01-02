@@ -76,6 +76,7 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `identity.process-account-deletion` | `work`, sin organización | 5 min | [con fecha](#avisos-con-fecha): pedir la baja de una cuenta, para el día en que se cumple, y retener una copia compartida, para el fin de su plazo. Tomar la cuenta deja uno para cuando venza la reserva, y una falla, uno para la hora siguiente |
 | `invitations.check-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): emitir o reenviar una invitación, para el minuto en que vence |
 | `integrations.check-credential-expiries` | `work` | 60 s | [con fecha](#avisos-con-fecha): crear o rotar una credencial, para una semana antes de su vencimiento, y prender Integraciones |
+| `platform.apply-scheduled-jobs` | `work`, sin organización | 60 s | cambiar el horario de un trabajo o pedir que corra ahora. Vuelve a aplicar todos los horarios guardados y, si el pedido sigue sin empezar, dispara esa vuelta |
 | `files.delete-stored-files` | `files` | 60 s | liberar archivos guardados |
 | `whatsapp.drain-inbound` | `whatsappinbound` | 3 min | webhook de Meta, reactivación del módulo y reintento confirmado |
 | `whatsapp.sync-templates` | `whatsapp` | 3 min | cambios de plantillas |

@@ -141,6 +141,22 @@ public sealed class SecurityEvent : Entity, IGrowsWithoutBound
     public static SecurityEvent ForModuleOffer(Guid operatorId, string reason, DateTime occurredAtUtc) =>
         ForPlatformAction(SecurityEventType.ModuleOfferChanged, AuditActorKind.PlatformOperator, operatorId, reason, occurredAtUtc);
 
+    /// <summary>
+    /// Un operador actuó sobre los trabajos o las colas: cambió un horario, pidió una corrida, abrió los casos de Plataforma o intervino en
+    /// uno. Solo un caso de una organización tiene destino.
+    /// </summary>
+    public static SecurityEvent ForPlatformWork(SecurityEventType type, Guid operatorId, Guid? tenantId, string reason, DateTime occurredAtUtc)
+    {
+        if (type is not (SecurityEventType.ScheduledJobChanged or SecurityEventType.ScheduledJobRunRequested
+            or SecurityEventType.PlatformWorkInspected or SecurityEventType.WorkCaseTaken or SecurityEventType.WorkCaseReleased
+            or SecurityEventType.WorkCaseReconciled or SecurityEventType.WorkCaseRecovered))
+            throw new ArgumentOutOfRangeException(nameof(type));
+        if (tenantId == Guid.Empty) throw new ArgumentException("The organization id cannot be empty.", nameof(tenantId));
+        var ev = ForPlatformAction(type, AuditActorKind.PlatformOperator, operatorId, reason, occurredAtUtc);
+        ev.TargetTenantId = tenantId;
+        return ev;
+    }
+
     /// <summary>Un operador publicó una versión nueva de un documento legal; no tiene destino.</summary>
     public static SecurityEvent ForLegalPublication(Guid operatorId, string reason, DateTime occurredAtUtc) =>
         ForPlatformAction(SecurityEventType.LegalDocumentPublished, AuditActorKind.PlatformOperator, operatorId,

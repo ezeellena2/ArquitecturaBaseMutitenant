@@ -254,6 +254,7 @@ transacción | WhatsAppAssistantDeliveryService.BeginAsync -> engagement.WhatsAp
 transacción | WhatsAppAssistantTurnService.StoreAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppAssistantTurnService.StoreAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync -> identity.WhatsAppChannels | frenar-difusion
+transacción | PlatformWorkInterventionService.RecoverAsync -> platform.SecurityEvents | paneles
 transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync -> platform.SecurityEvents | frenar-difusion
 transacción | WhatsAppChatAudioService.RecordRetryAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppChatAudioService.RecordRetryAsync -> engagement.WhatsAppLinkedMessages | copia-personal

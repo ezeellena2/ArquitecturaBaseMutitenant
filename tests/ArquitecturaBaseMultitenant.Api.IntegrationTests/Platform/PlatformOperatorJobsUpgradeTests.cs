@@ -74,8 +74,9 @@ public sealed class PlatformOperatorJobsUpgradeTests
         Assert.Equal(events, await AssertEventsAsync(db, [auditor, manager, both]));
 
         await migrator.MigrateAsync(cancellationToken: Ct);
-        // Las migraciones posteriores de Módulos y de Soporte alcanzan a los dos que administran operadores, sin alterar el reparto de Trabajos.
-        string[] later = ["platform.modules.read", "platform.modules.manage", "platform.helpdesk.read", "platform.helpdesk.manage"];
+        // Las migraciones posteriores de Módulos, de Soporte y de los cambios de Trabajos alcanzan a los dos que administran operadores, sin alterar el reparto de la consulta.
+        string[] later = ["platform.modules.read", "platform.modules.manage", "platform.helpdesk.read", "platform.helpdesk.manage",
+            "platform.jobs.manage", "platform.jobs.run", "platform.jobs.inspect", "platform.jobs.review", "platform.jobs.recover"];
         expected[manager] = [Accounts, Manage, Read, .. later];
         expected[both] = [Manage, Audit, Read, .. later];
         Assert.Equal(assignments, await AssertAssignmentsAsync(db, expected));

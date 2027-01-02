@@ -1,6 +1,6 @@
 # Trabajos de Plataforma · Casos de una organización e intervenciones
 
-**Estado:** pendiente · Parte de la [spec](spec.md): entregas 3 y 4. Reúne lo vigente de la spec de colas del 20/12/2026. Se vuelve a contrastar con el código al arrancar cada una.
+**Estado:** en curso · Parte de la [spec](spec.md): entregas 3 y 4, con el código hecho el 02/01/2027 ([cómo quedó](plan.md#estado-de-las-tareas)). Reúne lo vigente de la spec de colas del 20/12/2026. Se vuelve a contrastar con el código al arrancar cada una.
 
 Ezequiel aprobó el 20/12 el alcance: ver Difusiones, Presupuesto de IA y Archivos con el detalle de **una sola organización por vez**, y después revisar, conciliar y recuperar archivos. Pausar y reanudar una cola no está decidido y queda afuera.
 
@@ -54,7 +54,7 @@ El operador ve «Difusiones · Demorada» en la vista general, elige una organiz
 
 ### K3 · Ejemplos de lectura para TR-09
 
-Contrato previsto, separado de las lecturas agregadas de K1. Las tres rutas exigen `platform.jobs.inspect`, que incluye consulta. Elegir la organización usa el permiso de consulta de organizaciones. El selector conserva el orden actual. Priorizar organizaciones con problemas sigue pendiente de decisión.
+Contrato previsto, separado de las lecturas agregadas de K1. Las tres rutas de lectura exigen `platform.jobs.inspect`, que incluye consulta. Elegir la organización usa el permiso de consulta de organizaciones. El selector conserva el orden actual. Priorizar organizaciones con problemas sigue pendiente de decisión.
 
 Abrir con `POST scopes`, `Idempotency-Key` (UUID por apertura) y este cuerpo de prueba
 
@@ -88,7 +88,7 @@ Las referencias de ejemplo son ficticias. En B13 asociar la intención al evento
   "parts": { "items": [{ "label": "Envío 01", "status": "accepted" }, { "label": "Envío 02", "status": "pending" }], "hasMore": false, "nextCursor": null } }
 ```
 
-El estado del envío puede ser `accepted`, `unconfirmed` o `pending`. El total de entregados es independiente de la aceptación. Para `files`, el resumen tiene `deleted`, `pending` y `lastAttemptAtUtc`. Para `assistant.budget`, `thresholdPercent`, `month` y `hasRecipient`. Cuando no hay desglose, `parts` devuelve una página vacía. No inferir entregas ni destinatarios a partir de reintentos.
+El estado del envío puede ser `accepted`, `unconfirmed`, `pending` o `failed`. Cada caso suma `functionName`, `followUp` (versión, si está tomado, si es propio y el resultado conciliado) y `actions`. Sin lector propio, `summary` es nulo. El total de entregados es independiente de la aceptación. Para `files`, el resumen tiene `deleted`, `pending` y `lastAttemptAtUtc`. Para `assistant.budget`, `thresholdPercent`, `month` y `hasRecipient`. Cuando no hay desglose, `parts` devuelve una página vacía. No inferir entregas ni destinatarios a partir de reintentos.
 
 En TR-09 probar la referencia de otra apertura o de otro operador, el cambio de filtros con cursor y el intercambio de cursores entre lista y detalle. Referencia ausente, inválida o vencida, caso ajeno, oculto o dado de baja y cursor ajeno devuelven el mismo 404 `Platform.StuckWork.CaseNotFound`, sin totales. Permiso revocado da 403 aun con una referencia válida. Una ventana de 30 días limita lista y detalle por igual. El doble de pruebas representa la vigencia y el aislamiento en memoria. La firma, la confirmación del evento y los filtros de base se verifican con B13 y B14.
 
@@ -108,7 +108,16 @@ Solo con evidencia y con vista previa. La IA no interviene: explica y da el enla
 - **Al ejecutar se vuelve a mirar todo:** permiso, organización, versión y que la parte siga en el mismo estado.
 - **Antes de empezar, ver si hace falta recuperar a mano.** Con el punto 7 los borrados se reintentan solos por más tiempo. Si nadie llega a un caso así, no se programa.
 
-**Pantallas:** `ARQ-Revisar` y `ARQ-Confirmar` eligen archivo por archivo, y hoy el sistema no sabe cuál falló. Se rehacen y se aprueban cuando llegue su turno.
+| Ruta bajo `/api/platform/stuck-work/cases/{caseRef}` | Cuerpo | Devuelve |
+|---|---|---|
+| `POST take`, `POST release` | Versión y motivo | El seguimiento |
+| `POST reconcile` | Versión, `accepted` o `notSent`, y motivo | El seguimiento. Exige haberlo tomado |
+| `GET recovery` | — | Cuántos entran, cuántos volvieron a usarse, cuántos están en curso y una vista previa de cinco minutos |
+| `POST recovery` | La vista previa y el motivo | Cuántos se pidieron |
+
+Todas las escrituras llevan `Idempotency-Key`. Si algo cambió dan 409 `Platform.StuckWork.CaseChanged`.
+
+**Pantallas:** `ARQ-Revisar` y `ARQ-Confirmar` eligen archivo por archivo, y el sistema no sabe cuál falló. Las acciones usan el cuadro con motivo de Organizaciones. Ese diseño falta aprobarlo.
 
 ## Lo que queda afuera
 

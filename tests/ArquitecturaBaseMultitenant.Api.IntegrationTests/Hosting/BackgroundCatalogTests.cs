@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Models.Invitations;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Messaging;
+using ArquitecturaBaseMultitenant.Application.Models.Platform;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
@@ -65,6 +66,10 @@ public sealed partial class BackgroundCatalogTests(ApiFactory factory)
             "messaging.drain-outbox",
             [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
             queue: "outbox"),
+        ExpectedQueuedMessage.For<ApplyScheduledJobs>(
+            "platform.apply-scheduled-jobs",
+            QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(5), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
+            requiresKeyRing: false),
         ExpectedQueuedMessage.For<DeleteStoredFiles>(
             "files.delete-stored-files",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(10), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

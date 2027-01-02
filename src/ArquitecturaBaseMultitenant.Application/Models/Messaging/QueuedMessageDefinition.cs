@@ -59,6 +59,12 @@ public sealed partial record QueuedMessageDefinition(
     /// </summary>
     public bool RetriesFailures { get; init; }
 
+    /// <summary>
+    /// El pedido es de Plataforma y de nadie más, así que un operador puede ver su caso sin elegir una organización. Los demás que viajan sin
+    /// organización tienen dueño y nunca aparecen ahí.
+    /// </summary>
+    public bool OwnedByPlatform { get; init; }
+
     /// <summary>Solo para avisos cuyo consumidor vuelve a reclamar cada efecto de negocio en su propia tabla.</summary>
     public bool IsDrainSignal { get; init; }
 

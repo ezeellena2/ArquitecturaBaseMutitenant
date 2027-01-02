@@ -1,7 +1,7 @@
 ---
 title: "Revisar los trabajos de Plataforma"
 sidebarTitle: "Trabajos"
-description: "Consultá las ejecuciones por horario y averiguá si hay pedidos que siguen esperando."
+description: "Consultá las ejecuciones, cambiá un horario, ejecutá un trabajo y seguí los pedidos trabados de una organización."
 orden: 12
 icon: "clock"
 ---
@@ -15,6 +15,18 @@ Entrá en **Plataforma → Administración → Trabajos**. En el teléfono, abr�
 ## Antes de empezar
 
 Necesitás el permiso **Ver trabajos**. Al habilitar el panel por primera vez, lo reciben los operadores que ya podían consultar la auditoría o administrar operadores. Después se puede quitar por separado. Podés consultar la actividad del servicio sin acceder a los datos de las personas ni de las organizaciones involucradas.
+
+Para hacer cambios hace falta un permiso más. Cada uno incluye **Ver trabajos** y al habilitarse lo recibe solo quien administra operadores.
+
+| Permiso | Qué te deja hacer |
+|---|---|
+| **Cambiar horarios de trabajos** | Elegir cuándo corre, pausarlo o apagarlo |
+| **Ejecutar trabajos** | Pedir que corra ahora |
+| **Ver casos por organización** | Ver qué tiene trabado una organización, con un motivo |
+| **Seguir y conciliar casos** | Tomar un caso y registrar qué comprobaste |
+| **Recuperar borrados de archivos** | Volver a pedir el borrado de archivos que ya nadie usa |
+
+Cada cambio te pide el motivo y tu segundo factor, y queda en [Auditoría](/manual/plataforma/auditoria).
 
 ## Paso a paso
 
@@ -51,11 +63,36 @@ Necesitás el permiso **Ver trabajos**. Al habilitar el panel por primera vez, l
 
 En **Correos y mensajes** se cuentan los envíos que esperan hace más de diez minutos y los que vencieron o se cerraron por una falla del servicio en las últimas 24 horas. Un rechazo por la dirección del destinatario o un correo que no se sabe si llegó quedan afuera. Los pedidos trabados hace más de 30 días se cuentan al pie.
 
+## Cambiar un horario
+
+1. En **Horarios**, abrí el trabajo y tocá **Ver historial**. Si se puede cambiar, arriba vas a ver el modo y el horario guardado.
+2. Tocá **Cambiar horario**. Elegí **Automático** para definir los días, la hora y la zona. **Manual** deja de correrlo solo y te permite pedirlo. **Apagado** lo frena del todo.
+3. Con **Ver próximos turnos** comprobás las tres fechas siguientes en la zona de tu cuenta.
+4. Escribí el motivo, tocá **Revisar cambio** y después **Guardar cambio**.
+
+Guardar no ejecuta el trabajo. Las limpiezas que borran textos o ubicaciones de personas solo se ponen **En pausa**, hasta siete días, y vuelven solas a su horario. Si otra persona lo cambió mientras tanto, tu borrador se conserva y podés revisar la versión nueva.
+
+## Ejecutar un trabajo
+
+Tocá **Ejecutar ahora**, leé qué va a borrar, escribí el motivo y confirmá. Vas a ver un número para buscar el resultado en el historial. Si alguien ya lo había pedido o está en curso, recibís el número de esa ejecución. Un pedido que no empieza en diez minutos vence y queda como **Omitida**.
+
+## Ver qué tiene trabado una organización
+
+1. En **Qué está trabado**, abrí la ficha de una función y tocá **Ver por organización**.
+2. Elegí la organización y por qué la consultás. Queda registrado antes de mostrarte nada. Para elegirla necesitás también **Ver organizaciones**.
+3. Tocá un caso para ver qué pasó, qué se sabe y qué conviene hacer. En una difusión podés ver cada envío, sin teléfonos ni nombres.
+
+La consulta dura 15 minutos. Para mirar otra organización tenés que volver a elegir el motivo. Con **Plataforma, sin organización** ves lo que no es de ninguna.
+
+**Tomar el caso** les avisa a los demás operadores que lo estás mirando. Si es un resultado **A revisar** y lo comprobaste, registrá que se aceptó o que no salió. No se envía nada y el caso deja de pedir atención. En **Archivos**, **Volver a pedir el borrado** te muestra primero cuántos se van a borrar y cuántos quedan afuera porque volvieron a usarse.
+
 ## Preguntarle al Asistente
 
 En **Horarios**, abrí la ficha de un trabajo, entrá a **Ver historial** y tocá el ícono del [Asistente](/manual/asistente/preguntar). Podés escribir «¿Qué borra este trabajo?» o «¿Cuándo anduvo bien por última vez?». Si preguntás por los últimos 30 días, el Asistente distingue las ejecuciones que fallaron de las que quedaron a medias. Si solo se conoce la fecha, te la muestra sin asegurar cómo terminó el trabajo.
 
 En **Qué está trabado**, preguntá «¿Están saliendo los correos?». El resumen permite saber si hay envíos esperando. Para comprobar si llegó un correo en particular necesitás revisar ese envío.
+
+Si querés otro horario, preguntá «¿Cuándo correría los domingos a las 4?». Te calcula los turnos. Con «Pasá la limpieza de límites de uso a los domingos a las 4» te prepara el cambio: abrí la propuesta, revisala, escribí el motivo y guardá. Guardarlo, ejecutar un trabajo y ver los casos de una organización los hacés vos en la pantalla.
 
 ## Comportamientos no obvios
 
@@ -72,6 +109,10 @@ Si una versión anterior hizo el trabajo y solo quedó la fecha, vas a ver esa f
 Al consultar al Asistente podés pedir una explicación de **Horarios** o de **Qué está trabado**. La guía está disponible para operadores con permiso de ver trabajos.
 
 ## Para probar
+
+Con todos los permisos de trabajos, cambiá **Limpieza de límites de uso** a los lunes y jueves, guardá y comprobá que el próximo turno cambie y que el historial siga igual. Pasalo a **Manual**, tocá **Ejecutar ahora** y buscá el número en el historial. Ponelo en **Apagado** y verificá que el botón desaparezca. Dejalo otra vez en **Automático**. En **Limpieza de respuestas guardadas**, comprobá que no se pueda apagar ni pausar más de siete días. En Auditoría tienen que estar todos los cambios con su motivo.
+
+Abrí **Ver por organización** con una organización que tenga algo trabado, entrá al caso y volvé. Cambiá a otra y comprobá que te pida el motivo y que no aparezca nada de la primera. Tomá un caso con un operador y abrilo con otro: tiene que decir que lo sigue otro operador. Quitale **Ver casos por organización** con la lista abierta y comprobá que deje de verla.
 
 Con permiso para ver trabajos y usar el Asistente, preguntá **¿Qué significa A revisar?**. Comprobá que explique por qué una tarea con resultado incierto requiere revisión.
 

@@ -1109,6 +1109,57 @@
       ]
     },
     {
+      "id": "jobs.reschedule",
+      "version": 1,
+      "kind": "edit",
+      "requirement": {
+        "kind": "platform",
+        "permission": "platform.jobs.manage"
+      },
+      "saveRoute": "PUT api/platform/scheduled-jobs/{id}",
+      "confirmation": "dialog",
+      "confirmIn": "screen",
+      "screen": "platform.jobs.detail",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/platform/scheduled-jobs/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "mode",
+          "type": "text",
+          "required": false,
+          "maxLength": 20
+        },
+        {
+          "name": "days",
+          "type": "text",
+          "required": false,
+          "maxLength": 20
+        },
+        {
+          "name": "timeOfDay",
+          "type": "text",
+          "required": false,
+          "maxLength": 5
+        },
+        {
+          "name": "timeZoneId",
+          "type": "text",
+          "required": false,
+          "maxLength": 100
+        },
+        {
+          "name": "pauseDays",
+          "type": "integer",
+          "required": false,
+          "minimum": 1,
+          "maximum": 7
+        }
+      ]
+    },
+    {
       "id": "missingforms.dismiss",
       "version": 1,
       "kind": "other",

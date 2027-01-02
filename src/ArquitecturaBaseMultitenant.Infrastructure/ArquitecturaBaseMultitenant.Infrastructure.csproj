@@ -31,6 +31,7 @@
     <PackageReference Include="OpenIddict.Validation.ServerIntegration" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Google" />
     <PackageReference Include="libphonenumber-csharp" />
+    <PackageReference Include="Cronos" />
     <PackageReference Include="Hangfire.Core" />
     <PackageReference Include="Hangfire.AspNetCore" />
     <PackageReference Include="Hangfire.PostgreSql" />

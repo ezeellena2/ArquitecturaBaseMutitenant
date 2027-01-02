@@ -25,7 +25,7 @@ public sealed class PlatformOperatorAssistantUpgradeTests
         [PlatformPermissions.Assistant.Use, PlatformPermissions.Assistant.Configure, PlatformPermissions.Assistant.Read];
     // Los upgrades posteriores agregan WhatsApp, la lectura incluida en Settings.Manage, Integraciones, la Biblioteca, Trabajos, Módulos y Soporte.
     private static readonly string[] LaterUpgrades = [.. PlatformPermissions.All.Where(permission =>
-        permission is PlatformPermissions.Jobs.Read or "platform.whatsapp.manage" or "platform.whatsapp.attend" or PlatformPermissions.Settings.Read
+        permission.StartsWith("platform.jobs.", StringComparison.Ordinal) || permission is "platform.whatsapp.manage" or "platform.whatsapp.attend" or PlatformPermissions.Settings.Read
             or "platform.integrations.read" or "platform.integrations.manage" or "platform.formtemplates.manage"
             or "platform.modules.read" or "platform.modules.manage" or "platform.helpdesk.read" or "platform.helpdesk.manage")];
 

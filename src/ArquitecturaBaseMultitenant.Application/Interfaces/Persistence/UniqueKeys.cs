@@ -48,5 +48,6 @@ public static class UniqueKeys
     public const string DurableIdempotencyBinding = "IX_DurableIdempotencyBindings_TenantId_OwnerUserId_Key";
 
     /// <summary>Un vínculo durable de Plataforma es único por operador dueño y clave HTTP (ADR 0077 §3).</summary>
+    public const string WorkCaseFollowUp = "IX_WorkCaseFollowUps_CaseId_FunctionKey";
     public const string PlatformDurableIdempotencyBinding = "IX_PlatformDurableIdempotencyBindings_OwnerUserId_Key";
 }

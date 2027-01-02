@@ -27,6 +27,7 @@ internal sealed class RateLimitCounterCleanupJob(
     public static string Function => "limits";
     public static ResourceManager Texts => WorkTexts.ResourceManager;
     public static string Cron => "0 3 * * *";
+    public static IReadOnlyList<ScheduledJobMode> AllowedModes { get; } = [ScheduledJobMode.Automatic, ScheduledJobMode.Manual, ScheduledJobMode.Disabled];
 
     public async Task<ScheduledJobResult> RunAsync(CancellationToken ct)
     {

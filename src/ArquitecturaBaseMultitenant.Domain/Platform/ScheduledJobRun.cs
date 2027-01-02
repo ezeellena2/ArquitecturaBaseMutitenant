@@ -34,6 +34,49 @@ public sealed class ScheduledJobRun : IGrowsWithoutBound
         };
     }
 
+    /// <summary>Un «Correr ahora» aceptado. Queda abierto hasta que una corrida lo toma o se omite con su motivo.</summary>
+    public static ScheduledJobRun Request(long number, string jobId, Guid securityEventId, DateTime requestedAtUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        ArgumentException.ThrowIfNullOrWhiteSpace(jobId);
+        var run = new ScheduledJobRun { Number = number, JobId = jobId, Origin = JobRunOrigin.Manual, Outcome = JobRunOutcome.Requested };
+        run.Renew(securityEventId, requestedAtUtc);
+        return run;
+    }
+
+    /// <summary>Otro operador pidió lo mismo antes de que empezara: es la misma corrida, a nombre del último que la pidió.</summary>
+    public void Renew(Guid securityEventId, DateTime requestedAtUtc)
+    {
+        if (securityEventId == Guid.Empty) throw new ArgumentException("The security event is required.", nameof(securityEventId));
+        if (Outcome != JobRunOutcome.Requested) throw new InvalidOperationException("Only a pending request can be renewed.");
+        SecurityEventId = securityEventId;
+        RequestedAtUtc = requestedAtUtc;
+    }
+
+    public void Begin(DateTime startedAtUtc)
+    {
+        if (Outcome != JobRunOutcome.Requested) throw new InvalidOperationException("Only a pending request can begin.");
+        StartedAtUtc = startedAtUtc;
+        Outcome = JobRunOutcome.Running;
+    }
+
+    /// <summary>Una vuelta del calendario que no tocaba. Se anota para que se vea por qué no corrió.</summary>
+    public static ScheduledJobRun Skip(long number, string jobId, JobRunReason reason, DateTime nowUtc)
+    {
+        var run = Start(number, jobId, nowUtc);
+        run.Finish(new(JobRunOutcome.Skipped, reason), nowUtc);
+        return run;
+    }
+
+    /// <summary>Cierra un pedido que no llegó a empezar.</summary>
+    public void Discard(JobRunReason reason, DateTime nowUtc)
+    {
+        if (Outcome != JobRunOutcome.Requested) return;
+        FinishedAtUtc = nowUtc;
+        Outcome = JobRunOutcome.Skipped;
+        Reason = reason;
+    }
+
     public void Finish(ScheduledJobResult result, DateTime finishedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(result);

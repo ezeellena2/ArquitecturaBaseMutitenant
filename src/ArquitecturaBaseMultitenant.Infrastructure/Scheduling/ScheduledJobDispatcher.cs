@@ -21,17 +21,20 @@ public sealed partial class ScheduledJobDispatcher
     private readonly ScheduledJobCatalog _catalog;
     private readonly ILogger<ScheduledJobDispatcher> _logger;
     private readonly JobStorage? _jobStorage;
+    private readonly ScheduledJobCatalogSync? _schedules;
 
     internal ScheduledJobDispatcher(
         IServiceScopeFactory scopeFactory,
         ScheduledJobCatalog catalog,
         ILogger<ScheduledJobDispatcher> logger,
-        JobStorage? jobStorage = null)
+        JobStorage? jobStorage = null,
+        ScheduledJobCatalogSync? schedules = null)
     {
         _scopeFactory = scopeFactory;
         _catalog = catalog;
         _logger = logger;
         _jobStorage = jobStorage;
+        _schedules = schedules;
     }
 
     [AutomaticRetry(Attempts = 0)]
@@ -50,7 +53,9 @@ public sealed partial class ScheduledJobDispatcher
             : null;
         var effectiveToken = linkedCts?.Token ?? cancellationToken;
 
-        var number = await RecordAsync(jobId, (service, token) => service.StartAsync(jobId, token));
+        var start = await RecordAsync(jobId, (service, token) => service.StartAsync(jobId, token)) as Result<ScheduledJobStart>;
+        if (!await ShouldRunAsync(descriptor, start, effectiveToken)) return;
+        var number = start?.Value.Number;
         using var run = number is { } id ? RunScope(_logger, id) : null;
         var result = new ScheduledJobResult(JobRunOutcome.Failed, JobRunReason.ExecutionFailed);
         try
@@ -89,8 +94,24 @@ public sealed partial class ScheduledJobDispatcher
             throw new ScheduledJobFailedException(jobId, result.Reason?.ToString() ?? nameof(JobRunOutcome.Failed));
     }
 
+    // No poder anotar no frena la limpieza, salvo que el horario guardado diga que está frenada o no se pueda leer.
+    private async Task<bool> ShouldRunAsync(ScheduledJobDescriptor job, Result<ScheduledJobStart>? start, CancellationToken ct)
+    {
+        if (start is not null)
+        {
+            // Lo disparó una versión que repuso otro horario: se vuelve a poner el guardado.
+            if (start.Value.SkipReason == JobRunReason.NotDue && _schedules is not null) await _schedules.SyncAsync(ct);
+            return start.Value.SkipReason is null;
+        }
+
+        if (job.AllowedModes.Count == 0) return true;
+        return await RecordAsync(job.Id, (service, token) => service.CanRunUnrecordedAsync(job.Id, token)) is Result<bool> allowed
+            ? allowed.Value
+            : throw new ScheduledJobFailedException(job.Id, "ScheduleUnavailable");
+    }
+
     // El cierre también se intenta al apagar la copia. El registro nunca comparte el alcance ni el token del trabajo.
-    private async Task<long?> RecordAsync<TResult>(
+    private async Task<Result?> RecordAsync<TResult>(
         string jobId, Func<IScheduledJobRunService, CancellationToken, Task<TResult>> write) where TResult : Result
     {
         try
@@ -98,7 +119,7 @@ public sealed partial class ScheduledJobDispatcher
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             var result = await InScopeAsync(timeout.Token).WaitAsync(timeout.Token);
             if (result.IsFailure) LogRecordingFailure(_logger, jobId, result.Error.Code);
-            else if (result is Result<long> started) return started.Value;
+            else return result;
         }
         catch (Exception exception)
         {

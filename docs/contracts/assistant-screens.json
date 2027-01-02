@@ -2571,6 +2571,33 @@
       }
     },
     {
+      "key": "platform.jobs.cases",
+      "access": "platform",
+      "route": "/plataforma/trabajos/casos",
+      "permissions": [
+        "platform.jobs.inspect"
+      ],
+      "helpTopics": [
+        "platform.jobs"
+      ],
+      "texts": {
+        "es": {
+          "name": "Casos de una organizaci\u00F3n",
+          "asks": [
+            "\u00BFQu\u00E9 quiere decir \u00ABA revisar\u00BB?",
+            "\u00BFQu\u00E9 pasa si vuelvo a pedir un borrado?"
+          ]
+        },
+        "en": {
+          "name": "Cases of an organization",
+          "asks": [
+            "What does \u201CTo review\u201D mean?",
+            "What happens if I request a deletion again?"
+          ]
+        }
+      }
+    },
+    {
       "key": "platform.jobs.detail",
       "access": "platform",
       "route": "/plataforma/trabajos?trabajo={id}",

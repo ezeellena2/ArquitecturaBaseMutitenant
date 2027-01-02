@@ -37,3 +37,14 @@ POST api/platform/assistant/proposals/{proposalid}/attempts	todos	Es un paso del
 POST api/platform/assistant/proposals/{proposalid}/applied	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
 GET api/platform/assistant/reports/{reportid}	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
 POST api/platform/assistant/reports/{reportid}/export	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
+PUT api/platform/scheduled-jobs/{id}	mcp	Un cambio de Plataforma exige la conexión personal del operador y su segundo factor reciente.
+PUT api/platform/scheduled-jobs/{id}	whatsapp	Un cambio de Plataforma se confirma en la web con el segundo factor del operador.
+POST api/platform/scheduled-jobs/{id}/runs	todos	Una corrida borra datos de todo el servicio y no se deshace: el Asistente explica qué borra y da el enlace para confirmarla.
+POST api/platform/stuck-work/scopes	todos	Entrar a los casos de una organización exige un motivo y deja un evento antes de leer: solo en la web.
+GET api/platform/stuck-work/cases	todos	Los casos de una organización se leen con la referencia de una consulta abierta en la web, que no sale de ahí.
+GET api/platform/stuck-work/cases/{caseref}	todos	Los casos de una organización se leen con la referencia de una consulta abierta en la web, que no sale de ahí.
+GET api/platform/stuck-work/cases/{caseref}/recovery	todos	La vista previa pertenece a la confirmación de la web, con segundo factor.
+POST api/platform/stuck-work/cases/{caseref}/recovery	todos	Volver a pedir un borrado no se deshace: se confirma en la web con motivo y segundo factor.
+POST api/platform/stuck-work/cases/{caseref}/take	todos	Intervenir en un caso pide motivo y segundo factor, y solo se hace sobre una consulta abierta en la web.
+POST api/platform/stuck-work/cases/{caseref}/release	todos	Intervenir en un caso pide motivo y segundo factor, y solo se hace sobre una consulta abierta en la web.
+POST api/platform/stuck-work/cases/{caseref}/reconcile	todos	La prueba de un resultado dudoso la aporta una persona: se registra en la web con motivo y segundo factor.
