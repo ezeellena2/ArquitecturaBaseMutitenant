@@ -10,4 +10,4 @@ El retiro de formularios de WhatsApp dejó de tener horario. Se hace apenas camb
 
 4. Con **Ver casos por organización**, abrí **Ver por organización** en **Qué está trabado**. Elegís una organización y el motivo, que queda en Auditoría. La consulta dura 15 minutos. Podés tomar un caso para avisar que lo estás mirando, registrar qué se comprobó de uno **A revisar** o volver a pedir el borrado de archivos que ya nadie usa. Registrar un resultado no envía nada.
 
-Cada cambio pide tu motivo y tu segundo factor. Desde acá te puedo explicar qué va a pasar y calcular los turnos, pero lo confirmás vos en la pantalla.
+Cada cambio pide tu motivo y tu segundo factor. Desde acá te puedo explicar qué va a pasar, calcular los turnos y preparar un cambio de horario, pero lo confirmás vos en la pantalla. No puedo ejecutar un trabajo ni leer los casos de una organización.

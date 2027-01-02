@@ -45,6 +45,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public bool ManualDispatch { get; init; }
 
+    /// <summary>Un servicio que la prueba reemplaza en la aplicación entera, como el consumidor que quiere manejar a mano.</summary>
+    internal Action<IServiceCollection>? ReplaceServices { get; init; }
+
     private bool PreparingSchema { get; init; }
 
     // Una prueba de migración necesita las generaciones originales sin publicar avisos en una base que va a bajar.
@@ -230,6 +233,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Authentication:Clients:Web:PostLogoutRedirectUris:1", "https://localhost:5174/invitacion");
         builder.ConfigureLogging(logging => logging.ClearProviders().AddConsole());
         // En «Testing» las claves del proceso reemplazan a las efímeras de OpenIddict, que así nunca llegan a generarse.
+        if (ReplaceServices is { } replace) builder.ConfigureTestServices(replace);
         builder.ConfigureTestServices(services => services.AddOptions<OpenIddictServerOptions>()
             .Configure<IHostEnvironment>((options, environment) =>
             {

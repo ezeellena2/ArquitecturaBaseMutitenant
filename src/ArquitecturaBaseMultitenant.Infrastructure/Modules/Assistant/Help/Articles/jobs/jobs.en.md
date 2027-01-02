@@ -10,4 +10,4 @@ WhatsApp form retirement no longer runs on a schedule. It happens as soon as a f
 
 4. With **View cases by organization**, open **View by organization** in **Stuck work**. Choose an organization and a reason, which is recorded in the audit log. Access lasts 15 minutes. You can take a case to show you are looking at it, record what was confirmed about one **To review**, or request again the deletion of files nobody uses. Recording an outcome sends nothing.
 
-Every change asks for your reason and your second factor. I can explain what will happen and calculate the runs, but you confirm it on the screen.
+Every change asks for your reason and your second factor. I can explain what will happen, calculate the runs and prepare a schedule change, but you confirm it on the screen. I cannot run a job or read the cases of an organization.

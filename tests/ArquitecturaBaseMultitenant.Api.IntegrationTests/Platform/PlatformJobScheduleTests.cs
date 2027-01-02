@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Platform;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Platform;
@@ -11,12 +12,15 @@ using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Platform;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Scheduling;
 using Hangfire;
 using Hangfire.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Platform;
 
@@ -57,7 +61,7 @@ public sealed class PlatformJobScheduleTests
         var change = await db.SecurityEvents.AsNoTracking().SingleAsync(item => item.Type == SecurityEventType.ScheduledJobChanged, Ct);
         Assert.Equal((operatorId, "Evitar el cierre diario"), (change.ActorId, change.Reason));
         Assert.Contains("America/Argentina/Buenos_Aires", change.Changes, StringComparison.Ordinal);
-        Assert.Equal(1, await PendingMessagesAsync(db));
+        Assert.Equal(1, await MessagesAsync(app));
         Assert.Empty(await db.Set<ScheduledJobRun>().Where(run => run.JobId == Counters).ToListAsync(Ct));
 
         // Aplicar y volver a arrancar dejan el guardado, no el del código.
@@ -206,8 +210,12 @@ public sealed class PlatformJobScheduleTests
 
     private static async Task<ApiFactory> StartAsync()
     {
-        // Nadie consume los mensajes: cada prueba los entrega cuando le toca.
-        var app = new ApiFactory { ManualDispatch = true, BackgroundJobs = false };
+        // La cola entrega como siempre, pero no aplica los horarios: cada prueba lo hace cuando le toca, sin una carrera con la copia.
+        var app = new ApiFactory
+        {
+            BackgroundJobs = false,
+            ReplaceServices = services => services.Replace(ServiceDescriptor.Scoped<IQueuedMessageConsumer<ApplyScheduledJobs>, HeldConsumer>()),
+        };
         await app.InitializeAsync();
         await app.Services.GetRequiredService<ScheduledJobCatalogSync>().SyncAsync(Ct);
         return app;
@@ -225,9 +233,13 @@ public sealed class PlatformJobScheduleTests
         await scope.ServiceProvider.GetRequiredService<ScheduledJobDispatcher>().RunAsync(id, Ct);
     }
 
-    private static Task<int> PendingMessagesAsync(ApplicationDbContext db) => db.Database.SqlQuery<int>(
-        $"""SELECT items AS "Value" FROM messaging.read_scope_work(NULL, now() + interval '1 day', now() - interval '1 day', now() + interval '1 day', now(), now(), '"platform.apply-scheduled-jobs"'::jsonb, NULL, 10), LATERAL (SELECT 1 AS items) one""")
-        .CountAsync(Ct);
+    private static async Task<long> MessagesAsync(ApiFactory app)
+    {
+        await using var connection = new NpgsqlConnection(app.AdminConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var count = new NpgsqlCommand("SELECT count(*) FROM dispatch.dispatch_events WHERE contract='platform.apply-scheduled-jobs'", connection);
+        return Assert.IsType<long>(await count.ExecuteScalarAsync(Ct));
+    }
 
     private static async Task<(HttpClient Client, Guid UserId)> OperatorAsync(ApiFactory app, params string[] permissions)
     {
@@ -267,5 +279,10 @@ public sealed class PlatformJobScheduleTests
     {
         var body = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.StatusCode == status && body.Contains($"\"{code}\"", StringComparison.Ordinal), $"{(int)response.StatusCode}: {body}");
+    }
+
+    private sealed class HeldConsumer : IQueuedMessageConsumer<ApplyScheduledJobs>
+    {
+        public Task<Result> ConsumeAsync(ApplyScheduledJobs message, CancellationToken ct) => Task.FromResult(Result.Success());
     }
 }

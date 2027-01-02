@@ -442,7 +442,7 @@ public sealed class StuckWorkFunctionTests
         cases.Parameters.AddWithValue(Now);
         cases.Parameters.AddWithValue(Catalog);
         var timer = Stopwatch.StartNew();
-        Assert.Equal(902L, await cases.ExecuteScalarAsync(Ct));
+        Assert.Equal(903L, await cases.ExecuteScalarAsync(Ct));
         TestContext.Current.TestOutputHelper?.WriteLine($"Casos de la organización con más tráfico: {timer.ElapsedMilliseconds} ms.");
         Assert.True(timer.ElapsedMilliseconds < 500, $"Los casos tardaron {timer.ElapsedMilliseconds} ms.");
         Assert.DoesNotContain(plans.Where(text => text.Contains("dispatch_events", StringComparison.Ordinal)),

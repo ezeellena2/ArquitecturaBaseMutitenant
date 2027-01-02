@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Assistant;
 public sealed partial class AssistantToolsExecutionTests
 {
     private const string Cleanup = "rate-limit.counter-cleanup";
-    private static readonly string[] JobKeys = ["platform_jobs", "platform_job", "platform_stuck_work", "platform_queues"];
+    private static readonly string[] JobKeys = ["platform_jobs", "platform_job", "platform_job_preview", "platform_stuck_work", "platform_queues"];
 
     [Fact]
     public async Task Job_questions_use_real_panel_data_and_disappear_even_by_key_after_revocation()
@@ -52,7 +52,8 @@ public sealed partial class AssistantToolsExecutionTests
             foreach (var tool in tools)
             {
                 Assert.False(await tool.IsAvailableAsync(ct));
-                var arguments = tool.Key == "platform_job" ? Args(new { jobId = Cleanup }) : Args(new { });
+                var arguments = tool.Key == "platform_job" ? Args(new { jobId = Cleanup })
+                    : tool.Key == "platform_job_preview" ? Args(new { jobId = Cleanup, timeOfDay = "04:00", timeZoneId = "UTC" }) : Args(new { });
                 Assert.True((await tool.ExecuteAsync(arguments, ct)).IsFailure);
             }
         }
@@ -88,6 +89,13 @@ public sealed partial class AssistantToolsExecutionTests
             Assert.Contains("chat", messageJob.GetProperty("purpose").GetString()!, StringComparison.OrdinalIgnoreCase);
             Assert.True(messageJob.TryGetProperty("nextRunAtUtc", out _));
         }
+
+        // 10. Los turnos de otro horario, sin guardar nada.
+        var preview = await catalog.Find("platform_job_preview")!.ExecuteAsync(
+            Args(new { jobId = Cleanup, days = new[] { 7 }, timeOfDay = "04:00", timeZoneId = "UTC" }), ct);
+        var turns = Projection(Assert.IsType<AssistantCapabilityProjectionToolData>(preview.Value)).GetProperty("nextRunsUtc");
+        Assert.Equal(3, turns.GetArrayLength());
+        Assert.All(turns.EnumerateArray(), turn => Assert.Equal((DayOfWeek.Sunday, 4), (turn.GetDateTime().DayOfWeek, turn.GetDateTime().Hour)));
 
         // 4, 5 y 8. La lectura es actual y agregada. El filtro por función no amplía el resultado.
         var stuck = await ReadAsync("platform_stuck_work", new { });
@@ -129,7 +137,7 @@ public sealed partial class AssistantToolsExecutionTests
             Assert.Null(screens.FindByKey(Access.Consumer, entry.Screen.Key));
         }
 
-        // 6, 7, 10 y 11. Ayuda para interpretar el estado y explicar los límites de esta entrega.
+        // 6, 7, 10 y 11. Ayuda para interpretar el estado y explicar qué se confirma en la pantalla.
         var catalog = services.GetRequiredService<AssistantToolCatalog>();
         var visible = (await catalog.ListAsync(ct)).Select(t => t.Key).ToHashSet(StringComparer.Ordinal);
         Assert.All(JobKeys, key => Assert.Equal(allowed, visible.Contains(key)));
@@ -140,7 +148,7 @@ public sealed partial class AssistantToolsExecutionTests
         Assert.Equal("platform.jobs", article.TopicKey);
         Assert.Equal(InstalledModules.IsInstalled("WhatsApp"), article.Text.Contains("WhatsApp", StringComparison.Ordinal));
         Assert.Contains("A revisar", article.Text, StringComparison.Ordinal);
-        Assert.Contains("cambiar el horario ni correr", article.Text, StringComparison.Ordinal);
+        Assert.Contains("No puedo ejecutar un trabajo", article.Text, StringComparison.Ordinal);
     }
 
     private static void AssertAnonymous(JsonElement data, bool technical)
