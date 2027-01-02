@@ -45,6 +45,7 @@ En todas las privadas de Organización, Personal y Plataforma. **No va** en:
 |---|---|
 | Ingreso, registro, invitación, recuperación, legales y página pública | no hay sesión, y el Asistente exige una cuenta |
 | Aceptar términos y cuenta en baja | el Asistente pide los documentos aceptados y una cuenta activa |
+| Permitir el Asistente por WhatsApp | ahí se decide si puede contestar, y el aviso ya lo explica |
 | Inicio y la sección Asistente del teléfono | el chat ya está ahí |
 | Páginas de error e impresión | no hay una pantalla de la que hablar |
 

@@ -32,6 +32,8 @@ public sealed partial class CapabilityDeclarationTests
         ["/org/asistente"] = "Sección Asistente del teléfono en acceso Empresa: el chat ya está ahí.",
         ["/plataforma/asistente"] = "Sección Asistente del teléfono en Plataforma: el chat ya está ahí.",
         ["/aceptar-terminos"] = "Aceptar términos: el Asistente exige los documentos legales aceptados.",
+        ["/mensajes/asistente"] = "Permiso del Asistente por WhatsApp desde Personal: se decide ahí si el Asistente puede contestar, y el aviso ya lo explica.",
+        ["/org/asistente/whatsapp"] = "Permiso del Asistente por WhatsApp desde Empresa: se decide ahí si el Asistente puede contestar, y el aviso ya lo explica.",
         ["/login"] = "Ingreso personal: no hay sesión.",
         ["/login/empresa"] = "Ingreso de empresa: no hay sesión.",
         ["/registro"] = "Registro personal: no hay sesión.",
