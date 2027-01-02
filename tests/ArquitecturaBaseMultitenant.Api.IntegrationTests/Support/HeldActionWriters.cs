@@ -33,11 +33,14 @@ internal sealed class HeldActionWriters : IDisposable
 
     /// <summary>Otra copia que corre <paramref name="beforeWrite"/> antes de cada guardado, del chat y de MCP.</summary>
     internal static WebApplicationFactory<Program> With(ApiFactory factory, Func<Task> beforeWrite) =>
-        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-        {
-            Decorate<IAssistantActionWriter>(services, inner => new Writer(inner, beforeWrite));
-            Decorate<IMcpActionWriter>(services, inner => new McpWriter(inner, beforeWrite));
-        }));
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => Wrap(services, beforeWrite, () => Task.CompletedTask)));
+
+    /// <summary>Corre algo justo antes y justo después de cada guardado. Lo de después ya encuentra el cambio confirmado en la base.</summary>
+    internal static void Wrap(IServiceCollection services, Func<Task> beforeWrite, Func<Task> afterWrite)
+    {
+        Decorate<IAssistantActionWriter>(services, inner => new Writer(inner, beforeWrite, afterWrite));
+        Decorate<IMcpActionWriter>(services, inner => new McpWriter(inner, beforeWrite, afterWrite));
+    }
 
     /// <summary>La reserva parece de una copia que se cortó: pasa el tope sin esperar quince minutos.</summary>
     internal static async Task AgeReservationAsync(ApiFactory factory, Guid key)
@@ -67,25 +70,29 @@ internal sealed class HeldActionWriters : IDisposable
         }
     }
 
-    private sealed class Writer(IAssistantActionWriter inner, Func<Task> beforeWrite) : IAssistantActionWriter
+    private sealed class Writer(IAssistantActionWriter inner, Func<Task> beforeWrite, Func<Task> afterWrite) : IAssistantActionWriter
     {
         public IReadOnlyList<string> SaveRoutes => inner.SaveRoutes;
 
         public async Task<Result<AssistantActionWriteResult>> WriteAsync(object request, CancellationToken cancellationToken)
         {
             await beforeWrite();
-            return await inner.WriteAsync(request, cancellationToken);
+            var written = await inner.WriteAsync(request, cancellationToken);
+            await afterWrite();
+            return written;
         }
     }
 
-    private sealed class McpWriter(IMcpActionWriter inner, Func<Task> beforeWrite) : IMcpActionWriter
+    private sealed class McpWriter(IMcpActionWriter inner, Func<Task> beforeWrite, Func<Task> afterWrite) : IMcpActionWriter
     {
         public IReadOnlyList<string> SaveRoutes => inner.SaveRoutes;
 
         public async Task<Result<McpActionWriteResult>> WriteAsync(object request, CancellationToken ct)
         {
             await beforeWrite();
-            return await inner.WriteAsync(request, ct);
+            var written = await inner.WriteAsync(request, ct);
+            await afterWrite();
+            return written;
         }
     }
 }

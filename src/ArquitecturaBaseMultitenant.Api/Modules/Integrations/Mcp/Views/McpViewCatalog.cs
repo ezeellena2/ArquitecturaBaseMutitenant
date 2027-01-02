@@ -5,7 +5,6 @@ using System.Text.RegularExpressions;
 using ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Writers;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Configuration;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Extensions.Apps;
 using ModelContextProtocol.Protocol;
@@ -17,12 +16,13 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Views;
 /// que puede llamar solo la vista. Lo demás queda como en la dirección técnica.
 /// </summary>
 internal sealed partial class McpViewCatalog(McpCapabilityCatalog catalog, McpViewFile file, IOptions<IntegrationViewOptions> options,
-    ICurrentUser currentUser)
+    IHttpContextAccessor accessor)
 {
     internal const string ActionUri = "ui://portal/accion";
     internal const string UpdateName = "action_update_v1";
     internal const string OptionsName = "action_options_v1";
     internal const string ConfirmName = "action_confirm_v1";
+    internal const string StatusName = "action_status_v1";
     /// <summary>Un borrador o un comprobante sellado. Más que esto no lo emitió este servidor.</summary>
     internal const int MaxSealLength = 200_000;
 
@@ -32,9 +32,11 @@ internal sealed partial class McpViewCatalog(McpCapabilityCatalog catalog, McpVi
 
     /// <summary>
     /// Si esta conexión puede confirmar desde la vista. Se prende por credencial, cuando se comprobó que su programa reserva la
-    /// llamada y su respuesta a la vista. Sin eso solo se revisa.
+    /// llamada y su respuesta a la vista. Vale para el secreto con que se comprobó: al rotarlo solo se revisa, hasta verificar de nuevo.
     /// </summary>
-    internal bool CanConfirm => Html is not null && currentUser.IntegrationCredentialId is { } id && options.Value.ConfirmingCredentials.Contains(id);
+    internal bool CanConfirm => Html is not null
+        && accessor.HttpContext?.Items[IntegrationCredentialAuthenticationHandler.CredentialKey] is IntegrationCredentialAuthenticationHandler.VerifiedCredential credential
+        && options.Value.Confirms(credential.Row.CredentialId, credential.Prefix);
 
     /// <summary>Si el programa avisó en este pedido que muestra vistas. No haberlo avisado no prueba lo contrario.</summary>
     internal static bool AnnouncesViews(ClientCapabilities? capabilities) =>
@@ -58,7 +60,11 @@ internal sealed partial class McpViewCatalog(McpCapabilityCatalog catalog, McpVi
         {
             tools.Add(ForView(UpdateName, "View.UpdateTool", readOnly: true, UpdateSchema()));
             tools.Add(ForView(OptionsName, "View.OptionsTool", readOnly: true, OptionsSchema()));
-            if (CanConfirm) tools.Add(ForView(ConfirmName, "View.ConfirmTool", readOnly: false, ConfirmSchema()));
+            if (CanConfirm)
+            {
+                tools.Add(ForView(ConfirmName, "View.ConfirmTool", readOnly: false, ConfirmSchema()));
+                tools.Add(ForView(StatusName, "View.StatusTool", readOnly: true, StatusSchema()));
+            }
         }
         return [.. tools.OrderBy(tool => tool.Name, StringComparer.Ordinal)];
     }
@@ -127,6 +133,8 @@ internal sealed partial class McpViewCatalog(McpCapabilityCatalog catalog, McpVi
         ["page"] = new JsonObject { ["type"] = "integer", ["minimum"] = 1, ["maximum"] = MaxPage },
         ["dependsOn"] = McpSchemas.Text(AssistantActionLimits.TextLength),
     }, "draft", "field");
+
+    private static JsonObject StatusSchema() => McpSchemas.Object(new JsonObject { ["draft"] = McpSchemas.Text(MaxSealLength) }, "draft");
 
     private static JsonObject ConfirmSchema() => McpSchemas.Object(new JsonObject
     {

@@ -111,6 +111,23 @@ public sealed class ActionSaveInvokerTests
         Assert.Equal(0, f.Store.Releases);
     }
 
+    [Fact]
+    public async Task A_confirmed_proposal_that_loses_access_after_saving_is_told_apart_from_a_rejection()
+    {
+        var f = new Fixture { Confirmed = true };
+        f.DuringWrite = _ =>
+        {
+            f.Caller.Allowed = false;
+            return Task.CompletedTask;
+        };
+        var saved = await f.ConfirmAsync();
+        Assert.True(saved.IsSuccess);
+        Assert.Equal(CapabilityErrors.NotAvailable, saved.Value.Withheld);
+        // Quien ya no tenía permiso al pedir no se entera de si se guardó.
+        Assert.Equal(CapabilityErrors.NotAvailable, (await f.ConfirmAsync()).Error);
+        Assert.Equal(1, f.Writes);
+    }
+
     [Theory]
     [InlineData("screen")]
     [InlineData("version")]

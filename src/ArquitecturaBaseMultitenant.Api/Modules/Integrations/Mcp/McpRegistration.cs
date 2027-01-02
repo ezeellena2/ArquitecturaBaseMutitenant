@@ -56,11 +56,12 @@ internal static class McpRegistration
         return services;
     }
 
-    // Cada clase hace una cosa: revisar, dar opciones, confirmar y entregar el archivo.
+    // Cada clase hace una cosa: revisar, dar opciones, confirmar, decir cómo quedó y entregar el archivo.
     private static void AddActionViews(this IServiceCollection services)
     {
         services.AddOptions<IntegrationViewOptions>().BindConfiguration(IntegrationViewOptions.SectionName)
-            .Validate(IntegrationViewOptions.IsValid, "Invalid Integrations:Views configuration.").ValidateOnStart();
+            .Validate<IConfiguration>((options, configuration) => IntegrationViewOptions.IsValid(options) && IsList(configuration),
+                "Invalid Integrations:Views:ConfirmingCredentials. Each item must be written as <credential id>:<secret prefix>.").ValidateOnStart();
         services.AddSingleton<McpViewFile>();
         services.AddScoped<McpViewCatalog>();
         services.AddScoped<McpReviewReceiptProtector>();
@@ -69,9 +70,14 @@ internal static class McpRegistration
         services.AddScoped<McpViewReferenceReader>();
         services.AddScoped<McpActionChoicesTool>();
         services.AddScoped<McpActionConfirmTool>();
+        services.AddScoped<McpActionStatusTool>();
         services.AddScoped<McpViewToolEndpoint>();
         services.AddScoped<McpResourceEndpoint>();
     }
+
+    // Un valor suelto, sin su posición en la lista, no se lee: hay que avisarlo igual que uno mal escrito.
+    private static bool IsList(IConfiguration configuration) =>
+        string.IsNullOrEmpty(configuration[$"{IntegrationViewOptions.SectionName}:{nameof(IntegrationViewOptions.ConfirmingCredentials)}"]);
 
     // La dirección se mira en cada pedido: el servidor no guarda sesión.
     private static bool ShowsViews(IServiceProvider services) =>

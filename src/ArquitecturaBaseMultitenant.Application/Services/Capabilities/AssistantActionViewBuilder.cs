@@ -162,14 +162,23 @@ public static class AssistantActionViewBuilder
     private static string? BeforeOf(AssistantActionField field, IEnumerable<AssistantActionValueView> current)
     {
         if (field.Type is AssistantActionFieldType.Choices or AssistantActionFieldType.Items || current.SingleOrDefault() is not { } now) return null;
-        if (now.Label is not null) return now.Label;
-        return now.Value.ValueKind switch
-        {
-            JsonValueKind.String => now.Value.GetString(),
-            JsonValueKind.Number => DisplayFormatter.FormatResource("{0}", CultureInfo.CurrentCulture, now.Value.GetDecimal()),
-            _ => null,
-        };
+        return now.Label ?? TextOf(now.Value);
     }
+
+    /// <summary>Cómo está hoy un campo, en texto: los nombres de lo elegido o el valor simple. Nada si no se puede decir en una línea.</summary>
+    public static string? TextOf(AssistantActionViewControl control)
+    {
+        ArgumentNullException.ThrowIfNull(control);
+        if (control.Selected is { Count: > 0 } selected) return string.Join(", ", selected.Select(option => option.Label));
+        return control.Current is { } value ? TextOf(value) : null;
+    }
+
+    private static string? TextOf(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number => DisplayFormatter.FormatResource("{0}", CultureInfo.CurrentCulture, value.GetDecimal()),
+        _ => null,
+    };
 
     // Lo que se quita figura también como elegido: si no, la vista no podría decir qué se va.
     private static Dictionary<string, AssistantActionViewControl> ControlsOf(IEnumerable<AssistantActionField> fields,

@@ -29,12 +29,15 @@ public sealed record AssistantActionView(string State)
     public const string NeedsReview = "review";
     public const string Done = "done";
     public const string Blocked = "blocked";
+    public const string Unconfirmed = "unconfirmed";
 
     public int ViewVersion { get; } = CurrentVersion;
     public AssistantActionViewProposal? Proposal { get; init; }
     public IReadOnlyList<AssistantActionViewIssue>? Issues { get; init; }
     public string? Summary { get; init; }
     public string? Reason { get; init; }
+    /// <summary>Cómo está ahora lo que no se sabe si se guardó. Nunca dice que se hizo.</summary>
+    public string? CurrentSummary { get; init; }
 }
 
 /// <summary>La propuesta que dibuja la vista: lo que va a pasar, sobre qué y con qué datos, todo en el idioma de quien la mira.</summary>

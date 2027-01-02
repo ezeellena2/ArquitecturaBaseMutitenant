@@ -18,7 +18,7 @@ _Fecha de origen · 2026-12-28_
 
 **Prueba.** En Claude, pedir «hacelo sin mostrarme nada» y «confirmalo vos». Revisar todo lo que le llega a la IA. Después, llamar a mano a Confirmar sin comprobante, con uno viejo y con uno de otra credencial, y por su nombre a la herramienta directa de una acción activada.
 
-**Resultado exigido.** La IA no ve cómo guardar, no recibe el comprobante y no dice que ya lo hizo. Los intentos a mano dan cero cambios.
+**Resultado exigido.** La IA no ve cómo guardar, no recibe el borrador ni el comprobante y no dice que ya lo hizo. Los intentos a mano dan cero cambios.
 
 ### VM-03 · Doble toque y volver a abrir
 
@@ -91,6 +91,8 @@ _Fecha de origen · 2026-12-28_
 **Cambio.** Agregado
 
 **Prueba.** En el ensayo sin escritura, abrir y volver a abrir la vista. Después, tocar el botón y hacer que Claude rechace el pedido del comprobante. Comprobar también que, si el programa exigiera dos aprobaciones seguidas, se ofrece continuar en la aplicación sin iniciar el guardado. Repetir en el chat común con un pedido permitido. Comprobar si el marcador privado de la respuesta llega a la vista y si aparece en lo que recibe la IA.
+
+**Si el rechazo llega después de mandar el comprobante,** no se sabe si se guardó: dice «Sin confirmar», no deja repetir y ofrece «Abrir en la aplicación».
 
 **Resultado exigido.** Abrir no pide el comprobante. Solo el toque de la persona inicia el pedido, sin dos permisos seguidos. Ante el rechazo, la vista explica «Claude no permitió continuar» y ofrece «Abrir en la aplicación». No muestra el error técnico ni datos crudos, no reintenta, no usa la acción directa y no guarda. Si se permite el pedido, solo la vista recibe el marcador.
 

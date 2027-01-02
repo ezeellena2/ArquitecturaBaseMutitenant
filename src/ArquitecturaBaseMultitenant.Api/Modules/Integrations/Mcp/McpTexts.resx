@@ -25,4 +25,10 @@
   <data name="View.OpenApp" xml:space="preserve"><value>Para guardarlo, la persona tiene que abrir la aplicación: {0}</value></data>
   <data name="View.Unsupported" xml:space="preserve"><value>«{0}» no se puede mostrar acá. No se guardó nada.</value></data>
   <data name="View.Ready" xml:space="preserve"><value>Listo para confirmar.</value></data>
+  <data name="View.StatusTool" xml:space="preserve"><value>Dice cómo está ahora lo que la persona confirmó en la vista, si se perdió la respuesta. No guarda ni reintenta.</value></data>
+  <data name="View.SavedWithoutAccess" xml:space="preserve"><value>Se guardó, pero ya no tenés acceso para ver el resultado.</value></data>
+  <data name="View.NotSavedYet" xml:space="preserve"><value>Todavía no figura guardado. Puede seguir en curso.</value></data>
+  <data name="View.Now" xml:space="preserve"><value>Ahora figura así: {0}</value></data>
+  <data name="View.StillThere" xml:space="preserve"><value>«{0}» sigue figurando.</value></data>
+  <data name="View.Unconfirmed" xml:space="preserve"><value>No se sabe si se guardó. La persona lo comprueba en la aplicación. No digas que ya está hecho ni lo repitas.</value></data>
 </root>

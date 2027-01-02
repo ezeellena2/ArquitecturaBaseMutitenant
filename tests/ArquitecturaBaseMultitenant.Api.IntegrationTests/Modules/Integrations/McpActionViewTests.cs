@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Modules.Integrations.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -16,7 +17,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 /// solo una conexión verificada confirma, y se guarda una sola vez exactamente lo que se vio.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
+public sealed partial class McpActionViewTests(ApiFactory factory) : IDisposable
 {
     private const string Path = "/mcp/vistas";
     private readonly string _file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"vista-{Guid.NewGuid():N}.html");
@@ -50,7 +51,7 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         Assert.DoesNotContain("action_confirm_v1", tools.Keys);
 
         // Ni ocultar ni adivinar alcanza: por su nombre tampoco guardan.
-        foreach (var name in new[] { "users_invite_v1", "users_remove_v1", "action_confirm_v1" })
+        foreach (var name in new[] { "users_invite_v1", "users_remove_v1", "action_confirm_v1", "action_status_v1" })
             Assert.True((await CallAsync(mcp, token, name, new { })).TryGetProperty("error", out _), name);
         Assert.True((await McpTestData.CallAsync(mcp, token, "users_invite_review_v1", new { })).TryGetProperty("error", out _));
 
@@ -60,9 +61,9 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         Assert.True((await McpTestData.RpcAsync(mcp, token, "resources/read", new { uri = "ui://portal/accion" })).TryGetProperty("error", out _));
 
         // La lista de cada conexión que ve la organización no cambia.
-        using var verified = Host(id);
+        using var verified = Host(Verified(id, token));
         using var verifiedClient = McpTestData.Client(verified);
-        Assert.Contains("action_confirm_v1", await ToolsAsync(verifiedClient, token));
+        Assert.Superset(new HashSet<string> { "action_confirm_v1", "action_status_v1" }, (await ToolsAsync(verifiedClient, token)).ToHashSet(StringComparer.Ordinal));
         Assert.Equal(technical, await McpTestData.ToolsAsync(verifiedClient, token));
     }
 
@@ -118,8 +119,8 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         using var client = owner;
         var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Users.Invite, Permissions.Users.Manage, Permissions.Users.Read, Permissions.Roles.Read);
         await CreateRoleAsync(owner, "Lectura", Permissions.Users.Read);
-        using var first = Host(id);
-        using var second = Host(id);
+        using var first = Host(Verified(id, token));
+        using var second = Host(Verified(id, token));
         using var mcp = McpTestData.Client(first);
         using var copy = McpTestData.Client(second);
 
@@ -155,7 +156,7 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         using var client = owner;
         var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Roles.Manage, Permissions.Users.Read);
         var role = await CreateRoleAsync(owner, "Ventas", Permissions.Users.Read);
-        using var host = Host(id);
+        using var host = Host(Verified(id, token));
         using var mcp = McpTestData.Client(host);
 
         var untouched = await ReviewAsync(mcp, token, "roles_edit_review_v1", new { target = "Ventas" });
@@ -181,7 +182,7 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Users.Invite, Permissions.Users.Manage, Permissions.Users.Read, Permissions.Roles.Read);
         var role = await CreateRoleAsync(owner, "Lectura", Permissions.Users.Invite);
         var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
-        using var host = Host(id, clock);
+        using var host = Host(Verified(id, token), clock);
         using var mcp = McpTestData.Client(host);
         Task<Reviewed> InviteAsync() => ReviewAsync(mcp, token, "users_invite_review_v1", new { email = "ana@dondomingo.example", roles = new[] { "Lectura" } });
 
@@ -202,7 +203,7 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         // Otra credencial de la misma organización no usa el comprobante de esta.
         receipt = await ReceiptAsync(mcp, token, await InviteAsync());
         var (otherId, other) = await McpTestData.IssueWithIdAsync(owner, Permissions.Users.Invite, Permissions.Users.Manage, Permissions.Roles.Read);
-        using var otherHost = Host(otherId);
+        using var otherHost = Host(Verified(otherId, other));
         using var otherMcp = McpTestData.Client(otherHost);
         Assert.Equal(RequestErrors.ConcurrencyConflict.Code, await RejectedAsync(otherMcp, other, "action_confirm_v1", new { receipt }));
 
@@ -218,7 +219,7 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         var (owner, _) = await BusinessAsync("Permiso retirado con la vista");
         using var client = owner;
         var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Users.Invite);
-        using var host = Host(id);
+        using var host = Host(Verified(id, token));
         using var mcp = McpTestData.Client(host);
         var review = await ReviewAsync(mcp, token, "users_invite_review_v1", new { email = "leo@dondomingo.example" });
         var receipt = await ReceiptAsync(mcp, token, review);
@@ -283,7 +284,7 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         var (owner, _) = await BusinessAsync("Sin archivo");
         using var client = owner;
         var (id, token) = await McpTestData.IssueWithIdAsync(owner, Permissions.Users.Invite);
-        using var host = Host(id, file: false);
+        using var host = Host(Verified(id, token), file: false);
         using var mcp = McpTestData.Client(host);
 
         var tools = await ToolsAsync(mcp, token);
@@ -322,13 +323,21 @@ public sealed class McpActionViewTests(ApiFactory factory) : IDisposable
         Assert.Empty(dependent.View.GetProperty("items").EnumerateArray());
     }
 
-    private WebApplicationFactory<Program> Host(Guid? confirming = null, TimeProvider? clock = null, bool file = true)
+    /// <summary>Cómo se escribe en la configuración una conexión ya verificada con ese secreto.</summary>
+    private static string Verified(Guid id, string token)
+    {
+        Assert.True(IntegrationCredentialToken.TryReadPrefix(token, out var prefix));
+        return $"{id:D}:{prefix}";
+    }
+
+    private WebApplicationFactory<Program> Host(string? confirming = null, TimeProvider? clock = null, bool file = true, Func<Task>? afterWrite = null)
     {
         if (file) File.WriteAllText(_file, "<html>vista</html>");
         return factory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Integrations:Views:FilePath", file ? _file : _file + ".falta");
-            if (confirming is { } id) builder.UseSetting("Integrations:Views:ConfirmingCredentials:0", id.ToString("D"));
+            if (confirming is not null) builder.UseSetting("Integrations:Views:ConfirmingCredentials:0", confirming);
+            if (afterWrite is not null) builder.ConfigureTestServices(services => HeldActionWriters.Wrap(services, () => Task.CompletedTask, afterWrite));
             if (clock is not null) builder.ConfigureTestServices(services => services.AddSingleton(clock));
         });
     }

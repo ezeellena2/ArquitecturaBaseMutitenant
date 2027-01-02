@@ -20,14 +20,17 @@ internal sealed class AssistantActionSaveInvoker(ActionSaveInvoker invoker, IEnu
         ArgumentNullException.ThrowIfNull(request);
         var source = sources.OfType<IAssistantActionSaveSource>().SingleOrDefault(candidate => candidate.Definitions.Contains(confirmed.Action));
         var writer = writers.SingleOrDefault(candidate => candidate.SaveRoutes.Contains(confirmed.Action.SaveRoute, StringComparer.Ordinal));
-        return source is null || writer is null ? CapabilityErrors.NotAvailable
-            : await invoker.InvokeAsync(source, new ActionSaveInvoker.Destination(writer), confirmed, caller, request, ct);
+        if (source is null || writer is null) return CapabilityErrors.NotAvailable;
+        var saved = await invoker.InvokeAsync(source, new ActionSaveInvoker.Destination(writer), confirmed, caller, request, ct);
+        // El chat no muestra lo guardado a quien perdió el acceso: recibe el mismo error que al empezar, y la propuesta dice cómo quedó.
+        return saved is { IsSuccess: true, Value.Withheld: { } hidden } ? hidden : saved;
     }
 
-    public Task<Result<AssistantActionSaved?>> RecoverAsync(AssistantActionResolution confirmed, IdempotentRequest request, CancellationToken ct)
+    public async Task<Result<AssistantActionSaved?>> RecoverAsync(AssistantActionResolution confirmed, IdempotentRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(confirmed);
         ArgumentNullException.ThrowIfNull(request);
-        return invoker.RecoverAsync(confirmed, caller, request, ct);
+        var saved = await invoker.RecoverAsync(confirmed, caller, request, ct);
+        return saved is { IsSuccess: true, Value.Withheld: { } hidden } ? hidden : saved;
     }
 }

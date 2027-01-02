@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · código listo de K1, B1 a B4, F1 a F5 y D1, e I1 con dobles. Falta la revisión. K0b sigue parcial y necesita un Claude real: hasta entonces Confirmar queda apagado. El 6/1 se aparta la versión de presentación.
+**Estado:** en curso · código listo de K1, B1 a B4, F1 a F5 y D1, e I1 con dobles. Revisado el 2/1, con los hallazgos corregidos. K0b sigue parcial y necesita un Claude real: hasta entonces Confirmar queda apagado. El 6/1 se aparta la versión de presentación.
 
 **Spec:** [Principal](spec.md) · [Casos](spec-parte-casos.md)
 
@@ -120,7 +120,7 @@ _Fecha de origen · 2026-12-28_
 |---|---|---|---|
 | MV · Seis momentos para Invitar, Editar rol y Quitar persona. El mismo error bloquea la acción en las tres | Aprobados | 29/12 | — |
 | K0a · La detección por pedido y los datos reservados en la respuesta inicial fallaron. En simulación pasaron las dos direcciones con los mismos controles y catálogos separados (2b). El marcador llegó solo a la vista y el control detectó la mezcla deliberada (5b) | Hecha en simulación | 28/12 | — |
-| K0b · En la pestaña Code, Claude dibujó la vista y la IA no vio la herramienta reservada. Rechazó el pedido automático antes de llegar al servidor. Falta probar el toque y la respuesta privada en el chat común y con nuestro servidor. [Puntos 1, 2, 5b y 6](spec.md#qué-verificar-al-arrancar-) | Parcial · Confirmar deshabilitado | 29/12, antes del corte | K0a |
+| K0b · En la pestaña Code, Claude dibujó la vista y la IA no vio la herramienta reservada. Rechazó el pedido automático antes de llegar al servidor. Falta probar el toque y la respuesta privada en el chat común y con nuestro servidor, y comprobar que el borrador de la revisión no llegue a la IA: con él se puede pedir el comprobante. [Puntos 1, 2, 5b y 6](spec.md#qué-verificar-al-arrancar-) | Parcial · Confirmar deshabilitado | 29/12, antes del corte | K0a |
 | K1 · [Contrato de una acción](../../../../contracts/mcp-views.json) | Hecha · generador y paridad en los dos repos | 2/1 | K0a |
 | B1 · Proyectar cualquier acción | Hecha | 2/1 | K1 |
 | B2 · Revisar sin guardar | Hecha | 2/1 | B1 |
@@ -141,7 +141,7 @@ _Fecha de origen · 2026-12-28_
 
 **V2, después del 8/1: cualquier consulta.** Elegir, lista, ficha y reporte. **V3, con E2 y E3: lo mismo por WhatsApp.** Cada una entra con sus tableros y sus tareas, en este plan.
 
-**Decidido al programar.** Volver a revisar va en una herramienta aparte, `action_update_v1`, que la IA no ve: así el borrador no suma texto a las 24 de revisar. El comprobante lo emite y lo recibe la misma `action_confirm_v1`. Confirmar se prende por credencial, en `Integrations:Views:ConfirmingCredentials`. El borrador y cómo está hoy cada campo van en `_meta`, fuera del contrato K1.
+**Decidido al programar.** Volver a revisar va en una herramienta aparte, `action_update_v1`, que la IA no ve: así el borrador no suma texto a las 24 de revisar. El comprobante lo emite y lo recibe la misma `action_confirm_v1`. Confirmar se prende por credencial y por secreto, en `Integrations:Views:ConfirmingCredentials`: rotar exige verificar de nuevo. Si se pierde la respuesta, `action_status_v1` dice cómo quedó sin guardar. El borrador y cómo está hoy cada campo van en `_meta`, fuera del contrato K1.
 
 ## K1 · Datos de la vista compartida
 
@@ -170,8 +170,8 @@ El [esquema v1](../../../../contracts/mcp-views.json) describe lo que el adaptad
 | `review` · Revisar | Uno o más errores en `issues`, junto al campo o generales. Acción principal deshabilitada, Cancelar disponible. Un 429 muestra la espera. Corregir invalida lo anterior. Solo una nueva revisión válida vuelve a Preparada. |
 | `sending` · Enviando | Bloquear controles y segundo envío. Un permiso del cliente tras tocar no acredita que se guardó. |
 | `done` · Hecha | Solo un resultado comprobado y autorizado permite mostrar el resumen al volver. Sin reenvío. |
-| `blocked` · No puede | Retirar los datos al perder acceso. Ante rechazo previo al envío o segundo permiso, explicar el motivo y ofrecer «Abrir en la aplicación» sin reintentar ni usar la vía directa. |
-| `unconfirmed` · Sin confirmar | Si pudo haber efecto, no anunciar éxito ni reenviar. Mostrar el estado actual solo si se pudo releer con permiso. Comprobar en la aplicación. Una versión coincidente no acredita autoría. |
+| `blocked` · No puede | Retirar los datos al perder acceso. Ante rechazo previo al envío, explicar el motivo y ofrecer «Abrir en la aplicación» sin reintentar ni usar la vía directa. |
+| `unconfirmed` · Sin confirmar | Si pudo haber efecto, no anunciar éxito ni reenviar. Mostrar el estado actual solo si se pudo releer con permiso. Ofrecer «Ver cómo está ahora» y «Abrir en la aplicación». Un rechazo del programa después de mandar el comprobante también cae acá. Una versión coincidente no acredita autoría. |
 
 **Misma prueba de botón para los tres ejemplos.** Con un error bloqueante se conserva lo válido y se impide actuar. Tras resolverlo y revalidar, hace falta otro toque y se mantienen los límites del canal.
 

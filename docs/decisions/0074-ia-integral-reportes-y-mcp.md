@@ -115,5 +115,5 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 
 - **Una sola vista para todas las acciones,** armada con la misma declaración que usa el Asistente. Un área no programa pantalla para esto.
 - **Dos direcciones y no una detección.** El programa puede no avisar en cada pedido que muestra vistas, y el servidor no guarda sesión. `/mcp` conserva su catálogo para las integraciones técnicas.
-- **Confirmar se prende por credencial,** cuando se comprobó que su programa reserva a la vista la llamada y la respuesta. Ocultar la herramienta a la IA no alcanza como garantía.
+- **Confirmar se prende por credencial,** cuando se comprobó que su programa reserva a la vista la llamada y la respuesta. Ocultar la herramienta a la IA no alcanza como garantía, y el comprobante tampoco: con el borrador se puede pedir. Vale para el secreto con que se comprobó, así que rotarlo exige verificar de nuevo.
 - **Sin tablas ni estado entre llamadas.** Lo revisado viaja sellado, con un propósito para el borrador y otro para el comprobante.

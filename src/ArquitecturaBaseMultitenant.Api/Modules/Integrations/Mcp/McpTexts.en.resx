@@ -25,4 +25,10 @@
   <data name="View.OpenApp" xml:space="preserve"><value>To save it, the person has to open the application: {0}</value></data>
   <data name="View.Unsupported" xml:space="preserve"><value>“{0}” can’t be shown here. Nothing was saved.</value></data>
   <data name="View.Ready" xml:space="preserve"><value>Ready to confirm.</value></data>
+  <data name="View.StatusTool" xml:space="preserve"><value>Tells how things stand now after the person confirmed in the view and the response was lost. It does not save or retry.</value></data>
+  <data name="View.SavedWithoutAccess" xml:space="preserve"><value>It was saved, but you no longer have access to see the result.</value></data>
+  <data name="View.NotSavedYet" xml:space="preserve"><value>It does not show as saved yet. It may still be in progress.</value></data>
+  <data name="View.Now" xml:space="preserve"><value>This is how it stands now: {0}</value></data>
+  <data name="View.StillThere" xml:space="preserve"><value>“{0}” is still there.</value></data>
+  <data name="View.Unconfirmed" xml:space="preserve"><value>It is unknown whether it was saved. The person checks it in the application. Do not say it is done and do not repeat it.</value></data>
 </root>

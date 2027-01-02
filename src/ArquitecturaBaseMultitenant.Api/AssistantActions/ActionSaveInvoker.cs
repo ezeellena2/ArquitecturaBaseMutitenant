@@ -40,12 +40,14 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         AssistantActionDraft draft, uint? version, ICapabilityCaller caller, IdempotentRequest? request, CancellationToken ct)
     {
         var saved = await RunAsync(source, writer, draft, version, null, caller, request, ct);
-        return saved.IsFailure ? Result.Failure<object>(saved.Error) : Result.Success(saved.Value.Value);
+        if (saved.IsFailure) return Result.Failure<object>(saved.Error);
+        return saved.Value.Withheld is { } hidden ? Result.Failure<object>(hidden) : Result.Success(saved.Value.Value);
     }
 
     /// <summary>
     /// Guarda una propuesta confirmada por sus identificadores: nunca vuelve a buscar por el nombre. Sin clave, solo por MCP y para
-    /// las acciones que no dejan comprobante: las protege la versión que la persona vio.
+    /// las acciones que no dejan comprobante: las protege la versión que la persona vio. Si el acceso se pierde después de guardar, lo
+    /// dice <see cref="AssistantActionSaved.Withheld"/>.
     /// </summary>
     internal Task<Result<AssistantActionSaved>> InvokeAsync(IAssistantActionSaveSource source, Destination writer,
         AssistantActionResolution confirmed, ICapabilityCaller caller, IdempotentRequest? request, CancellationToken ct) =>
@@ -173,7 +175,8 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
                 throw;
             }
             if (result.IsFailure)
-                return binding.CommittedBinding is null ? await RejectAsync(input, reserved, result.Error, ct) : result.Error;
+                return binding.CommittedBinding is null ? await RejectAsync(input, reserved, result.Error, ct)
+                    : AssistantActionSaved.WithoutAccess(result.Error, alreadySaved: false);
             if (reserved is { } completed)
             {
                 var reference = result.Value.Reference;
@@ -186,7 +189,8 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         {
             if (scope is null && reserved is not null) binding.Request = null;
         }
-        if (await AuthorizeAsync(input, prepared.Value.CompanyId, ct) is { } revoked) return revoked;
+        if (await AuthorizeAsync(input, prepared.Value.CompanyId, ct) is { } revoked)
+            return AssistantActionSaved.WithoutAccess(revoked, alreadySaved: false);
         return new AssistantActionSaved(result.Value.Value, AlreadySaved: false);
     }
 
@@ -202,8 +206,8 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
     {
         ct.ThrowIfCancellationRequested();
         var replay = await durable.ReplayAsync(reference.Kind, reference.Id, ct);
-        if (replay.IsFailure) return replay.Error;
-        if (await AuthorizeAsync(input, input.Draft.CompanyId, ct) is { } denied) return denied;
+        if (replay.IsFailure) return AssistantActionSaved.WithoutAccess(replay.Error, alreadySaved: true);
+        if (await AuthorizeAsync(input, input.Draft.CompanyId, ct) is { } denied) return AssistantActionSaved.WithoutAccess(denied, alreadySaved: true);
         return new AssistantActionSaved(AssistantActionWriteResult.FromReceipt(replay.Value).Value, AlreadySaved: true);
     }
 

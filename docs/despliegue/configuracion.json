@@ -3168,8 +3168,8 @@
     {
       "clave": "Integrations:Views:ConfirmingCredentials",
       "grupo": "Módulos",
-      "descripcion": "Identificadores de las credenciales que pueden confirmar una acción desde la vista de otro programa. Vacía, solo se revisa. Sumá una cuando comprobaste con ese programa que la IA no recibe el comprobante ni puede pedirlo.",
-      "tipo": "lista de Guid",
+      "descripcion": "Credenciales que pueden confirmar una acción desde la vista de otro programa, cada una como identificador:prefijo (los ocho caracteres públicos que siguen a abmi_ en el secreto). Vacía, solo se revisa. Sumá una cuando comprobaste con ese programa que la IA no recibe el borrador ni el comprobante y no puede confirmar. Al rotar la credencial deja de valer hasta verificar de nuevo. Un valor mal escrito no deja arrancar.",
+      "tipo": "lista de identificador:prefijo",
       "defecto": null,
       "dondeEstaElDefecto": null,
       "secreto": false,

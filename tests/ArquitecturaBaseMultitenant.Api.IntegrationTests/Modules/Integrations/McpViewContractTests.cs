@@ -27,7 +27,8 @@ public sealed class McpViewContractTests(ApiFactory factory)
         var types = McpViewSchema.Root.GetProperty("$defs").GetProperty("field").GetProperty("properties").GetProperty("type").GetProperty("enum");
         Assert.Equal(Enum.GetValues<AssistantActionFieldType>().Select(type => AssistantActionViewBuilder.TypeOf(type)).Order(StringComparer.Ordinal),
             types.EnumerateArray().Select(type => type.GetString()).Order(StringComparer.Ordinal));
-        string[] states = [AssistantActionView.Ready, AssistantActionView.NeedsReview, AssistantActionView.Done, AssistantActionView.Blocked];
+        string[] states = [AssistantActionView.Ready, AssistantActionView.NeedsReview, AssistantActionView.Done, AssistantActionView.Blocked,
+            AssistantActionView.Unconfirmed];
         Assert.All(states, state => Assert.Contains(McpViewSchema.Root.GetProperty("properties").GetProperty("state").GetProperty("enum").EnumerateArray(),
             value => value.GetString() == state));
     }

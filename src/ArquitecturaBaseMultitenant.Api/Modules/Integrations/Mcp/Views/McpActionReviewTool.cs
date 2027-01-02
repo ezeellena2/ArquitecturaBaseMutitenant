@@ -11,6 +11,7 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Domain.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ModelContextProtocol.Protocol;
 
 namespace ArquitecturaBaseMultitenant.Api.Modules.Integrations.Mcp.Views;
@@ -48,9 +49,11 @@ internal sealed class McpActionReviewTool(McpActionReviewInvoker reviews, McpRev
         return reviewed.IsFailure ? await FailAsync(action, reviewed.Error, ct) : await DeliverAsync(action, reviewed.Value, describe: false, ct);
     }
 
-    /// <summary>Un rechazo para la vista: perder el acceso retira los datos; lo demás se corrige sobre lo que ya mostraba.</summary>
+    /// <summary>
+    /// Un rechazo para la vista: perder el permiso o la empresa retira los datos; lo demás se corrige sobre lo que ya mostraba.
+    /// </summary>
     internal async Task<CallToolResult> FailAsync(McpAction action, Error error, CancellationToken ct) =>
-        error.Code == CapabilityErrors.NotAvailable.Code ? await BlockAsync(action.Definition.Key, ct) : results.Error(error);
+        error.Code == CapabilityErrors.NotAvailable.Code || error.Code == CompanyErrors.NotFound.Code ? await BlockAsync(action.Definition.Key, ct) : results.Error(error);
 
     /// <summary>La acción ya no está para esta credencial: dice si es el módulo o el permiso, sin mostrar ningún dato.</summary>
     internal async Task<CallToolResult> BlockAsync(string actionKey, CancellationToken ct)
