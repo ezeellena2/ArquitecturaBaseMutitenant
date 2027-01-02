@@ -45,7 +45,7 @@ internal static class AssistantToolSelectionPolicy
             && !reads.Any(tool => tool.Capability.Screen?.ForAccess(access) == screen);
         if (count || asksForReport || ContinuesReport(reply, datasets))
             selected.Add(AssistantReportBuilder.ToolKey);
-        if (Changes.Overlaps(tokens) || ContinuesProposal(reply, actions))
+        if (AsksForChange(tokens) || ContinuesProposal(reply, actions))
             selected.UnionWith(AssistantActionTools.Keys);
         if (continuing || question.Attachments.Count > 0 || words.Overlaps(Authoring))
             selected.Add(AssistantHomeAuthoringTool.Name);
@@ -103,8 +103,15 @@ internal static class AssistantToolSelectionPolicy
         "ayuda guia como pasos explicar usar significa decir pasa corre ejecutar programar help guide how why steps explain meaning mean use instructions move run schedule".Split(' '),
         StringComparer.Ordinal);
     private static readonly HashSet<string> Reports = Words("reporte informe grafico tabla agrupa agrupar agrupado tendencia comparar exportar desglose report chart table group breakdown trends compare export");
+    /// <summary>Un verbo de cambio, también con el pronombre pegado: «sacale el rol», «reenviásela».</summary>
+    internal static bool AsksForChange(IEnumerable<string> tokens) => tokens.Any(token => Changes.Contains(token)
+        || Pronouns.Any(ending => token.EndsWith(ending, StringComparison.Ordinal) && Changes.Contains(token[..^ending.Length])));
+
+    private static readonly string[] Pronouns = ["le", "les", "lo", "la", "los", "las", "me", "selo", "sela", "melo", "mela"];
     private static readonly HashSet<string> Changes = new(
         ("accion acciones crear crea creame editar edita cambiar cambia modificar modifica agregar agrega invitar invita invitas asignar asigna borrar borra " +
+        "preparar prepara mandar manda abrir abri reabrir reabri reenviar reenvia pedir pedi solicitar solicita sumar suma sacar saca dar da baja poner pone cargar carga mover move " +
+        "descartar descarta cancelar cancela suspender suspende habilitar habilita open reopen resend request move discard cancel suspend enable disable " +
         "eliminar elimina quitar quita activar activa desactivar desactiva enviar envia guardar guarda actualizar actualiza publicar publica duplicar duplica renombrar renombra " +
         "action create edit change add invite assign delete remove activate deactivate send save update publish duplicate rename").Split(' '), StringComparer.Ordinal);
     private static readonly HashSet<string> Authoring = Words("formulario catalogo excel planilla importar form catalog spreadsheet import");
