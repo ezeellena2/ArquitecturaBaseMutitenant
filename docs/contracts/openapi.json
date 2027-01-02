@@ -57325,7 +57325,7 @@
         "tags": [
           "Soporte"
         ],
-        "description": "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso.",
+        "description": "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso. sort admite createdAt, title, type, status y number, con un guion adelante para invertirlo. Al cambiarlo se empieza sin after.",
         "parameters": [
           {
             "name": "search",
@@ -57400,6 +57400,13 @@
               "items": {
                 "$ref": "#/components/schemas/HelpdeskRequestStatus"
               }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -57884,7 +57891,7 @@
         "tags": [
           "Soporte"
         ],
-        "description": "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante.",
+        "description": "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante. sort admite createdAt, title, type, status y number, con un guion adelante para invertirlo. Al cambiarlo se empieza sin after.",
         "parameters": [
           {
             "name": "search",
@@ -57960,6 +57967,13 @@
               "items": {
                 "$ref": "#/components/schemas/HelpdeskRequestStatus"
               }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],

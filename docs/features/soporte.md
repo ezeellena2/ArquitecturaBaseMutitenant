@@ -50,7 +50,7 @@ En `/api/organization/helpdesk`, `GET notice-preferences` devuelve la configurac
 
 ## Buscar y continuar
 
-La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acceso. Con 1.000 coincidencias el total es exacto. A partir de 1.001 dice **más de 1.000**. **Ver más** sigue después de la última fila del orden elegido, incluso cuando varios pedidos tienen la misma fecha. Al cambiar los filtros se empieza de nuevo.
+La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acceso. Con 1.000 coincidencias el total es exacto. A partir de 1.001 dice **más de 1.000**. **Ver más** sigue después de la última fila del orden elegido, incluso cuando varios pedidos tienen la misma fecha. La organización puede ordenar por asunto, estado, fecha, tipo o número. Si la última fila mostrada cambia de estado y sale del filtro, la tanda siguiente parte igual de su lugar. Lo comprueba `HelpdeskRequestSearchTests`. Al cambiar los filtros o el orden se empieza de nuevo.
 
 ## Canales
 

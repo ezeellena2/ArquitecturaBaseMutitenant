@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
@@ -63,7 +62,8 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
             || x.DeliveryState == HelpdeskDeliveryState.Uncertain).Take(cap + 1).CountAsync(ct);
         var page = query.Sort == "-receivedAt"
             ? await tickets.ToCursorResultAsync(query.Filters, x => x.CreatedAtUtc, x => x.Id, ct)
-            : await OrderedAsync(tickets, query, ct);
+            : await tickets.ToSortedCursorResultAsync(Tickets(), query.Filters, SortDescriptor.Parse(query.Sort), Sorts,
+                new SortDescriptor("receivedAt", true), (x => x.CreatedAtUtc, x => x.Id), ct);
         var ids = page.Items.Select(ticket => ticket.OrganizationId).Distinct().ToArray();
         var names = await context.Set<Tenant>().AsNoTracking().Where(org => ids.Contains(org.Id))
             .ToDictionaryAsync(org => org.Id, org => org.Name, ct);
@@ -85,31 +85,6 @@ internal sealed class PlatformHelpdeskReader(ApplicationDbContext context, IOpti
         return new(row.Id, row.OrganizationId, organizationName, row.Title, row.Type, row.Status, row.JiraKey,
             row.CreatedAtUtc, row.IsPrivate, row.DeliveryState, link)
         { StatusChangedAtUtc = row.StatusChangedAtUtc };
-    }
-
-    // El cursor no expone el título. El punto de partida se busca bajo los mismos filtros, sin contar offsets.
-    private static async Task<CursorResult<HelpdeskTicket>> OrderedAsync(
-        IQueryable<HelpdeskTicket> tickets, PlatformHelpdeskQuery query, CancellationToken ct)
-    {
-        var sort = SortDescriptor.Parse(query.Sort);
-        var fallback = new SortDescriptor("receivedAt", true);
-        if (query.Filters.After is { } after)
-        {
-            if (!CursorCodec.TryDecode(after, out var position)) throw new InvalidCursorException();
-            var anchor = tickets.Where(row => row.Id == position.Id && row.CreatedAtUtc == position.SortUtc);
-            if (!await anchor.AnyAsync(ct)) throw new InvalidCursorException();
-            // Ambos lados de la comparación se resuelven en SQL, con el mismo orden que la lista.
-            var precedes = QueryableExtensions.SortPrecedes(sort, Sorts, fallback, x => x.Id);
-            var before = Expression.Lambda<Func<HelpdeskTicket, bool>>(precedes.Body, precedes.Parameters[0]);
-            var later = Expression.Call(typeof(Queryable), nameof(Queryable.Any), [typeof(HelpdeskTicket)],
-                anchor.Expression, Expression.Quote(before));
-            tickets = tickets.Where(Expression.Lambda<Func<HelpdeskTicket, bool>>(later, precedes.Parameters[1]));
-        }
-        var ordered = tickets.ApplySort(sort, Sorts, fallback, x => x.Id);
-        var rows = await ordered.Take(query.Filters.Limit + 1).ToListAsync(ct);
-        var more = rows.Count > query.Filters.Limit;
-        if (more) rows.RemoveAt(query.Filters.Limit);
-        return new(rows, more ? CursorCodec.Encode(rows[^1].CreatedAtUtc, rows[^1].Id) : null, more);
     }
 
     private static readonly IReadOnlyDictionary<string, Expression<Func<HelpdeskTicket, object?>>> Sorts =

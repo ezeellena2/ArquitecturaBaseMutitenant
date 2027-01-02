@@ -18,7 +18,7 @@ Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte est
 ## Paso a paso
 
 1. Buscá por título o número, aunque el pedido sea anterior a los que ves. Podés filtrar por **Tipo**, **Estado**, **Jira** y fecha. En **Estado** podés elegir varios a la vez. El filtro **Organización** requiere además **Ver organizaciones**.
-2. Los pedidos más recientes aparecen primero. Podés ordenar por pedido, tipo, estado, llegada o número de Jira. Tocá **Ver más** para sumar la tanda siguiente.
+2. Los pedidos más recientes aparecen primero. Podés ordenar por pedido, tipo, estado, llegada o número de Jira. Tocá **Ver más** para sumar la tanda siguiente. Si mientras tanto el último pedido que ves cambia y deja de cumplir un filtro, la lista sigue desde ese mismo lugar.
 3. Elegí el título. En **Detalle del pedido**, revisá la organización, la descripción, el estado, el origen y la visibilidad. Si necesitás ver una imagen, elegí **Ver captura 1** o el número correspondiente.
 4. Si el pedido ya llegó a Jira y tiene un enlace disponible, el botón **Abrir** con el número del pedido lo abre en otra pestaña.
 
@@ -122,6 +122,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 - Con un pedido privado de prueba que tenga video, reproducilo desde el detalle. Adelantá a una parte todavía sin cargar y comprobá que se reciba solo ese tramo. Desde otra sesión, retirá el permiso del operador. Al volver a adelantar, comprobá que no se carguen nuevos tramos ni se pueda renovar el acceso. Las partes ya recibidas pueden seguir visibles.
 - En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
 - Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
+- Ordená por tipo con el filtro **Recibido** y más de una tanda de pedidos de prueba. Desde Jira simulado, pasá a **En curso** el último que ves y tocá **Ver más**. Comprobá que la lista continúe sin repetir pedidos ni mostrar un error.
 - Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
 - Con Jira simulado y solo lectura, abrí un pedido frenado y otro sin confirmar. Verificá que no se ofrezcan acciones ni coincidencias. Con gestión, probá en computadora y celular dos coincidencias sin elección previa. Sin motivo o sin elegir una, no debe ser posible revisar el vínculo.
 - Cancelá en la revisión, probá un código rechazado y quitá la gestión durante la verificación. Ninguno debe cambiar la entrega. Probá vincular y reanudar con un motivo y un código válido. Ante dos clics, verificá una sola intervención, su registro y la actualización del detalle. Si cambia la versión o se corta la respuesta, comprobá que se pida volver a leer sin repetir el envío.
