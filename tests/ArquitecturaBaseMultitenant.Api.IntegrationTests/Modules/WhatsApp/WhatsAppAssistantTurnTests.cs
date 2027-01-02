@@ -271,6 +271,67 @@ public sealed class WhatsAppAssistantTurnTests(ApiFactory factory)
         Assert.Contains("No pude consultar ese dato", WhatsAppAssistantActionDetails.Read(guidance.Details)!.Text);
     }
 
+    /// <summary>Un corte técnico no gasta ni pierde la ráfaga. Si vuelve con las 24 horas vencidas, la atiende una persona.</summary>
+    [Fact]
+    public async Task A_burst_waits_out_a_technical_cut_and_goes_back_to_people_once_its_window_closed()
+    {
+        var model = new FakeAgent();
+        await using var graphHost = WhatsAppAttentionJourney.Host(factory, new FakeGraph());
+        await using var cloudHost = graphHost.WithFakeCloud();
+        await using var host = cloudHost.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IConversationAgent>(model);
+            services.AddSingleton<IConversationAgentReader>(model);
+        }));
+        using var owner = WhatsAppAttentionJourney.Client(host);
+        var (_, tenantId) = await WhatsAppAttentionJourney.OrganizationAsync(factory, host, owner, Ct);
+        await EnableAssistantAsync(host.Services, tenantId);
+        var number = WhatsAppAttentionJourney.NewNumberId();
+        using var connected = await WhatsAppAttentionJourney.ConnectAsync(owner, number, Ct);
+        Assert.Equal(HttpStatusCode.Created, connected.StatusCode);
+
+        await using var organization = host.Services.CreateAsyncScope();
+        var services = organization.ServiceProvider;
+        using var tenant = services.GetRequiredService<ITenantScope>().Enter(tenantId);
+        var db = services.GetRequiredService<ApplicationDbContext>();
+        var attention = services.GetRequiredService<IWhatsAppAttentionService>();
+        var settings = (await attention.GetAsync(Ct)).Value;
+        Assert.True((await attention.SaveAsync(settings with
+        {
+            Customers = new(WhatsAppAttentionMode.Assistant, WhatsAppAttentionReturnRule.Never, null, settings.Customers.Version),
+        }, Ct)).IsSuccess);
+        using var visitor = WhatsAppAttentionJourney.Client(host);
+        var phone = WhatsAppAttentionJourney.NewPhone();
+        await WhatsAppAttentionJourney.ReceiveAsync(host, visitor, number, phone, "Consulta", Ct);
+        var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.WaId == phone, Ct);
+        var burst = Burst(tenantId, chat);
+
+        var configuration = services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>();
+        var work = services.GetRequiredService<IOrganizationTurnWork<RunWhatsAppAssistantTurns>>();
+        var worker = services.GetRequiredService<IQueuedMessageConsumer<RunWhatsAppAssistantTurn>>();
+        var later = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.AddHours(1);
+        configuration["FeatureManagement:whatsapp"] = "false";
+        Assert.Null(await work.ClaimNextDueAsync(later, later.AddMinutes(5), Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => worker.ConsumeAsync(burst, Ct));
+        var held = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+        Assert.Equal((chat.AssistantBurstMessageId, chat.NextAttemptAtUtc, 0), (held.AssistantBurstMessageId, held.NextAttemptAtUtc, held.Attempts));
+
+        configuration["FeatureManagement:whatsapp"] = "true";
+        var closed = chat.LastInboundAtUtc!.Value - WhatsAppChatBase.Window;
+        await db.Set<WhatsAppChat>().Where(row => row.Id == chat.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.LastInboundAtUtc, closed), Ct);
+        Assert.True((await worker.ConsumeAsync(burst, Ct)).IsSuccess);
+        Assert.True((await worker.ConsumeAsync(burst, Ct)).IsSuccess);
+        var returned = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(row => row.Id == chat.Id, Ct);
+        Assert.Equal(burst.MessageId, returned.WaitingAfterPauseMessageId);
+        Assert.NotNull(returned.WaitsForPersonSince(assistantAttends: true));
+        Assert.Null(returned.AssistantBurstMessageId);
+        Assert.Null(returned.AssigneeUserId);
+        Assert.Equal(WhatsAppAttentionMode.Assistant, returned.AttentionMode);
+        Assert.Equal(0, model.Proposals);
+        Assert.False(await db.Set<WhatsAppAssistantAction>().AnyAsync(row => row.ChatId == chat.Id, Ct));
+    }
+
     public enum BurstOutcome { Reply, Failure, Retryable, MixedOffer, GiveUp, Exhausted }
 
     [Theory]
