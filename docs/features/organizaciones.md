@@ -198,7 +198,7 @@ flowchart TD
 
 | Ruta | Permiso | Qué hace |
 |---|---|---|
-| `GET /api/organization/audit` | `audit.read` | entradas traducidas, con cursor y filtros de período, tema, búsqueda y quién |
+| `GET /api/organization/audit` | `audit.read` | entradas traducidas, con cursor y filtros de período, tema, búsqueda, quién y canal (`channel`, `WhatsApp` o `Mcp`) |
 | `GET /api/organization/audit/actors/paged` | `audit.read` | las opciones de «Quién», de a 10 |
 
 - El día se interpreta en la zona de la organización; los datos de contacto y fiscales van enmascarados. La consulta no cuenta toda la tabla.

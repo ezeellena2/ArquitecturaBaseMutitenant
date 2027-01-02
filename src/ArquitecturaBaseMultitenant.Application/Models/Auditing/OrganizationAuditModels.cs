@@ -21,6 +21,9 @@ public sealed record ListOrganizationAuditRequest : CursorRequest
     /// </summary>
     public string? ActorKind { get; init; }
 
+    /// <summary>Por dónde llegó el cambio, un <see cref="AuditChannel"/>. Lo hecho en la aplicación no tiene canal y queda afuera.</summary>
+    public string? Channel { get; init; }
+
     public string? Search { get; init; }
 }
 
@@ -28,7 +31,7 @@ public sealed record OrganizationAuditRow(Guid Id, DateTime OccurredAtUtc, Audit
     Guid EntityId, Guid? ActorId, AuditActorKind ActorKind, string? ActorDisplayName,
     string? AffectedDisplayName, string? CompanyName, string Changes, Email? ActorEmail = null,
     Guid? AffectedUserId = null, Guid? AffectedMemberId = null, bool ActorDeletionStarted = false,
-    bool AffectedDeletionStarted = false);
+    bool AffectedDeletionStarted = false, AuditChannel? Channel = null);
 
 public sealed record OrganizationAuditChangeResponse(string Field, string? OldValue, string? NewValue);
 
@@ -40,7 +43,7 @@ public sealed record OrganizationAuditActorResponse(Guid? ActorId, string ActorK
 public sealed record OrganizationAuditEntryResponse(Guid Id, DateTime OccurredAtUtc, string Action,
     string ActionText, string EntityType, string EntityText, string? AffectedDisplayName, string WhereText,
     string ActorKind, string ActorText, Guid? ActorId, string? ActorDisplayName,
-    IReadOnlyList<OrganizationAuditChangeResponse> Changes, Email? ActorEmail)
+    IReadOnlyList<OrganizationAuditChangeResponse> Changes, Email? ActorEmail, AuditChannel? Channel = null, string? ChannelText = null)
 {
     /// <summary>Referencia interna a la cuenta afectada por el cambio (si aplica), para privacidad de instantáneas.</summary>
     [JsonIgnore]

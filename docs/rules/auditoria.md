@@ -20,7 +20,7 @@ flowchart TD
 3. Un hecho que no es un cambio de entidad (una exportación, reenviar una invitación) va con `IAuditLog.Record(action, entityType, entityId, data)` **dentro** del límite, con su fecha real (`occurredAtUtc`) si pasó antes y a nombre del Sistema (`bySystem`) si pasó solo, aunque lo registre el pedido de una persona.
 4. Una acción de un operador sobre una organización: `PlatformActionGuard` exige el motivo y registra el `SecurityEvent` **antes** de `Enter`.
 5. Los textos: la acción, con `AuditAction.<código>` en `Audit.resx`; el «Qué», con `AuditSummary.<Entidad>.<variante>`, después `.<acción>` y después `AuditSummary.<Entidad>` (`AuditTexts.Summary`).
-6. Al guardar una acción reservada, tanto el registro explícito como el automático verifican que el actor autenticado y la organización sigan siendo los de la reserva. El canal lo acredita el invocador del servidor. El campo `Origin`, el teléfono y el texto del pedido no sirven para atribuirlo. Recuperar un comprobante no deja otro evento de la misma escritura.
+6. Al guardar una acción reservada, tanto el registro explícito como el automático verifican que el actor autenticado y la organización sigan siendo los de la reserva. El canal lo acredita el invocador del servidor. El campo `Origin`, el teléfono y el texto del pedido no sirven para atribuirlo. Recuperar un comprobante no deja otro evento de la misma escritura. El canal acreditado queda en `AuditEntries.Channel` (`AuditChannel`): `WhatsApp` o `Mcp`. Lo guardado desde la pantalla, lo del sistema y lo anterior quedan en `null`, y nunca se completa después.
 
 ### Qué deja cada guardado
 - Una sola entrada por entidad: no se suma otra con `IAuditLog` para el mismo cambio. El diff lleva solo las propiedades que cambiaron de valor, sin las marcas de quién y cuándo; un cambio sin ningún valor distinto no deja entrada.
@@ -53,6 +53,7 @@ flowchart TD
 - Cada servicio que renueva credenciales debe probar con dobles que los secretos y el comprobante no llegan al evento y que la recuperación con la clave anterior ilegible funciona sin guardar el texto enviado. En Plataforma, `OpenRouterConnectionServiceTests` (E0, P2/318) cubre ambos caminos de la conexión común de OpenRouter.
 - En la revisión manual, identificar los servicios de conexión que cambian y comprobar que cada uno tenga su propio caso negativo. Las pruebas de un proveedor no acreditan las de otro.
 - `AuditTrailTests` (E2): las entradas y el diff al crear o editar, con los datos sensibles ocultos y sin lo `[NotAudited]`.
+- `OrganizationAuditChannelTests` (E3): el canal de una acción confirmada desde WhatsApp y de una escritura MCP, lo que queda sin canal y su filtro entre dos organizaciones.
 - `ActionAuditTests` (E3): contrasta persona y credencial, cambio de organización, canal incompatible y recuperación sin escritura en ambos caminos de auditoría.
 - `AuditTrailRlsTests` (E2): la política RLS de las contrapartes y el rollback junto con el caso de uso.
 - `OrganizationAuditTests` (E6): un vencimiento que registra el pedido de una persona queda a nombre del Sistema, con la fecha en que pasó, y su cierre, a nombre de quien lo pidió.

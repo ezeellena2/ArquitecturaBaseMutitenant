@@ -23,6 +23,6 @@ internal sealed class AuditLog(
         var actor = AuditActorResolver.ForWrite(currentUser, tenantId, operation, bySystem);
         context.Add(AuditEntry.Create(tenantId, actor.Kind, actor.Id,
             action, entityType, entityId, JsonSerializer.Serialize(data),
-            occurredAtUtc ?? timeProvider.GetUtcNow().UtcDateTime));
+            occurredAtUtc ?? timeProvider.GetUtcNow().UtcDateTime, actor.Channel));
     }
 }

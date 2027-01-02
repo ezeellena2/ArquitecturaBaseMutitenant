@@ -30,22 +30,25 @@ public sealed class ActionAuditTests
         var current = credential ? new Actor(null, owner) : new Actor(owner, null);
         var kind = credential ? AuditActorKind.Integration : AuditActorKind.User;
         var channel = credential ? CapabilityChannel.Mcp : CapabilityChannel.WhatsApp;
+        var audited = credential ? AuditChannel.Mcp : AuditChannel.WhatsApp;
         var binding = new IdempotentRequestContext();
         using (binding.EnterAction(new Caller(channel), tenant, owner))
         using (binding.Enter(Operation() with { Origin = credential ? "whatsapp" : "mcp" }))
         {
             var audit = Record(automatic, current, tenant, binding);
             var actor = AuditActorResolver.ForWrite(current, tenant, binding);
-            Assert.Equal(channel, actor.Channel);
+            Assert.Equal(audited, actor.Channel);
+            Assert.Equal(audited, audit.Channel);
             Assert.Equal(kind, audit.ActorKind);
             Assert.Equal(owner, audit.ActorId);
-            Assert.Equal((AuditActorKind.System, (Guid?)null, (CapabilityChannel?)null),
+            Assert.Equal((AuditActorKind.System, (Guid?)null, (AuditChannel?)null),
                 AuditActorResolver.ForWrite(current, tenant, binding, bySystem: true));
         }
 
         using var ordinary = binding.Enter(Operation());
         Assert.Null(AuditActorResolver.ForWrite(current, tenant, binding).Channel);
-        Assert.Equal(kind, Record(automatic, current, tenant, binding).ActorKind);
+        var screen = Record(automatic, current, tenant, binding);
+        Assert.Equal((kind, (AuditChannel?)null), (screen.ActorKind, screen.Channel));
     }
 
     [Theory]
@@ -87,7 +90,7 @@ public sealed class ActionAuditTests
             var entry = Record(automatic, actor, tenant, binding);
             Assert.Equal(AuditActorKind.Integration, entry.ActorKind);
             Assert.Equal(credential, entry.ActorId);
-            Assert.Equal(CapabilityChannel.Mcp, AuditActorResolver.ForWrite(actor, tenant, binding).Channel);
+            Assert.Equal(AuditChannel.Mcp, AuditActorResolver.ForWrite(actor, tenant, binding).Channel);
             Assert.Null(AuditActorResolver.ForWrite(actor, tenant, binding, bySystem: true).Channel);
             Assert.Throws<InvalidOperationException>(() => Record(automatic, actor, Guid.NewGuid(), binding));
             Assert.Throws<InvalidOperationException>(() => Record(automatic, new Actor(null, Guid.NewGuid()), tenant, binding));

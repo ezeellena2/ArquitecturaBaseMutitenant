@@ -228773,6 +228773,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Channel",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -229055,6 +229062,13 @@
           },
           {
             "name": "Search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Channel",
             "in": "query",
             "schema": {
               "type": "string"
@@ -229360,6 +229374,13 @@
           },
           {
             "name": "AuditSearch",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Channel",
             "in": "query",
             "schema": {
               "type": "string"
@@ -257094,6 +257115,17 @@
           }
         }
       },
+      "AuditChannel": {
+        "enum": [
+          "WhatsApp",
+          "Mcp",
+          null
+        ],
+        "type": [
+          "null",
+          "string"
+        ]
+      },
       "BrandAdjustmentResponse": {
         "required": [
           "piece",
@@ -274119,6 +274151,22 @@
               {
                 "$ref": "#/components/schemas/Email"
               }
+            ]
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AuditChannel"
+              }
+            ]
+          },
+          "channelText": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         }

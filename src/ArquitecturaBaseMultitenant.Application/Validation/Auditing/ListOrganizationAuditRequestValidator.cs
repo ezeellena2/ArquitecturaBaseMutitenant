@@ -11,6 +11,7 @@ internal sealed class ListOrganizationAuditRequestValidator : CursorRequestValid
 {
     private static readonly string[] Periods = ["0", "7", "30", "all"];
     private static readonly string[] ActorKinds = Enum.GetNames<AuditActorKind>();
+    private static readonly string[] Channels = Enum.GetNames<AuditChannel>();
 
     public ListOrganizationAuditRequestValidator()
     {
@@ -30,6 +31,9 @@ internal sealed class ListOrganizationAuditRequestValidator : CursorRequestValid
             .WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.ActorKind)
             .Must(kind => kind is null || ActorKinds.Contains(kind, StringComparer.Ordinal))
+            .WithMessage(_ => ValidationTexts.Required);
+        RuleFor(request => request.Channel)
+            .Must(channel => channel is null || Channels.Contains(channel, StringComparer.Ordinal))
             .WithMessage(_ => ValidationTexts.Required);
         RuleFor(request => request.Search)
             .MaximumLength(TextLimits.AuditSearch)

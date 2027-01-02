@@ -2080,6 +2080,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("Channel")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uuid");
 
@@ -2098,6 +2102,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                         .HasFilter("\"EntityType\" = 'Invitation' AND \"Action\" = 'Created'");
 
                     b.HasIndex("TenantId", "OccurredAtUtc", "Id");
+
+                    b.HasIndex("TenantId", "Channel", "OccurredAtUtc", "Id")
+                        .HasDatabaseName("IX_AuditEntries_Channel")
+                        .HasFilter("\"Channel\" IS NOT NULL");
 
                     b.ToTable("AuditEntries", "tenant");
                 });

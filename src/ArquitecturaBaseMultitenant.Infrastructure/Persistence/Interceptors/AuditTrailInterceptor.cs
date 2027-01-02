@@ -105,7 +105,7 @@ internal sealed class AuditTrailInterceptor(
             }
 
             context.Add(AuditEntry.Create(activeTenantId, actor.Kind, actor.Id, AuditAction.Updated,
-                nameof(RoleAssignment), change.Place.MemberId, JsonSerializer.Serialize(change.Diff(roleNames)), nowUtc));
+                nameof(RoleAssignment), change.Place.MemberId, JsonSerializer.Serialize(change.Diff(roleNames)), nowUtc, actor.Channel));
         }
 
         foreach (var entry in changed)
@@ -136,7 +136,7 @@ internal sealed class AuditTrailInterceptor(
             foreach (var tenantId in tenants)
             {
                 context.Add(AuditEntry.Create(tenantId, actor.Kind, actor.Id, action,
-                    entry.Metadata.ClrType.Name, entityId, changes, nowUtc));
+                    entry.Metadata.ClrType.Name, entityId, changes, nowUtc, actor.Channel));
                 if (tenantId != activeTenantId)
                 {
                     counterparts.Add(tenantId);

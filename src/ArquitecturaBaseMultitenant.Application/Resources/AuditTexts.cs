@@ -22,6 +22,10 @@ public static class AuditTexts
         ? Actor(actorKind)
         : name is null ? Get("Actor.IntegrationGeneric") : Actor(actorKind).Replace("{0}", name, StringComparison.Ordinal);
 
+    /// <summary>Cómo se lee el canal al lado de quién («por WhatsApp»). El nombre lo aporta su módulo; sin él queda uno genérico.</summary>
+    public static string Channel(AuditChannel channel, IEnumerable<IAuditTextSource> modules) =>
+        Find("Channel." + channel, modules) ?? Get("Channel.Linked");
+
     public static string Field(string field) => Get("Field." + field);
 
     /// <summary>El nombre de un campo del detalle; null si no tiene, y entonces el campo no se muestra.</summary>

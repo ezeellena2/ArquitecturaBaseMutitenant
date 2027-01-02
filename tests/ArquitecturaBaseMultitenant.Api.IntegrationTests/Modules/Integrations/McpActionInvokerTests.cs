@@ -206,7 +206,7 @@ public sealed class McpActionInvokerTests
                 Assert.Null(binding.ActionOwner);
                 var audited = AuditActorResolver.ForWrite(actor, TenantId, binding);
                 Assert.Equal(CredentialId, audited.Id);
-                Assert.Equal(CapabilityChannel.Mcp, audited.Channel);
+                Assert.Equal(Domain.Auditing.AuditChannel.Mcp, audited.Channel);
                 if (outcome == "exception") throw new StatementTimeout();
                 if (outcome == "error") return TestValidationError;
                 if (outcome == "cancel") await stop.CancelAsync();

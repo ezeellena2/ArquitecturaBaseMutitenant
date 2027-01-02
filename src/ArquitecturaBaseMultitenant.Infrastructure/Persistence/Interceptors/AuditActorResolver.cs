@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Interceptors;
 internal static class AuditActorResolver
 {
     /// <summary>La recuperación conserva al solicitante pero no abre una escritura. Origin no acredita el canal.</summary>
-    internal static (AuditActorKind Kind, Guid? Id, CapabilityChannel? Channel) ForWrite(
+    internal static (AuditActorKind Kind, Guid? Id, AuditChannel? Channel) ForWrite(
         ICurrentUser currentUser, Guid tenantId, IIdempotentRequestContext? operation, bool bySystem = false)
     {
         if (bySystem) return (AuditActorKind.System, null, null);
@@ -21,7 +21,7 @@ internal static class AuditActorResolver
                 || tenantId == Guid.Empty || tenantId != mcp.TenantId || currentUser.Access != Access.Business
                 || kind != AuditActorKind.Integration || id != mcp.CredentialId)
                 throw new InvalidOperationException("The MCP write does not match the authenticated integration.");
-            return (kind, id, CapabilityChannel.Mcp);
+            return (kind, id, AuditChannel.Mcp);
         }
         if (operation?.ActionCaller is null && operation?.ActionOwner is null) return (kind, id, null);
 
@@ -33,8 +33,8 @@ internal static class AuditActorResolver
         return (kind, caller.Channel) switch
         {
             (AuditActorKind.User, CapabilityChannel.WhatsApp) when currentUser.IntegrationCredentialId is null
-                => (kind, owner, CapabilityChannel.WhatsApp),
-            (AuditActorKind.Integration, CapabilityChannel.Mcp) => (kind, owner, CapabilityChannel.Mcp),
+                => (kind, owner, AuditChannel.WhatsApp),
+            (AuditActorKind.Integration, CapabilityChannel.Mcp) => (kind, owner, AuditChannel.Mcp),
             _ => throw new InvalidOperationException("The action channel does not match the authenticated audit actor."),
         };
     }

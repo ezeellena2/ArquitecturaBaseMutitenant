@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Forms;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
@@ -76,6 +77,13 @@ public sealed class McpFormFolderTests(ApiFactory factory)
         Assert.True((await CallAsync("formfolders_remove_v1", new { target = root, version = Version(removing) })).GetProperty("removed").GetBoolean());
         Assert.Equal(["Archivo", "Despachos", "Ventas"], (await RowsAsync("org_form_folders_v1", new { page = 1, pageSize = 10 })).Select(row => row.GetProperty("name").GetString()!));
         Assert.Equal(2, Assert.Single(await RowsAsync("org_forms_v1", new { page = 1, pageSize = 10 })).GetProperty("folderCount").GetInt32());
+
+        // Con clave o sin ella, cada cambio dice que llegó por MCP, y la pantalla lo filtra.
+        var audited = await client.GetFromJsonAsync<JsonElement>("/api/organization/audit?period=all&channel=Mcp&limit=50", Ct);
+        var movements = audited.GetProperty("items").EnumerateArray().ToArray();
+        Assert.True(movements.Length >= 9, $"{movements.Length}");
+        Assert.All(movements, row => Assert.Equal(("Integration", "Mcp", "por MCP"),
+            (row.GetProperty("actorKind").GetString(), row.GetProperty("channel").GetString(), row.GetProperty("channelText").GetString())));
 
         Task<JsonElement> CallAsync(string tool, object arguments) => McpTestData.ReadAsync(mcp, token, tool, arguments);
 

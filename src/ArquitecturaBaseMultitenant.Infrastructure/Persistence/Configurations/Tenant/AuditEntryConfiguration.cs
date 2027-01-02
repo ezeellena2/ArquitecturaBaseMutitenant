@@ -16,7 +16,12 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(entry => entry.Action).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(entry => entry.EntityType).HasMaxLength(TextLimits.OrganizationName).IsRequired();
         builder.Property(entry => entry.Changes).HasColumnType("jsonb").IsRequired();
+        builder.Property(entry => entry.Channel).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.HasIndex(entry => new { entry.TenantId, entry.OccurredAtUtc, entry.Id });
+        // El filtro por canal: son pocas filas entre todo el historial, y sin este índice se recorrería entero.
+        builder.HasIndex(entry => new { entry.TenantId, entry.Channel, entry.OccurredAtUtc, entry.Id })
+            .HasDatabaseName("IX_AuditEntries_Channel")
+            .HasFilter("\"Channel\" IS NOT NULL");
         // ADR 0062: el alta de una invitación nombra a la persona de las entradas de una invitación que ya se purgó.
         builder.HasIndex(entry => new { entry.TenantId, entry.EntityId })
             .HasDatabaseName("IX_AuditEntries_InvitationCreated")
