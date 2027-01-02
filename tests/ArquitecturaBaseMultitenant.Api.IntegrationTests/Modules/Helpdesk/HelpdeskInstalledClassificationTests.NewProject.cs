@@ -39,7 +39,13 @@ public sealed partial class HelpdeskInstalledClassificationTests
         await CheckAsync([summary], null, "NoOptions");
         await CheckAsync([summary, Field("components", 0)], null, "NoOptions");
         await CheckAsync([summary, Field("components", 51), Field("priority", 51)], null, "TooManyOptions");
+        // Si no se pudo leer, el pedido todavía puede salir hacia la IA: no se puede decir lo contrario.
         await CheckAsync([], null, "Unreadable");
+        // Alcanza con que un tipo se pueda clasificar para que la pantalla lo diga.
+        net.ImprovementFields = [summary];
+        await CheckAsync([summary, priorities], "priority", null);
+        net.ImprovementFields = [summary, priorities];
+        await CheckAsync([summary], null, null);
 
         async Task CheckAsync(object[] fields, string? suggested, string? issue)
         {
@@ -51,7 +57,7 @@ public sealed partial class HelpdeskInstalledClassificationTests
                 Assert.Equal(HttpStatusCode.OK, tested.StatusCode);
             var settings = await admin.GetFromJsonAsync<JsonElement>(Budgets, Ct);
             Assert.Equal(issue, settings.TryGetProperty("classificationIssue", out var reason) ? reason.GetString() : null);
-            Assert.Equal(issue is null, await OfferedAsync(member));
+            Assert.Equal(issue is null or "Unreadable", await OfferedAsync(member));
             var (asked, tickets) = (net.Questions.Count, net.Tickets);
 
             await SendAsync(app, member, tenant, "Pedido de un proyecto nuevo");

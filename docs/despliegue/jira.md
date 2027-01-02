@@ -21,7 +21,7 @@ Escribí un motivo sin claves ni identificadores de prueba. Si pegás la clave n
 Un proyecto nuevo del plan gratis, administrado por el equipo, sirve con estas condiciones:
 
 - **Campos del alta.** La aplicación envía título, descripción, tipo y etiquetas. Si otro campo es obligatorio, Jira rechaza el pedido y queda **Frenado** en la bandeja.
-- **Clasificación.** Hace falta que el alta de los dos tipos ofrezca entre 1 y 50 prioridades, o entre 1 y 50 componentes. Con uno de los dos datos alcanza. Un proyecto nuevo no tiene componentes y puede no mostrar la prioridad. Los [topes de Soporte](../manual/plataforma/soporte-topes.mdx#clasificación-con-ia) avisan si falta.
+- **Clasificación.** Cada tipo se clasifica si su alta ofrece entre 1 y 50 prioridades, o entre 1 y 50 componentes. Con uno de los dos datos alcanza. Un proyecto nuevo no tiene componentes y puede no mostrar la prioridad. Los [topes de Soporte](../manual/plataforma/soporte-topes.mdx#clasificación-con-ia) avisan si ningún tipo se puede clasificar.
 - **Columnas.** Puede haber varias en curso, o ninguna. Al reabrir se usa la primera transición a una columna en curso y, si no hay, a una por hacer.
 - **Comentarios.** Pueden llevar formato. A la persona le llega solo el texto de los que empiezan con `#cliente`.
 
@@ -55,4 +55,4 @@ El texto que escriba la persona puede contener datos personales. La marca **Priv
 
 El receptor `POST /webhooks/helpdesk/jira` espera una sola cabecera `X-Hub-Signature` con `sha256=` y la firma del cuerpo original. El receptor valida el origen y la identidad del pedido. Acepta los eventos de alta, cambio y eliminación. Salvo la eliminación confirmada, el estado se vuelve a consultar. Las categorías `new`, `indeterminate` y `done` corresponden a Recibido, En curso y Resuelto.
 
-Si una entrega figura **Sin confirmar**, conservá sus etiquetas. El proceso busca el pedido existente antes de considerar otra alta. Ante una demora, revisá el consumidor, los permisos y la conexión. Evitá crear otro ticket manualmente. La tarea `helpdesk.daily` contrasta cambios y después aplica los plazos de conservación. Una organización en mantenimiento conserva sus pedidos para el próximo recorrido.
+Si una entrega figura **Sin confirmar**, conservá sus etiquetas. El proceso busca el pedido existente antes de considerar otra alta. Si Jira niega o no encuentra el pedido al moverlo o comentarlo, el envío se detiene y figura **Frenado**. Ante una demora, revisá el consumidor, los permisos y la conexión. Evitá crear otro ticket manualmente. La tarea `helpdesk.daily` contrasta cambios y después aplica los plazos de conservación. Una organización en mantenimiento conserva sus pedidos para el próximo recorrido.

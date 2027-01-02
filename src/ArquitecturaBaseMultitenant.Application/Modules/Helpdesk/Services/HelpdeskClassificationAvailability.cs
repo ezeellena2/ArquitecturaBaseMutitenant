@@ -12,7 +12,9 @@ internal sealed class HelpdeskClassificationAvailability(HelpdeskClassificationT
     {
         try
         {
-            return await terms.ResolveAsync(limits?.Version, ct) is not null && await issues.FindAsync(ct) is null;
+            // Si no se pudo leer Jira, el pedido todavía puede salir hacia la IA. Callarlo sería decir que no sale.
+            return await terms.ResolveAsync(limits?.Version, ct) is not null
+                && await issues.FindAsync(ct) is null or HelpdeskClassificationIssue.Unreadable;
         }
         catch (Exception ex) when (DatabaseFailure.IsTransient(ex) || ex is TimeoutException or ConcurrencyConflictException)
         {

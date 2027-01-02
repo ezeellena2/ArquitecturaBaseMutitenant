@@ -95,7 +95,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 |---|---|
 | **Falta pasarlo a Jira** | El pedido ya se recibió. La aplicación vuelve a intentar la entrega. Podés abrir el detalle mientras tanto. |
 | **Sin confirmar** | Todavía se desconoce si Jira lo recibió. Evitá crear otro pedido por el mismo motivo. |
-| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. También pasa si Jira no deja reabrirlo o rechaza una respuesta. Corregí el motivo en Jira y [reanudá el envío](#revisar-una-entrega-a-jira). |
+| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. También pasa si Jira no deja reabrirlo, rechaza una respuesta o responde que la cuenta no tiene acceso al pedido. Corregí el motivo en Jira y [reanudá el envío](#revisar-una-entrega-a-jira). |
 | **En Jira** o un número | La entrega está confirmada. Revisá el enlace en el detalle. |
 
 ## Errores comunes
@@ -128,7 +128,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 - Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
 - Con Jira simulado y solo lectura, abrí un pedido frenado y otro sin confirmar. Verificá que no se ofrezcan acciones ni coincidencias. Con gestión, probá en computadora y celular dos coincidencias sin elección previa. Sin motivo o sin elegir una, no debe ser posible revisar el vínculo.
 - Cancelá en la revisión, probá un código rechazado y quitá la gestión durante la verificación. Ninguno debe cambiar la entrega. Probá vincular y reanudar con un motivo y un código válido. Ante dos clics, verificá una sola intervención, su registro y la actualización del detalle. Si cambia la versión o se corta la respuesta, comprobá que se pida volver a leer sin repetir el envío.
-- Con Jira simulado sin columnas abiertas, hacé que una persona reabra su pedido. Tiene que figurar **Frenado**. Agregá la columna, reanudalo y comprobá que se reabra y llegue un solo comentario.
+- Con Jira simulado sin columnas abiertas, hacé que una persona reabra su pedido. Tiene que figurar **Frenado**. Agregá la columna, reanudalo y comprobá que se reabra y llegue un solo comentario. Repetí con Jira negando el acceso al comentar: también tiene que figurar **Frenado**, sin insistir.
 - Con Jira simulado, abrí un pedido mientras se está entregando. El detalle tiene que verse siempre, aunque la entrega avance durante la lectura.
 - En una bandeja de prueba, compará **Falta pasarlo a Jira**, **Sin confirmar** y **Frenado**. Los dos primeros deben sumar al total que falta pasar. Ninguno debe ofrecer un enlace a Jira.
 - Abrí una captura de un pedido privado y retirale al operador el permiso de lectura desde otra sesión. Al actualizarse el acceso, deben desaparecer la imagen, el detalle y la lista. Probalo también mientras se carga la tanda siguiente.

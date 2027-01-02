@@ -213,7 +213,7 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
             {
                 var rejected = classified && response.StatusCode == HttpStatusCode.BadRequest
                     && await OnlyClassificationErrorsAsync(response.Content, ct);
-                return new(new(Failure(response.StatusCode, create, method == HttpMethod.Get), RetryAfter: retryAfter),
+                return new(new(Failure(response.StatusCode, create, path != IssuePath && path != SearchPath), RetryAfter: retryAfter),
                     ClassificationRejected: rejected);
             }
             if (expected == HttpStatusCode.NoContent) return new(new(HelpdeskTicketOutcome.Linked));
@@ -242,9 +242,9 @@ internal sealed partial class JiraTicketClient(HttpClient http, IOptions<Helpdes
         }
     }
 
-    private static HelpdeskTicketOutcome Failure(HttpStatusCode status, bool create, bool read)
+    private static HelpdeskTicketOutcome Failure(HttpStatusCode status, bool create, bool existing)
     {
-        if (read && status is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) return HelpdeskTicketOutcome.Inaccessible;
+        if (existing && status is HttpStatusCode.NotFound or HttpStatusCode.Forbidden) return HelpdeskTicketOutcome.Inaccessible;
         if (create && status is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity) return HelpdeskTicketOutcome.Rejected;
         return create && (status == HttpStatusCode.RequestTimeout || (int)status >= 500 || (int)status < 400)
             ? HelpdeskTicketOutcome.Uncertain : HelpdeskTicketOutcome.Unavailable;

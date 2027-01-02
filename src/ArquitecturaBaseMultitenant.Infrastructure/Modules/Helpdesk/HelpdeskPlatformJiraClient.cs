@@ -66,7 +66,7 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
         return await Selections.IsCurrentAsync(result, target, revision, type, authorizationId, ct) ? result : null;
     }
 
-    /// <summary>Un tipo de pedido que no se puede clasificar alcanza para avisar: al abrir el formulario todavía no se eligió.</summary>
+    /// <summary>Nulo si se puede clasificar al menos un tipo de pedido: al abrir el formulario todavía no se eligió.</summary>
     internal async Task<HelpdeskClassificationIssue?> FindClassificationIssueAsync(CancellationToken ct)
     {
         using var timeout = new CancellationTokenSource(IssueTimeout, clock);
@@ -75,14 +75,16 @@ internal sealed class HelpdeskPlatformJiraClient(HttpClient http, IOptions<Helpd
         {
             if (await OpenAsync(linked.Token, requirePlatform: true) is not { } client) return HelpdeskClassificationIssue.Unreadable;
             var until = clock.GetUtcNow().UtcDateTime + IssueTimeout;
+            var found = HelpdeskClassificationIssue.NoOptions;
             foreach (var type in Enum.GetValues<HelpdeskRequestType>())
             {
-                if (Selections.IssueType(type) is not { } issueType
-                    || await client.ReadOptionsAsync(issueType, until, linked.Token, describe: false) is not { } options)
-                    return HelpdeskClassificationIssue.Unreadable;
-                if (options.Issue is { } issue) return issue;
+                var options = Selections.IssueType(type) is { } issueType
+                    ? await client.ReadOptionsAsync(issueType, until, linked.Token, describe: false) : null;
+                var issue = options is null ? HelpdeskClassificationIssue.Unreadable : options.Issue;
+                if (issue is not { } problem) return null;
+                if (problem > found) found = problem;
             }
-            return null;
+            return found;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

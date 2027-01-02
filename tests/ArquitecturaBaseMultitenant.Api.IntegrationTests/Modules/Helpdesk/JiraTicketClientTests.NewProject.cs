@@ -56,13 +56,29 @@ public sealed partial class JiraTicketClientTests
         Assert.Equal(1, posts);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden, HelpdeskTicketOutcome.Inaccessible)]
+    [InlineData(HttpStatusCode.NotFound, HelpdeskTicketOutcome.Inaccessible)]
+    [InlineData(HttpStatusCode.Conflict, HelpdeskTicketOutcome.Unavailable)]
+    public async Task A_denied_move_or_comment_is_told_apart_from_a_passing_conflict(HttpStatusCode status, HelpdeskTicketOutcome expected)
+    {
+        using var scene = new Scene((_, request) => request.Method == HttpMethod.Post ? new HttpResponseMessage(status)
+            : request.Path == Ticket + "/transitions"
+                ? Json(new { transitions = new[] { new { id = "2", to = new { statusCategory = new { key = "indeterminate" } } } } })
+                : Json(Issue(category: "done")));
+
+        Assert.Equal(expected, (await scene.Client.ReopenAsync(Target, "123", Guid.NewGuid(), Ct)).Outcome);
+        Assert.Equal(expected, (await scene.Client.CommentAsync(Target, "123", Guid.NewGuid(), "Respuesta", Ct)).Outcome);
+        Assert.Equal(expected, (await scene.Client.JoinCommentAsync(Target, "123", Guid.NewGuid(), "Me sumo", Ct)).Outcome);
+    }
+
     [Fact]
     public async Task Formatted_comments_keep_the_conversation_complete_and_only_the_marked_text_is_published()
     {
         var mention = new { type = "mention", attrs = new { id = "1", text = "@Ana" } };
         var image = new { type = "mediaSingle", content = new[] { new { type = "media", attrs = new { id = "x" } } } };
         using var scene = Conversation(request => request.Path == FirstComments
-            ? Page(0, 4,
+            ? Page(0, 5,
                 Rich("31", Paragraph(mention, Text(" mirá esto")), image),
                 Rich("32", Paragraph(Text("#cliente Hola "), mention, Text(":")), new
                 {
@@ -70,7 +86,7 @@ public sealed partial class JiraTicketClientTests
                     content = new[] { "Salí", "Volvé a entrar" }.Select(line =>
                         new { type = "listItem", content = new[] { Paragraph(Text(line)) } }).ToArray(),
                 }, Paragraph(new { type = "inlineCard", attrs = new { url = "https://ayuda.example.test" } })),
-                Rich("33", image), Rich("34"))
+                Rich("33", image), Rich("34"), Written("35", Service, Paragraph(mention, Text(" #cliente nota de la cuenta técnica")), image))
             : throw new InvalidOperationException("Página imprevista."));
 
         var result = await scene.Client.ReadConversationAsync(Target, "123", Ct);
@@ -82,12 +98,13 @@ public sealed partial class JiraTicketClientTests
 
         static object Text(string text) => new { type = "text", text };
         static object Paragraph(params object[] content) => new { type = "paragraph", content };
-        static object Rich(string id, params object[] content) => new
+        static object Rich(string id, params object[] content) => Written(id, "agent-test", content);
+        static object Written(string id, string author, params object[] content) => new
         {
             id,
             created = Created,
             updated = Created,
-            author = new { accountId = "agent-test" },
+            author = new { accountId = author },
             body = new { type = "doc", version = 1, content },
         };
     }

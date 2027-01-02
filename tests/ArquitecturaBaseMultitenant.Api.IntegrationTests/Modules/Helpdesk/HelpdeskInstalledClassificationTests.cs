@@ -259,6 +259,8 @@ public sealed partial class HelpdeskInstalledClassificationTests
         internal Func<Uri, Task>? Before { get; set; }
         /// <summary>Los campos del alta. Sin ninguno, Jira no deja leerla.</summary>
         internal object[] Fields { get; set; } = [Field("components", 1), Field("priority", 1)];
+        /// <summary>Los de una mejora, si son distintos.</summary>
+        internal object[]? ImprovementFields { get; set; }
         internal int Tickets => tickets.Count;
         internal JsonElement LastTicket => tickets[^1];
 
@@ -341,8 +343,11 @@ public sealed partial class HelpdeskInstalledClassificationTests
                         .ToDictionary(name => name, _ => new { havePermission = true }),
                 });
             if (path.StartsWith("/rest/api/3/issue/createmeta/SOP/issuetypes/", StringComparison.Ordinal))
-                return Fields.Length == 0 ? new HttpResponseMessage(HttpStatusCode.NotFound)
-                    : Ok(new { startAt = 0, total = Fields.Length, maxResults = 100, fields = Fields });
+            {
+                var fields = path.EndsWith("/2", StringComparison.Ordinal) ? ImprovementFields ?? Fields : Fields;
+                return fields.Length == 0 ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                    : Ok(new { startAt = 0, total = fields.Length, maxResults = 100, fields });
+            }
             return path == "/rest/api/3/priority/2"
                 ? Ok(new { id = "2", name = "Alta", description = "Un bloqueo" })
                 : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);

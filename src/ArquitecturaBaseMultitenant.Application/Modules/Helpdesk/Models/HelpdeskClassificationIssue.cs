@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
-/// <summary>Por qué el proyecto de Jira no permite clasificar, aunque haya conexión y presupuesto.</summary>
+/// <summary>Por qué el proyecto de Jira no permite clasificar ningún pedido, de menor a mayor duda.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<HelpdeskClassificationIssue>))]
 public enum HelpdeskClassificationIssue
 {
@@ -12,6 +12,6 @@ public enum HelpdeskClassificationIssue
     /// <summary>Las listas que ofrece el alta pasan las cincuenta opciones.</summary>
     TooManyOptions,
 
-    /// <summary>Jira no respondió, o la cuenta no puede leer el alta de alguno de los dos tipos configurados.</summary>
+    /// <summary>Jira no respondió, o la cuenta no puede leer el alta. Todavía puede clasificarse.</summary>
     Unreadable,
 }

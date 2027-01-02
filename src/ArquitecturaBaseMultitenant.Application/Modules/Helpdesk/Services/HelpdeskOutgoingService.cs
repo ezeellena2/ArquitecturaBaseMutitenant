@@ -36,6 +36,8 @@ internal sealed class HelpdeskOutgoingService(IHelpdeskSyncRepository requests, 
                     || message.Id != sent.MessageId) return Result.Success<HelpdeskOutgoing?>(null);
                 message.MarkReopened();
                 if (!message.BeginPost()) return Result.Success<HelpdeskOutgoing?>(null);
+                // El estado cambió en Jira por esta acción. No se espera una señal para mostrarlo.
+                row.RequestRefresh(clock.GetUtcNow().UtcDateTime);
                 return Result.Success<HelpdeskOutgoing?>(sent with { Reopen = false });
             }, CommitPolicy.OnSuccess, ct));
 

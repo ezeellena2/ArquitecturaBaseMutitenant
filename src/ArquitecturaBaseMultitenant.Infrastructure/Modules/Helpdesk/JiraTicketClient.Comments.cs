@@ -22,16 +22,6 @@ internal sealed partial class JiraTicketClient
             comments.Add(new(item.Id!, Published(PlainText(body).Trim()), created, updated, null));
             return true;
         }
-        if (body.Content is not { Length: > 0 } blocks) return false;
-
-        var lines = new List<string>();
-        foreach (var block in blocks)
-        {
-            if (block is not { Type: "paragraph" }) return false;
-            var nodes = block.Content ?? [];
-            if (nodes.Any(n => n is not { Type: "text", Text: not null } and not { Type: "hardBreak" })) return false;
-            lines.Add(string.Concat(nodes.Select(n => n.Type == "hardBreak" ? "\n" : n.Text)));
-        }
         var joins = item.Properties?.Where(property => property?.Key == JoinProperty).Take(2).ToArray();
         if (joins is { Length: > 0 })
         {
@@ -39,7 +29,8 @@ internal sealed partial class JiraTicketClient
             comments.Add(new(item.Id!, null, created, updated, messageId) { JoinReceipt = true });
             return true;
         }
-        if (TryReadLegacyMarker(lines[0], out var id))
+        // Sin adhesión ni marca, lo que escribió la cuenta técnica es una nota interna.
+        if (TryReadLegacyMarker(PlainText(body).Split('\n')[0], out var id))
             comments.Add(new(item.Id!, null, created, updated, id));
         return true;
     }
