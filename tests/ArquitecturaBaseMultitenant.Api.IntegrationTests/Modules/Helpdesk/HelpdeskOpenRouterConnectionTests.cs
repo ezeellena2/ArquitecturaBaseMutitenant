@@ -44,7 +44,7 @@ public sealed class HelpdeskOpenRouterConnectionTests(ApiFactory factory)
         services.AddSingleton(protector);
         services.AddSingleton(database.ServiceProvider.GetRequiredService<IUnitOfWork>());
         services.AddSingleton<TimeProvider>(clock);
-        services.AddHelpdeskClassification();
+        services.AddHelpdeskClassificationSteps();
         services.AddScoped<IPlatformClassificationStore, PlatformClassificationStore>();
         services.AddScoped<IRequestClassifier, PlatformRequestClassifier>();
         services.AddSingleton<IHelpdeskClassificationSource>(local);

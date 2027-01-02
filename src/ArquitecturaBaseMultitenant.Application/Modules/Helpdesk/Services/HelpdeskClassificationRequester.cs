@@ -41,7 +41,8 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         if (!access.CanClassify || access.AuthorizationId == Guid.Empty
             || !Valid(access.Priorities) || !Valid(access.Components)) return null;
 
-        return new(draft.Type.ToString(), draft.Title, draft.Description,
+        return new(draft.Type.ToString(), HelpdeskClassificationTextPolicy.Minimize(draft.Title),
+            HelpdeskClassificationTextPolicy.Minimize(draft.Description),
             Array.AsReadOnly(access.Priorities.ToArray()), Array.AsReadOnly(access.Components.ToArray()));
     }
 

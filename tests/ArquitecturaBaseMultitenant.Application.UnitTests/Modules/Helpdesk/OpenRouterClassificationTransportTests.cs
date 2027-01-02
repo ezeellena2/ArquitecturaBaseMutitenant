@@ -101,6 +101,28 @@ public sealed class OpenRouterClassificationTransportTests
     }
 
     [Theory]
+    [InlineData("author/claude-mini-5.5", true)]
+    [InlineData("author/claude-5.5-mini-20261015", true)]
+    [InlineData("author/claude-5.5-mini", true)]
+    [InlineData("author/claude-mini-5.6", false)]
+    [InlineData("author/claude-mini-5.5-fast", false)]
+    [InlineData("other/claude-mini-5.5", false)]
+    public async Task Only_another_name_of_the_requested_model_is_accepted(string answered, bool accepted)
+    {
+        using var bank = new PlatformClassificationBudgetTests.Bank();
+        using var handler = new Local(200, Complete.Replace("test-model", answered));
+        using var http = new HttpClient(handler);
+        var permit = await ClaimAsync(bank);
+        var original = permit.Attempt!;
+        const string model = "author/claude-mini-5.5";
+        var binding = original.Binding with { Request = original.Binding.Request with { Model = model } };
+        permit = new RequestClassificationPermit(original with { Binding = binding }, permit.Opened!, _ => Task.FromResult(true));
+        Assert.True(await permit.TryBeginSendAsync(Ct));
+        Assert.Equal(accepted, await Client(bank, http, model).SendOnceAsync(permit, "instrucción", "{}", Ct) is not null);
+        Assert.Equal(1, handler.Sends);
+    }
+
+    [Theory]
     [InlineData(307, Complete)]
     [InlineData(429, Complete)]
     [InlineData(503, Complete)]

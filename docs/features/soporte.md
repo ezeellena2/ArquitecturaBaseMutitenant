@@ -20,7 +20,17 @@ El servidor vuelve a comprobar el acceso. El título y el texto de un pedido pri
 
 Desde [Configuración de Soporte](../manual/plataforma/soporte-topes.mdx), el operador ajusta el tamaño y la duración del video y los permisos de carga por persona y hora. Los presupuestos diario y mensual de clasificación se guardan en la misma edición. Cada ajuste omitido conserva su valor. Un cambio simultáneo exige releer la configuración.
 
-En simulación se comprueban la autorización, la revisión del pedido y ambos saldos antes de clasificarlo. El consumo corresponde solo a Plataforma, incluso si el pedido se origina en una organización. Si falta presupuesto o la clasificación no está disponible, la entrega del pedido sigue sin clasificación. Guardar los importes no activa el proveedor.
+## Clasificación con IA
+
+Con Soporte instalado, el circuito está registrado y nace sin efecto. Se ofrece cuando la conexión de Jira y la de [OpenRouter](plataforma-configuracion.md#integraciones--openrouter) están comprobadas, hay topes diario y mensual y en los dos entra el máximo de un pedido. `HelpdeskClassificationTermsResolver` decide lo mismo para `limits.classifies` y para autorizar. Paga solo Plataforma.
+
+1. Al preparar el alta en Jira, `HelpdeskClassificationOfferCreator` guarda una autorización por pedido, con el modelo, la tarifa y los topes vigentes. No se emite otra, tampoco desde otra copia.
+2. Se leen las prioridades y los componentes que admite Jira para ese proyecto y tipo, se reserva el máximo en el día y el mes y se consulta una sola vez, sin repetir ni cambiar de proveedor.
+3. Salen el tipo, el título, el detalle y las opciones. Se ocultan los correos y los números largos. También se clasifican los privados: la [especificación](../plans/soporte/spec-parte-contratos-y-pruebas.md) no los excluye.
+4. El pedido va a Jira una vez, con la sugerencia si es válida. Si falta algo, vence el minuto o falla la red, va sin clasificar.
+5. La tarea diaria `helpdesk.daily` consulta el costo de cada respuesta en la cuenta y reemplaza la reserva. Libera las que vencieron sin usarse. Una llamada sin respuesta conserva el máximo hasta el cambio de período.
+
+El modelo, el proveedor, los tamaños y los precios máximos son `Helpdesk:Classification:*` ([despliegue](../despliegue/ia.md#la-clasificación-de-soporte)). `HelpdeskInstalledClassificationTests` recorre la aplicación instalada con la red simulada y `HelpdeskInstalledPortsTests` falla si un puerto de Soporte queda sin registrar.
 
 ## Pedidos parecidos y seguimiento
 

@@ -9,6 +9,8 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 /// <summary>Condiciones originales de Plataforma, previas a la reserva. Sin contenido del pedido ni opciones de Jira.</summary>
 internal sealed class PlatformClassificationOffer : IGrowsWithoutBound
 {
+    internal const int MaxGenerationLength = 128;
+
     private PlatformClassificationOffer() { }
 
     public Guid OperationId { get; private set; }
@@ -35,6 +37,8 @@ internal sealed class PlatformClassificationOffer : IGrowsWithoutBound
     public DateTime ExpiresAtUtc { get; private set; }
     public bool Authorized { get; private set; }
     public bool CanReconcile { get; private set; }
+    /// <summary>Referencia del proveedor que se conoce al recibir la respuesta. Por sí sola no acredita un cargo.</summary>
+    public string? GenerationId { get; private set; }
     public string? Reference { get; private set; }
     public decimal? Confirmed { get; private set; }
 
@@ -102,6 +106,14 @@ internal sealed class PlatformClassificationOffer : IGrowsWithoutBound
     }
 
     internal void Revoke() => Authorized = false;
+
+    internal bool TryTrackGeneration(string generationId)
+    {
+        if (string.IsNullOrWhiteSpace(generationId) || generationId.Length > MaxGenerationLength
+            || GenerationId is not null && GenerationId != generationId) return false;
+        GenerationId = generationId;
+        return true;
+    }
 
     internal void Confirm(OpenRouterReceiptReading receipt)
     {

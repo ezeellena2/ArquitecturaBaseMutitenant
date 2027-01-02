@@ -10,6 +10,10 @@ En `/api/platform/settings/integrations/jira`, el permiso `platform.settings.man
 
 La conexión queda disponible aunque se retire Soporte. Cada módulo comprueba los permisos de su proyecto. Para probar la rotación sin afectar a los pedidos, seguí la [guía de la conexión](../despliegue/jira.md).
 
+## Integraciones · OpenRouter
+
+`/api/platform/settings/integrations/openrouter` sigue el mismo circuito que Jira, con el permiso `platform.settings.manage`, segundo factor reciente para probar y guardar, comprobante temporal y motivo. Vive en `OpenRouterConnectionService` y se registra en el núcleo, también sin Soporte ni Asistente. Ninguna respuesta, registro o evento contiene la clave. La conexión sola no gasta: cada consumidor exige su propio presupuesto. El primero es la [clasificación de Soporte](soporte.md#clasificación-con-ia). La clave propia de cada organización no está conectada: la pantalla existe, pero ninguna función la usa.
+
 ## Configuración global
 
 - **Rutas:** `GET /api/platform/settings` (`platform.settings.read`) y `PUT` (`platform.settings.manage`, con prueba reciente). El PUT pide motivo y versión, sin Idempotency-Key.
