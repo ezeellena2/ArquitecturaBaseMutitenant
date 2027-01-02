@@ -92,9 +92,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
     {
         IReadOnlySet<string> handoff = authored is null && !channel ? await preparation.OfferHomeAuthoringAsync(prepared.Actor, ct)
             : new HashSet<string>(StringComparer.Ordinal);
-        if (turn is not AssistantTurn local) return (0, handoff.Count > 0);
         var offered = preparation.Seal(prepared, providerModelId);
-        local.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]
+        turn.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]
             : [.. offered, .. AssistantAuthoringTools.Seal(authored.Keys)]);
         return (offered.Count, handoff.Count > 0);
     }

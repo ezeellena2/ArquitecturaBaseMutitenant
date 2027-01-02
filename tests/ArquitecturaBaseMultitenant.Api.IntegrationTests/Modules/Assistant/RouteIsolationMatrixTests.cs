@@ -66,19 +66,19 @@ public sealed partial class RouteIsolationMatrixTests
                 new { conversationId = w.B(Kind("conversation")), version = 1 }));
         }
 
-        // ADR 0068 §9 y §10: la propuesta de otra organización es 404 en sus tres rutas, sin datos ni efectos.
-        static string ProposalPath(World w) => $"/api/organization/assistant/proposals/{w.B("assistant.organization.proposal")}";
-        cases["GET /api/organization/assistant/proposals/{proposalid:guid}"] = Foreign(w => new(Caller.Business, ProposalPath(w)));
-        cases["POST /api/organization/assistant/proposals/{proposalid:guid}/attempts"] = Foreign(
-            w => new(Caller.Business, ProposalPath(w) + "/attempts", new { }));
-        cases["POST /api/organization/assistant/proposals/{proposalid:guid}/applied"] = Foreign(
-            w => new(Caller.Business, ProposalPath(w) + "/applied", new { version = 1 }));
-
-        // ADR 0074, pilar 2: el reporte de otra organización es 404 en la tarjeta y en la descarga, sin datos ni archivo.
-        static string ReportPath(World w) => $"/api/organization/assistant/reports/{w.B("assistant.organization.report")}";
-        cases["GET /api/organization/assistant/reports/{reportid:guid}"] = Foreign(w => new(Caller.Business, ReportPath(w)));
-        cases["POST /api/organization/assistant/reports/{reportid:guid}/export"] = Foreign(
-            w => new(Caller.Business, ReportPath(w) + "/export", new { format = "csv" }));
+        // ADR 0068 §9 y §10, y ADR 0074, pilar 2: la propuesta y el reporte de otra organización, o de otro operador, son 404 en todas
+        // sus rutas, sin datos, efectos ni archivo.
+        foreach (var (side, caller, _) in AssistantSides.Where(side => side.Side != "me"))
+        {
+            string ProposalPath(World w) => $"/api/{side}/assistant/proposals/{w.B($"assistant.{side}.proposal")}";
+            cases[$"GET /api/{side}/assistant/proposals/{{proposalid:guid}}"] = Foreign(w => new(caller, ProposalPath(w)));
+            cases[$"POST /api/{side}/assistant/proposals/{{proposalid:guid}}/attempts"] = Foreign(w => new(caller, ProposalPath(w) + "/attempts", new { }));
+            cases[$"POST /api/{side}/assistant/proposals/{{proposalid:guid}}/applied"] = Foreign(
+                w => new(caller, ProposalPath(w) + "/applied", new { version = 1 }));
+            string ReportPath(World w) => $"/api/{side}/assistant/reports/{w.B($"assistant.{side}.report")}";
+            cases[$"GET /api/{side}/assistant/reports/{{reportid:guid}}"] = Foreign(w => new(caller, ReportPath(w)));
+            cases[$"POST /api/{side}/assistant/reports/{{reportid:guid}}/export"] = Foreign(w => new(caller, ReportPath(w) + "/export", new { format = "csv" }));
+        }
 
         static string ForeignAudio(World w) => $"{AssistantAudioRoot}/{w.B("assistant.organization.audio"):D}";
         cases[$"GET {AssistantAudioRoot}/{{requestid:guid}}"] = Foreign(w => new(Caller.Business, ForeignAudio(w)));
@@ -121,7 +121,8 @@ public sealed partial class RouteIsolationMatrixTests
         world.OpenDoors.Add((Caller.Business, $"{AssistantAudioRoot}/{ownAudio:D}/file"));
         world.SeededTables.AddRange(["tenant.AssistantConversations", "tenant.AssistantMessages", "tenant.AssistantAttachments",
             "tenant.AssistantProposals", "tenant.AssistantReports", "tenant.AssistantAudios", "tenant.StoredFiles",
-            "platform.PlatformAssistantConversations", "platform.PlatformAssistantTurns"]);
+            "platform.PlatformAssistantConversations", "platform.PlatformAssistantTurns", "platform.PlatformAssistantProposals",
+            "platform.PlatformAssistantReports"]);
     }
 
     private static async Task<Guid> SeedAudioAsync(ApiFactory factory, Guid organizationId, Guid ownerId, string transcript, byte sample)
@@ -171,16 +172,7 @@ public sealed partial class RouteIsolationMatrixTests
             : null;
         // El reporte guarda la consulta, nunca filas: la marca va en el valor de un filtro.
         var report = access == Access.Business
-            ? AssistantReport.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "members", 1, System.Text.Json.JsonSerializer.Serialize(
-                new
-                {
-                    dataset = "members",
-                    version = 1,
-                    filters = new[] { new { dimension = "status", op = "eq", value = mark ?? "Matriz propia" } },
-                    groupBy = Array.Empty<object>(),
-                    metrics = new[] { new { key = "count" } },
-                    sort = Array.Empty<object>()
-                }), [], nowUtc)
+            ? AssistantReport.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "members", 1, ReportQueryWith(mark), [], nowUtc)
             : null;
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
@@ -207,14 +199,31 @@ public sealed partial class RouteIsolationMatrixTests
         var attachment = PlatformAssistantAttachment.Create(conversation.Id, "matriz.txt", "text/plain", Guid.NewGuid().ToString("N"), 1, nowUtc);
         var turn = PlatformAssistantTurn.Create(conversation.Id, nowUtc);
         turn.Finish(nameof(AssistantTurnStatus.Complete));
+        // La marca va en lo que escribió el modelo y en el valor de un filtro: nunca puede llegarle a otro operador.
+        var proposal = PlatformAssistantProposal.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "tenants.approve", 1,
+            AssistantTurnJson.Serialize(new AssistantProposalValues(mark ?? "Matriz propia", [])), null, null, nowUtc);
+        var report = PlatformAssistantReport.Create(Guid.CreateVersion7(), conversation.Id, message.Id, owner, "organizations", 1,
+            ReportQueryWith(mark), [], nowUtc);
         var saved = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
         {
-            services.GetRequiredService<ApplicationDbContext>().AddRange(conversation, message, attachment, turn);
+            services.GetRequiredService<ApplicationDbContext>().AddRange(conversation, message, attachment, turn, proposal, report);
             return Task.FromResult(Result.Success());
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
         Remember(into, "assistant.platform", conversation.Id, message.Id, attachment.Id, turn.Id);
+        into["assistant.platform.proposal"] = proposal.Id;
+        into["assistant.platform.report"] = report.Id;
     }
+
+    private static string ReportQueryWith(string? mark) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        dataset = "test",
+        version = 1,
+        filters = new[] { new { dimension = "status", op = "eq", value = mark ?? "Matriz propia" } },
+        groupBy = Array.Empty<object>(),
+        metrics = new[] { new { key = "count" } },
+        sort = Array.Empty<object>(),
+    });
 
     private static void Remember(Dictionary<string, Guid> into, string prefix, Guid conversation, Guid message, Guid attachment, Guid turn)
     {

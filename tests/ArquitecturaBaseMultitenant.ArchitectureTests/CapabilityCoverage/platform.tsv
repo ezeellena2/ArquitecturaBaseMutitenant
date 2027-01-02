@@ -1,0 +1,39 @@
+PUT api/platform/assistant/settings	todos	La pantalla también recibe la clave del proveedor, que nunca pasa por el chat.
+POST api/platform/whatsapp/number	todos	El alta del número la autoriza la persona en la ventana de Meta, con un código que nunca pasa por el chat.
+PUT api/platform/accounts/{id}/operator	todos	Los operadores y sus permisos no se preparan desde el Asistente: se cambian solo en la web (ADR 0068).
+DELETE api/platform/accounts/{id}/operator	todos	Los operadores y sus permisos no se preparan desde el Asistente: se cambian solo en la web (ADR 0068).
+DELETE api/platform/operators/{id}/invitation	todos	Los operadores y sus permisos no se preparan desde el Asistente: se cambian solo en la web (ADR 0068).
+POST api/platform/operators/{id}/invitation/resend	todos	Los operadores y sus permisos no se preparan desde el Asistente: se cambian solo en la web (ADR 0068).
+POST api/platform/operators/invitations	todos	Los operadores y sus permisos no se preparan desde el Asistente: se cambian solo en la web (ADR 0068).
+POST api/platform/accounts/{id}/authenticator/reset	todos	Restablecer un autenticador quita el segundo factor de otra cuenta: solo en la web (ADR 0068).
+POST api/platform/accounts/{id}/deletion	todos	La baja de una cuenta nunca se declara como acción del Asistente (ADR 0068).
+POST api/platform/recoveries/{id}/approve	todos	Una recuperación devuelve el acceso a una cuenta: se revisa con la persona y se decide en la web (ADR 0068).
+POST api/platform/recoveries/{id}/reject	todos	Una recuperación se revisa con la persona y se decide en la web (ADR 0068).
+POST api/platform/legal-documents	todos	Un documento legal se publica solo en la web, con su texto completo a la vista (ADR 0068).
+POST api/platform/reauthentication	todos	Es la prueba del segundo factor: el código nunca pasa por el chat.
+POST api/platform/accounts/{id}/suspend	todos	La cuenta no lleva versión, así que una propuesta no puede asegurar que sigue como se mostró. Se hace en su ficha.
+POST api/platform/accounts/{id}/reactivate	todos	La cuenta no lleva versión, así que una propuesta no puede asegurar que sigue como se mostró. Se hace en su ficha.
+POST api/platform/accounts/{id}/revoke-sessions	todos	Cerrar sesiones no deja un estado con que comprobar si la propuesta se guardó. Se hace en su ficha.
+POST api/platform/tenants/{id}/retry-provisioning	todos	La ficha reintenta el alta sin una confirmación donde revisar una propuesta.
+POST api/platform/tenants/{id}/domains/{domain}/verify	todos	Entra a la organización y deja registro. Se hace en la ficha, nunca para preparar una propuesta.
+DELETE api/platform/tenants/{id}/domains/{domain}	todos	Entra a la organización y deja registro. Se hace en la ficha, nunca para preparar una propuesta.
+POST api/platform/tenants/{id}/public-site/unpublish	todos	Entra a la organización y deja registro. Se hace en la ficha, nunca para preparar una propuesta.
+POST api/platform/tenants/{id}/public-site/allow-publish	todos	Entra a la organización y deja registro. Se hace en la ficha, nunca para preparar una propuesta.
+POST api/platform/tenants/{tenantid}/integrations	todos	Crear una credencial muestra un secreto una sola vez: solo en la web (ADR 0068).
+POST api/platform/tenants/{tenantid}/integrations/{id}/rotate	todos	Rotar una credencial muestra un secreto una sola vez: solo en la web (ADR 0068).
+POST api/platform/tenants/{tenantid}/integrations/{id}/revoke	todos	Las credenciales no se preparan desde el Asistente: se cortan en la web (ADR 0068).
+POST api/platform/tenants/{id}/approve	mcp	Un cambio de Plataforma exige la conexión personal del operador y su segundo factor reciente.
+POST api/platform/tenants/{id}/approve	whatsapp	Un cambio de Plataforma se confirma en la web con el segundo factor del operador.
+POST api/platform/tenants/{id}/reject	mcp	Un cambio de Plataforma exige la conexión personal del operador y su segundo factor reciente.
+POST api/platform/tenants/{id}/reject	whatsapp	Un cambio de Plataforma se confirma en la web con el segundo factor del operador.
+POST api/platform/tenants/{id}/suspend	mcp	Un cambio de Plataforma exige la conexión personal del operador y su segundo factor reciente.
+POST api/platform/tenants/{id}/suspend	whatsapp	Un cambio de Plataforma se confirma en la web con el segundo factor del operador.
+POST api/platform/tenants/{id}/reactivate	mcp	Un cambio de Plataforma exige la conexión personal del operador y su segundo factor reciente.
+POST api/platform/tenants/{id}/reactivate	whatsapp	Un cambio de Plataforma se confirma en la web con el segundo factor del operador.
+POST api/platform/tenants/{id}/close	mcp	Un cambio de Plataforma exige la conexión personal del operador y su segundo factor reciente.
+POST api/platform/tenants/{id}/close	whatsapp	Un cambio de Plataforma se confirma en la web con el segundo factor del operador.
+GET api/platform/assistant/proposals/{proposalid}	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
+POST api/platform/assistant/proposals/{proposalid}/attempts	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
+POST api/platform/assistant/proposals/{proposalid}/applied	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
+GET api/platform/assistant/reports/{reportid}	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.
+POST api/platform/assistant/reports/{reportid}/export	todos	Es un paso del propio chat: la tarjeta lo llama con la sesión del operador, y no guarda el cambio.

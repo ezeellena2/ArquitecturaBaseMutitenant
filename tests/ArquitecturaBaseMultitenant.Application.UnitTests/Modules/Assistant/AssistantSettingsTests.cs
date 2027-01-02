@@ -328,10 +328,10 @@ public sealed partial class AssistantSettingsTests
     }
 
     [Theory]
-    [InlineData(false, false, false)]
+    [InlineData(false, false, true)]
     [InlineData(false, true, true)]
     [InlineData(true, false, true)]
-    public async Task Tasks_without_an_explicit_model_stay_off_until_the_first_save_and_then_use_the_general_model(
+    public async Task Tasks_without_an_explicit_model_use_the_general_model_even_before_the_first_save(
         bool stored, bool startup, bool available)
     {
         var fixture = new Fixture(useOperational: true);
@@ -344,6 +344,79 @@ public sealed partial class AssistantSettingsTests
         var tasks = await fixture.ReadTasksAsync(startup ? fixture.Model.ProviderModelId : null, TestContext.Current.CancellationToken);
 
         Assert.Equal([available, available, available], tasks);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Authoring_inherits_the_current_platform_or_B2B_model_without_a_task_override(bool ownKey, bool stored)
+    {
+        var fixture = new Fixture(useOperational: true);
+        fixture.Model = fixture.Model with
+        {
+            Technical = fixture.Model.Technical! with { MaxOutputTokens = AssistantTechnicalLimits.AuthoringMaxOutputTokens },
+        };
+        var expected = fixture.Model;
+        if (ownKey)
+        {
+            expected = fixture.Model with { Id = Guid.NewGuid(), ProviderModelId = "organization-model" };
+            fixture.ExtraModels.Add(expected);
+            fixture.Providers[expected.Id] = nameof(AssistantProvider.Anthropic);
+            fixture.Organization = new(AssistantMode.OwnKey, expected.Id, AssistantEffort.Low, 8, fixture.Price, 30, true, "1234", 1);
+        }
+        fixture.Operations = new() { HasStoredPolicy = stored };
+        var ct = TestContext.Current.CancellationToken;
+        var ordinary = await fixture.Policy.ResolveAsync(ct);
+        var authoring = await fixture.Policy.ResolveAuthoringAsync(ct);
+        Assert.True(authoring.IsSuccess);
+        Assert.Equal(expected.Id, authoring.Value.Model.Id);
+        Assert.Equal(ordinary.Value.Mode, authoring.Value.Mode);
+        Assert.Equal(ordinary.Value.MonthlyBudget, authoring.Value.MonthlyBudget);
+        var inheritedTasks = await fixture.ReadTasksAsync(null, ct, expected.Id);
+        Assert.Equal([true, true, true], inheritedTasks);
+
+        var changed = expected with { Id = Guid.NewGuid(), ProviderModelId = "changed-model" };
+        fixture.ExtraModels.Add(changed);
+        fixture.Providers[changed.Id] = nameof(AssistantProvider.Anthropic);
+        if (ownKey) fixture.Organization = fixture.Organization! with { ModelId = changed.Id };
+        else fixture.Platform = fixture.Platform with { DefaultModelId = changed.Id, AllowedModelIds = [changed.Id] };
+        Assert.Equal(changed.Id, (await fixture.Policy.ResolveAuthoringAsync(ct)).Value.Model.Id);
+        var changedTasks = await fixture.ReadTasksAsync(null, ct, changed.Id);
+        Assert.Equal([true, true, true], changedTasks);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inheriting_a_model_never_bypasses_Platform_allowlisting(bool stored)
+    {
+        var fixture = new Fixture(useOperational: true);
+        fixture.Model = fixture.Model with
+        {
+            Technical = fixture.Model.Technical! with { MaxOutputTokens = AssistantTechnicalLimits.AuthoringMaxOutputTokens },
+        };
+        fixture.Platform = fixture.Platform with { AllowedModelIds = [] };
+        fixture.Operations = new() { HasStoredPolicy = stored };
+        var ct = TestContext.Current.CancellationToken;
+        Assert.Equal(AssistantErrors.ModelNotAllowed, (await fixture.Policy.ResolveAuthoringAsync(ct)).Error);
+        var tasks = await fixture.ReadTasksAsync(null, ct);
+        Assert.Equal([false, false, false], tasks);
+    }
+
+    [Fact]
+    public async Task Incompatible_inherited_authoring_model_does_not_silently_select_another_model()
+    {
+        var fixture = new Fixture(useOperational: true);
+        fixture.ExtraModels.Add(fixture.Model with
+        {
+            Id = Guid.NewGuid(),
+            Technical = fixture.Model.Technical! with { MaxOutputTokens = AssistantTechnicalLimits.AuthoringMaxOutputTokens },
+        });
+        var ct = TestContext.Current.CancellationToken;
+        Assert.True((await fixture.Policy.ResolveAsync(ct)).IsSuccess);
+        Assert.Equal(AssistantErrors.ModelNotAllowed, (await fixture.Policy.ResolveAuthoringAsync(ct)).Error);
     }
 
     internal static AssistantModelTechnicalRequest Technical() => new(true, true, true, true, true,
@@ -379,7 +452,7 @@ public sealed partial class AssistantSettingsTests
         public Task<bool> IsSpeechKeyUnreadableAsync(CancellationToken ct) => Task.FromResult(false);
         public void Invalidate() { }
         /// <summary>WhatsApp, documentos y armado por WhatsApp, con los modelos de arranque dados o sin ninguno.</summary>
-        public async Task<bool[]> ReadTasksAsync(string? startupModelId, CancellationToken ct)
+        public async Task<bool[]> ReadTasksAsync(string? startupModelId, CancellationToken ct, Guid? expectedModelId = null)
         {
             var options = Options.Create(new AssistantOptions
             {
@@ -388,7 +461,14 @@ public sealed partial class AssistantSettingsTests
             });
             var policy = new AssistantChannelModelPolicy(this, this, this, this, new AssistantConnectionPolicy(this, this, this),
                 new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]), options, new AssistantAuthoringModelPolicy(options, this));
-            return [(await policy.ResolveAsync(ct)).IsSuccess, (await policy.ResolveDocumentAsync(ct)).IsSuccess, (await policy.ResolveAuthoringAsync(ct)).IsSuccess];
+            var results = new[] { await policy.ResolveAsync(ct), await policy.ResolveDocumentAsync(ct), await policy.ResolveAuthoringAsync(ct) };
+            if (expectedModelId is { } id)
+                foreach (var result in results)
+                {
+                    Assert.True(result.IsSuccess);
+                    Assert.Equal(id, result.Value.Binding.ModelId);
+                }
+            return results.Select(result => result.IsSuccess).ToArray();
         }
         public Guid? UserId { get; } = Guid.CreateVersion7();
         public Access? Access => Domain.Users.Access.Business;

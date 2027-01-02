@@ -207,4 +207,27 @@ Fotos · {4}</value></data>
   <data name="Proposal.ChatPrivate" xml:space="preserve"><value>Mejor contalo en la app: lo que escribís acá queda en este chat y lo puede leer quien atiende el número.</value></data>
   <data name="Proposal.ChatAttachments" xml:space="preserve"><value>Las fotos y los archivos que mandes acá no van en el pedido. Sumalos en la app antes de enviarlo.</value></data>
   <data name="Action.helpdesk.create@2.Saved" xml:space="preserve"><value>Listo. Soporte ya tiene tu pedido.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Read.platform_helpdesk_settings@1.CatalogDescription" xml:space="preserve"><value>Muestra los topes vigentes de Soporte.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Description" xml:space="preserve"><value>Consulta los topes de Soporte que rigen para todas las organizaciones, con su versión. No incluye los presupuestos de la clasificación.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Prompt" xml:space="preserve"><value>Topes vigentes de Soporte en las unidades de la pantalla.</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Subject" xml:space="preserve"><value>la configuración de Soporte</value></data>
+  <data name="Read.platform_helpdesk_settings@1.Example" xml:space="preserve"><value>¿Cuántos pedidos por hora puede mandar cada persona?</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Name" xml:space="preserve"><value>Cambiar topes de Soporte</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Description" xml:space="preserve"><value>Prepara un cambio de los topes de Soporte para todas las organizaciones. El destino es «Configuración de Soporte». Mandá solo los topes que pidió cambiar. La persona los revisa en la pantalla, escribe el motivo y confirma con su segundo factor. No pidas el motivo ni ningún código.</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Example" xml:space="preserve"><value>Subí a 20 los pedidos por hora de Soporte</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Area" xml:space="preserve"><value>Soporte</value></data>
+  <data name="Action.helpdesk.settings.edit@1.CatalogDescription" xml:space="preserve"><value>Prepara un cambio de los topes de Soporte.</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Effect" xml:space="preserve"><value>Rige para todas las organizaciones desde que se guarda.</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Target" xml:space="preserve"><value>Configuración de Soporte</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.requestsPerHour" xml:space="preserve"><value>Pedidos por hora</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.dailyIncidentLimit" xml:space="preserve"><value>Incidentes por día</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.maxCaptures" xml:space="preserve"><value>Capturas por pedido</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.maxCaptureMegabytes" xml:space="preserve"><value>Tamaño de cada captura (MB)</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.videoMaxMegabytes" xml:space="preserve"><value>Tamaño máximo por video (MiB)</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.videoMaxMinutes" xml:space="preserve"><value>Duración máxima de un video (minutos)</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.videoGrantsPerHour" xml:space="preserve"><value>Permisos de carga de video por hora</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.confirmationDays" xml:space="preserve"><value>Días para esperar la confirmación</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.closedRetentionDays" xml:space="preserve"><value>Días que se guarda un pedido cerrado</value></data>
+  <data name="Action.helpdesk.settings.edit@1.Field.inactiveRetentionDays" xml:space="preserve"><value>Días que se guarda un pedido sin cambios</value></data>
 </root>

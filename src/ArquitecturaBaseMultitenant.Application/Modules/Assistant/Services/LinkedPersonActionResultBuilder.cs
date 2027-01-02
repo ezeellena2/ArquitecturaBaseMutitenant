@@ -19,9 +19,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class LinkedPersonActionResultBuilder(AssistantActionCatalog catalog, IEnumerable<IErrorTextSource> errors, IIdempotencyStore keys,
     IOptions<IdempotencyOptions> options, TimeProvider clock)
 {
-    internal AssistantActionDefinition? DefinitionOf(AssistantProposal proposal) => catalog.DefinitionOf(proposal.ActionKey);
+    internal AssistantActionDefinition? DefinitionOf(AssistantProposalBase proposal) => catalog.DefinitionOf(proposal.ActionKey);
 
-    internal LinkedPersonActionResult Of(AssistantProposal proposal, LinkedPersonActionOutcome outcome)
+    internal LinkedPersonActionResult Of(AssistantProposalBase proposal, LinkedPersonActionOutcome outcome)
     {
         var texts = catalog.DefinitionOf(proposal.ActionKey) is { } action ? catalog.TextsOf(action) : null;
         string? Text(string suffix) => texts?.GetString($"Action.{proposal.ActionKey}.{suffix}", CultureInfo.CurrentUICulture);
@@ -33,7 +33,7 @@ internal sealed class LinkedPersonActionResultBuilder(AssistantActionCatalog cat
     }
 
     /// <summary>Null si se puede confirmar en el canal. Una propuesta vencida se distingue de una que cambió.</summary>
-    internal LinkedPersonActionResult? Closed(AssistantProposal proposal, AssistantProposalResponse shown) => shown.State switch
+    internal LinkedPersonActionResult? Closed(AssistantProposalBase proposal, AssistantProposalResponse shown) => shown.State switch
     {
         AssistantProposalState.New => shown.ConfirmIn == "chat" ? null : Of(proposal, LinkedPersonActionOutcome.NeedsScreen),
         AssistantProposalState.Applied => Of(proposal, LinkedPersonActionOutcome.AlreadyDone),
@@ -49,7 +49,7 @@ internal sealed class LinkedPersonActionResultBuilder(AssistantActionCatalog cat
     };
 
     /// <summary>La propuesta sigue vigente y aun así el área no la guardó.</summary>
-    internal LinkedPersonActionResult Rejected(AssistantProposal proposal, Error error)
+    internal LinkedPersonActionResult Rejected(AssistantProposalBase proposal, Error error)
     {
         if (error.Code == RequestErrors.ConcurrencyConflict.Code) return Of(proposal, LinkedPersonActionOutcome.Changed);
         // Sin escritor, o con una condición que apareció recién, el camino que queda es la pantalla.
@@ -61,9 +61,9 @@ internal sealed class LinkedPersonActionResultBuilder(AssistantActionCatalog cat
     }
 
     /// <summary>El último intento empezó y todavía no dejó ni comprobante ni rechazo.</summary>
-    internal async Task<bool> IsSavingAsync(AssistantProposal proposal, CancellationToken ct) =>
+    internal async Task<bool> IsSavingAsync(AssistantProposalBase proposal, CancellationToken ct) =>
         proposal.ReadAttemptKeys() is [.., { } latest]
-        && await keys.FindAsync(proposal.TenantId, proposal.OwnerUserId, latest.Key, ct) is { ResponseStatusCode: null };
+        && await keys.FindAsync((proposal as AssistantProposal)?.TenantId, proposal.OwnerUserId, latest.Key, ct) is { ResponseStatusCode: null };
 
     private string? TextOf(string code) => ErrorTexts.Find(code)
         ?? errors.Select(source => source.Find(code, CultureInfo.CurrentUICulture)).FirstOrDefault(text => text is not null);

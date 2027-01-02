@@ -152,9 +152,10 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
         var attachments = attachmentRows.GroupBy(row => row.MessageId).ToDictionary(group => group.Key,
             group => group.Select(row => new AssistantAttachmentSummaryResponse(row.Id, row.FileName, row.ContentType, row.Size, row.Version)).ToArray());
         // ADR 0068 §8: la propuesta del turno, con su estado guardado; el GET de la propuesta calcula lo demás.
-        var proposalOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
+        var proposalOf = access == Access.Platform ? await AssistantMessageProposalQuery.ListPlatformAsync(context, conversationId, ids, ct)
             : await AssistantMessageProposalQuery.ListAsync(context, tenantId, conversationId, ids, authoring, ct);
-        var reportOf = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
+        var reportOf = access == Access.Platform
+            ? await AssistantMessageReportQuery.ListPlatformAsync(context, reportTitles, CultureInfo.CurrentUICulture, conversationId, ids, ct)
             : await AssistantMessageReportQuery.ListAsync(context, reportTitles, CultureInfo.CurrentUICulture, tenantId, conversationId, ids, ct);
         var audioOf = access == Access.Business
             ? await AssistantMessageAudioQuery.ListAsync(context, tenantId, ownerUserId, conversationId,

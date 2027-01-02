@@ -4,6 +4,7 @@ Api.Controllers.ConversationTopicsControllerBase | las mismas rutas para los tem
 Api.Json.NormalizedStringJsonConverter | el conversor que además deja vaciar reutiliza el que normaliza
 Api.Modules.Assistant.Contracts.AssistantStreamHttpResponse | unión cerrada de los eventos del stream
 Api.Modules.Assistant.Controllers.AssistantControllerBase | las mismas rutas para persona, empresa y plataforma
+Api.Modules.Assistant.Controllers.AssistantProposalControllerBase | las rutas de propuestas y reportes, que empresa y plataforma tienen y persona no
 Api.Modules.Forms.Contracts.FormCatalogLookupHttpQuery | consulta que extiende la paginada por ids
 Api.Modules.Integrations.Contracts.IntegrationCredentialDetailHttpResponse | el detalle agrega campos a la fila del listado
 Api.Modules.WhatsApp.Controllers.OrganizationWhatsAppConversationsControllerBase | rutas comunes de las conversaciones de una organización
@@ -32,6 +33,8 @@ Domain.Assistant.AssistantConversationActivityBase | los mismos campos y reglas 
 Domain.Assistant.AssistantConversationBase | los mismos campos y reglas en las tablas de la organización y de plataforma
 Domain.Assistant.AssistantDurableOperationBase | los mismos campos y reglas en las tablas de la organización y de plataforma
 Domain.Assistant.AssistantMessageBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantProposalBase | los mismos campos y reglas en las tablas de la organización y de plataforma
+Domain.Assistant.AssistantReportBase | los mismos campos y reglas en las tablas de la organización y de plataforma
 Domain.Assistant.AssistantTurnBase | los mismos campos y reglas en las tablas de la organización y de plataforma
 Domain.Common.ConversationTopic | el tema de conversación que Formularios y WhatsApp guardan en sus tablas
 Domain.Common.ConversationTopicReporter | quién reportó un tema, en la tabla de cada módulo

@@ -84,7 +84,7 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
     }
 
     // El comprobante va antes que la versión: lo guardado pudo cambiar el destino o dejarlo sin efecto. Null si el intento no dejó uno.
-    private async Task<Result<LinkedPersonActionResult>?> RecoverAsync(AssistantProposal proposal, AssistantActionDefinition action, CancellationToken ct)
+    private async Task<Result<LinkedPersonActionResult>?> RecoverAsync(AssistantProposalBase proposal, AssistantActionDefinition action, CancellationToken ct)
     {
         if (proposal.ReadAttemptKeys() is not [.., { } previous]) return null;
         var recovered = await invoker.RecoverAsync(ConfirmedOf(proposal, action), RequestOf(proposal, action, previous.Key), ct);
@@ -116,7 +116,7 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
 
     // La aplicación pudo guardar en el medio con la misma clave, dejar otra versión o dejar sin efecto el destino. Eso se ve en la
     // propuesta, no en el rechazo: una clave usada por la pantalla que todavía no terminó es un guardado en curso.
-    private async Task<Result<LinkedPersonActionResult>> ExplainAsync(AssistantProposal proposal, Error error, CancellationToken ct)
+    private async Task<Result<LinkedPersonActionResult>> ExplainAsync(AssistantProposalBase proposal, Error error, CancellationToken ct)
     {
         var now = await service.GetAsync(proposal.Id, ct);
         if (now.IsSuccess && results.Closed(proposal, now.Value) is { } closed) return closed;
@@ -124,7 +124,7 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
         return error == AccessErrors.Wrong ? error : results.Rejected(proposal, error);
     }
 
-    private async Task<Result<LinkedPersonActionResult>> AcknowledgeAsync(AssistantProposal proposal, LinkedPersonActionOutcome outcome,
+    private async Task<Result<LinkedPersonActionResult>> AcknowledgeAsync(AssistantProposalBase proposal, LinkedPersonActionOutcome outcome,
         CancellationToken ct)
     {
         // El efecto ya quedó y tiene su comprobante: cortar acá solo dejaría la tarjeta sin marcar.
@@ -133,7 +133,7 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
         return marked.IsFailure ? marked.Error : results.Of(proposal, outcome);
     }
 
-    private static AssistantActionResolution ConfirmedOf(AssistantProposal proposal, AssistantActionDefinition action)
+    private static AssistantActionResolution ConfirmedOf(AssistantProposalBase proposal, AssistantActionDefinition action)
     {
         var seal = proposal.SealedJson is { } json ? AssistantTurnJson.Restore<AssistantProposalSeal>(json) : null;
         var confirmed = new AssistantActionResolution(action, proposal.TargetId, proposal.BaseVersion,
@@ -148,7 +148,7 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
     }
 
     // Lo que se confirma no cambia después de proponerlo: la huella es la misma en cada intento de esta propuesta.
-    private static IdempotentRequest RequestOf(AssistantProposal proposal, AssistantActionDefinition action, Guid key)
+    private static IdempotentRequest RequestOf(AssistantProposalBase proposal, AssistantActionDefinition action, Guid key)
     {
         var body = $"{proposal.Id:D}|{proposal.ActionKey}|{proposal.TargetId:D}|{proposal.BaseVersion}|{proposal.Values}";
         return new(key, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))), AssistantActionSaved.RouteOf(action));

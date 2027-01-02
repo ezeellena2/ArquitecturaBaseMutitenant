@@ -12,8 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 internal sealed class AssistantProposalHistoryBuilder(IAssistantProposalRepository proposals, IStructuredAuthoring authoring,
     AssistantProposalBuilder? actions = null)
 {
-    internal Task<bool> ExistsForMessageAsync(Guid conversationId, Guid messageId, CancellationToken ct) =>
-        proposals.ExistsForMessageAsync(conversationId, messageId, ct);
+    internal Task<bool> ExistsForMessageAsync(Access access, Guid conversationId, Guid messageId, CancellationToken ct) =>
+        proposals.ExistsForMessageAsync(access, conversationId, messageId, ct);
 
     internal async Task<AssistantMessageProposalResponse?> CurrentAsync(Guid owner, Access access, Guid id, CancellationToken ct)
     {
@@ -28,7 +28,6 @@ internal sealed class AssistantProposalHistoryBuilder(IAssistantProposalReposito
     internal async Task<IReadOnlyDictionary<Guid, string>> HistoryAsync(Guid owner, Access access, Guid conversationId,
         IReadOnlyList<Guid> messageIds, CancellationToken ct)
     {
-        if (access == Access.Platform) return new Dictionary<Guid, string>();
         var rows = await proposals.ListByMessagesAsync(owner, access, conversationId, messageIds, ct);
         var checks = rows.Where(row => row.Content is not null).Select(Project)
             .Select(row => row.AuthoringCheck()).OfType<StructuredAuthoringStateCheck>().ToArray();
@@ -52,7 +51,7 @@ internal sealed class AssistantProposalHistoryBuilder(IAssistantProposalReposito
     }
 
     // La misma revisión que la tarjeta. Una versión nueva del destino no describe el antes de la propuesta.
-    internal static string RenderAction(AssistantProposal row, AssistantProposalView view)
+    internal static string RenderAction(AssistantProposalBase row, AssistantProposalView view)
     {
         var state = view.Response.State;
         if (state == AssistantProposalState.Applied && view.PreviousNumbers is { Count: > 0 } before && row.ActionKey == view.Action?.Key)
@@ -78,6 +77,6 @@ internal sealed class AssistantProposalHistoryBuilder(IAssistantProposalReposito
         }
     }
 
-    private static AssistantMessageProposalResponse Project(AssistantProposal row) =>
+    private static AssistantMessageProposalResponse Project(AssistantProposalBase row) =>
         AssistantMessageProposalResponse.From(row.Id, row.Kind, row.ActionId, row.ActionVersion, row.Content, row.State);
 }
