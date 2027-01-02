@@ -52,19 +52,7 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             Guid? id = null;
             if (testingCurrent)
             {
-                var checkedRow = await unitOfWork.ExecuteInTransactionAsync<Result<PlatformJiraConnection>>(async token =>
-                {
-                    var row = await repository.GetForUpdateAsync(version, token);
-                    var locked = await guard.RecheckAsync(actor.Value, token);
-                    if (locked.IsFailure) return locked.Error;
-                    if (row is null) return RequestErrors.ConcurrencyConflict;
-                    var changes = new SecurityEventChanges();
-                    changes.AddBoolean("jiraTestSucceeded", row.LastTestSucceeded, success);
-                    changes.AddUtc("jiraTestedAtUtc", row.LastTestedAtUtc, now);
-                    row.RecordCheck(success, now);
-                    audit.Record("Jira.Test", changes);
-                    return row;
-                }, CommitPolicy.OnSuccess, ct);
+                var checkedRow = await RecordCheckAsync(actor.Value, version, success, now, ct);
                 if (checkedRow.IsFailure) return checkedRow.Error;
                 version = checkedRow.Value.Version;
             }
@@ -82,6 +70,21 @@ internal sealed class JiraConnectionService(IJiraConnectionRepository repository
             }
             return new JiraConnectionTestResponse(success, site, email, now, id, version, check.Permissions);
         });
+
+    private Task<Result<PlatformJiraConnection>> RecordCheckAsync(JiraConnectionGuard.Operator actor, uint version, bool success, DateTime now, CancellationToken ct) =>
+        unitOfWork.ExecuteInTransactionAsync<Result<PlatformJiraConnection>>(async token =>
+        {
+            var row = await repository.GetForUpdateAsync(version, token);
+            var locked = await guard.RecheckAsync(actor, token);
+            if (locked.IsFailure) return locked.Error;
+            if (row is null) return RequestErrors.ConcurrencyConflict;
+            var changes = new SecurityEventChanges();
+            changes.AddBoolean("jiraTestSucceeded", row.LastTestSucceeded, success);
+            changes.AddUtc("jiraTestedAtUtc", row.LastTestedAtUtc, now);
+            row.RecordCheck(success, now);
+            audit.Record("Jira.Test", changes);
+            return row;
+        }, CommitPolicy.OnSuccess, ct);
 
     private static Result<(string Site, Email Email)> ResolveAccount(TestJiraConnectionRequest request, PlatformJiraConnection? current)
     {
