@@ -230,6 +230,38 @@ Con **Ver la configuración**, pedile «Mostrame la letra y los colores de la or
 
 Para aplicar el cambio, el programa tiene que indicar la organización y la versión que revisaste. Si alguien guardó otra versión mientras tanto, consultá la nueva y repetí la vista previa antes de decidir. Los cambios se ven en [Marca](/manual/organizacion/marca).
 
+## Revisá un cambio antes de guardarlo
+
+Si tu programa puede mostrar pantallas dentro del chat, conectalo con la misma dirección terminada en `/mcp/vistas` y el mismo secreto. Al pedirle un cambio, en lugar de hacerlo te muestra cómo quedaría.
+
+<Steps>
+  <Step title="Pedí el cambio">
+    Por ejemplo: «Invitá a martin@ejemplo.com con el rol Lectura en la empresa Norte». Si falta un dato o no podés dar ese rol, la tarjeta te dice qué completar y conserva lo demás.
+  </Step>
+  <Step title="Revisá y corregí">
+    Cambiá lo que haga falta y tocá **Revisar cambios**. En una invitación, la tarjeta cuenta qué va a poder hacer la persona. Al editar, muestra qué cambia. Al quitar, qué se pierde.
+  </Step>
+  <Step title="Terminá en la aplicación">
+    Tocá **Abrir en la aplicación** para hacer el cambio en su pantalla. Confirmar desde la tarjeta está apagado hasta que se verifique cada programa.
+  </Step>
+</Steps>
+
+<Frame caption="La tarjeta muestra cómo quedaría la invitación. El botón Invitar queda apagado hasta que se verifique el programa.">
+  <img src="/manual/organizacion/img/revisar-antes-de-guardar.jpg" alt="Tarjeta Invitar usuario con el correo, los roles, la empresa, lo que va a poder hacer la persona y el botón Abrir en la aplicación." />
+</Frame>
+
+Revisar no guarda nada ni manda correos. La tarjeta vale 30 minutos desde que la revisaste: después, pedí el cambio de nuevo. Las consultas y los reportes funcionan igual en las dos direcciones. Si tu programa no muestra pantallas, recibís el mismo resumen en texto con el enlace a la aplicación.
+
+La tarjeta sirve para las personas, los roles, las carpetas, las opciones de un catálogo y la configuración de Formularios y de WhatsApp. Las opciones de un catálogo se ven, pero se corrigen en la aplicación. Cambiar la marca sigue como antes. Si el programa no entendió algo de una revisión, lo puede avisar y lo ves en **Comentarios del agente**.
+
+| Qué dice | Qué pasó | Qué hacer |
+|---|---|---|
+| **Acción no disponible** | Se le quitó el permiso o la empresa a la integración, venció la conexión o se apagó el módulo. | Consultá con quien administra las integraciones. |
+| **Sin confirmar** | Se cortó la conexión y no se sabe si se guardó. | Tocá **Ver cómo está ahora** o **Abrir en la aplicación** antes de pedirlo de nuevo. |
+| «Se guardó, pero ya no tenés acceso para ver el resultado.» | El cambio quedó hecho y justo después la integración perdió el acceso. | Revisalo en la aplicación con tu cuenta. |
+
+Si rotás el secreto de la integración, confirmar desde la tarjeta se apaga hasta que se verifique el programa otra vez. Revisar sigue funcionando.
+
 ## Errores comunes
 
 | Qué pasa | Por qué | Qué hacer |
@@ -246,6 +278,17 @@ Para aplicar el cambio, el programa tiene que indicar la organización y la vers
 Las credenciales de una integración de la organización no dan acceso a la copia personal de ningún miembro. Incluso quien creó la integración tiene que entrar por su cuenta a [Mi cuenta](/manual/identidad/mi-cuenta) › **Privacidad** para pedir su propia copia.
 
 ## Para probar
+
+**Revisar sin guardar.** Conectá un programa a la dirección terminada en `/mcp/vistas` con una credencial que pueda invitar. Pedile la lista de herramientas: tiene que figurar `users_invite_review_v1` y no `users_invite_v1`. Pedí invitar a alguien con un rol que la integración no pueda dar. Comprobá que el rol quede vacío con el motivo, que se conserve el correo y que en **Usuarios** no aparezca nadie nuevo. El botón **Invitar** tiene que seguir apagado también con todo completo. Repetí con la dirección terminada en `/mcp`: ahí `users_invite_v1` sigue como siempre.
+
+**Comentar una revisión.** En esa misma dirección, pedile al programa que avise que no entendió un dato al revisar una invitación. El aviso tiene que aparecer en **Comentarios del agente** de la integración, con la herramienta `users_invite_review_v1`.
+
+**Empresa dada de baja.** En un entorno de prueba con un programa ya verificado, prepará una invitación para una empresa y dala de baja antes de tocar **Invitar**. La tarjeta tiene que retirar los datos y en **Usuarios** no tiene que aparecer nadie nuevo.
+
+**Respuesta perdida.** En ese mismo entorno, cortá la conexión al tocar **Invitar**. La tarjeta tiene que decir **Sin confirmar**, sin el botón para invitar. Con la conexión de vuelta, tocá **Ver cómo está ahora**: si la invitación salió, lo dice. En **Usuarios** tiene que haber una sola.
+
+**Permiso retirado.** Con la tarjeta abierta, sacale a la integración el rol que le permite invitar y tocá **Revisar cambios**. La tarjeta tiene que retirar los datos y decir que ya no hay permiso.
+
 
 Con una credencial de prueba, buscá un catálogo y usá su identificador para consultar las opciones. Volvé a leerlo después de un cambio y comprobá que el programa detecte el conflicto si intenta editarlo con la versión anterior.
 

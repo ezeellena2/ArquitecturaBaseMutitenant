@@ -110,3 +110,10 @@ Para garantizar que esta decisión se aplique etapa tras etapa sin depender de r
 - **Cada cambio lo confirma la persona** en la [vista de la acción](../plans/inteligencia-artificial/etapas/ia-pantallas-mcp/spec.md). El comprobante vincula al operador autenticado con la acción, el tipo de destino (organización o cuenta), su identificador exacto y el contenido mostrado. Si cambia cualquiera de ellos, se invalida la confirmación y hay que revisar y confirmar de nuevo. Al aplicar cada cambio se revalidan el permiso individual y la prueba reciente del segundo factor que exige la web. El ingreso inicial no alcanza.
 - **Siguen solo en la web:** dar o quitar el acceso de operador, reiniciar el segundo factor de otra cuenta, y crear o rotar un secreto.
 - **WhatsApp queda para el final.**
+
+**2027-01-02. Las acciones por MCP se revisan en una vista nuestra, en una dirección aparte.** Falta verificar la confirmación con un programa real.
+
+- **Una sola vista para todas las acciones,** armada con la misma declaración que usa el Asistente. Un área no programa pantalla para esto.
+- **Dos direcciones y no una detección.** El programa puede no avisar en cada pedido que muestra vistas, y el servidor no guarda sesión. `/mcp` conserva su catálogo para las integraciones técnicas.
+- **Confirmar se prende por credencial,** cuando se comprobó que su programa reserva a la vista la llamada y la respuesta. Ocultar la herramienta a la IA no alcanza como garantía, y el comprobante tampoco: con el borrador se puede pedir. Vale para el secreto con que se comprobó, así que rotarlo exige verificar de nuevo.
+- **Sin tablas ni estado entre llamadas.** Lo revisado viaja sellado, con un propósito para el borrador y otro para el comprobante.

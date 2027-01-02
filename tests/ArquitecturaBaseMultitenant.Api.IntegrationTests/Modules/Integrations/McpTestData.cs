@@ -85,9 +85,9 @@ internal static class McpTestData
         return error;
     }
 
-    internal static async Task<JsonElement> RpcAsync(HttpClient client, string token, string method, object @params)
+    internal static async Task<JsonElement> RpcAsync(HttpClient client, string token, string method, object @params, string path = "/mcp")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp")
+        using var request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method, @params }),
         };

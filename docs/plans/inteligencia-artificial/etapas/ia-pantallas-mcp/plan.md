@@ -4,7 +4,7 @@
 
 _Fecha de origen · 2026-12-28_
 
-**Estado:** en curso · seis tableros aprobados y [borrador K1](#k1--datos-de-la-vista-compartida) para F1, F2 y F7. K0b parcial. Confirmar sigue deshabilitado en Claude. El 6/1 se aparta la versión de presentación.
+**Estado:** en curso · código listo de K1, B1 a B4, F1 a F5 y D1, e I1 con dobles. Revisado el 2/1, con los hallazgos corregidos. K0b sigue parcial y necesita un Claude real: hasta entonces Confirmar queda apagado. El 6/1 se aparta la versión de presentación.
 
 **Spec:** [Principal](spec.md) · [Casos](spec-parte-casos.md)
 
@@ -35,6 +35,7 @@ _Fecha de origen · 2026-12-28_
 | ★ [Base y migración, con dos versiones a la vez](../../../../rules/persistencia-ef.md) | No | Sin tablas ni columnas. El contrato suma un campo optativo y el nombre del recurso no cambia entre versiones |  |  |  |
 | ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../../../rules/datos-personales.md) | Sí | B2-datos · Lo que se muestra va solo en la respuesta a quien lo pidió. No se guarda nada nuevo | `McpActionInvoker.cs` | El correo de prueba no aparece en los registros ni en otra tabla |  |
 | ★ [Auditoría](../../../../rules/auditoria.md) | Sí | B4-auditoria · Cada cambio queda a nombre de la credencial, como hoy | `OrganizationUserMcpWriter.cs` | Un cambio, una fila, con su autor |  |
+| ★ [Crecimiento e históricos a diez años](../../../../rules/ciclo-de-vida.md) | No | No genera ni consulta datos crecientes · Lo revisado viaja sellado y vence a los 30 minutos, así que no crece con los años. Los cambios crecen en las tablas de cada área, con su plazo |  |  |  |
 
 ## 4. Reglas del negocio
 
@@ -119,19 +120,19 @@ _Fecha de origen · 2026-12-28_
 |---|---|---|---|
 | MV · Seis momentos para Invitar, Editar rol y Quitar persona. El mismo error bloquea la acción en las tres | Aprobados | 29/12 | — |
 | K0a · La detección por pedido y los datos reservados en la respuesta inicial fallaron. En simulación pasaron las dos direcciones con los mismos controles y catálogos separados (2b). El marcador llegó solo a la vista y el control detectó la mezcla deliberada (5b) | Hecha en simulación | 28/12 | — |
-| K0b · En la pestaña Code, Claude dibujó la vista y la IA no vio la herramienta reservada. Rechazó el pedido automático antes de llegar al servidor. Falta probar el toque y la respuesta privada en el chat común y con nuestro servidor. [Puntos 1, 2, 5b y 6](spec.md#qué-verificar-al-arrancar-) | Parcial · Confirmar deshabilitado | 29/12, antes del corte | K0a |
-| K1 · [Contrato de una acción](../../../../contracts/mcp-views.json) | Borrador escrito | Generador y pruebas de paridad pendientes | K0a |
-| B1 · Proyectar cualquier acción | Pendiente | Tras acordar la proyección con H1 | K1 |
-| B2 · Revisar sin guardar | Pendiente | 3/1 | B1 |
-| B3 · Opciones de un campo | Pendiente | 3 y 4/1 | B1 |
-| B4 · Confirmar, entregar la vista y separar los catálogos por ruta | Pendiente | 4/1 | B2, B3 |
-| F1 · Un campo por tipo | Pendiente | 3/1 | K1, MV |
-| F2 · La vista de una acción | Pendiente | 3 y 4/1 | F1 |
-| F3 · El puente con el programa | Pendiente | 3/1 | K1 |
-| F4 · Compilarla en un archivo | Pendiente | 4/1 | F2, F3 |
-| F5 · Activar de a una las tandas 2 y 3. D1 e I1 cubren las que estén activas el 5/1 | Pendiente | 4 y 5/1, y sigue después del 8/1 | B4, F4 |
-| D1 · Documentar y publicar | Pendiente | 5/1 | F5 |
-| I1 · Recorrerla en Claude, intentando romperla | Pendiente | 5/1 | todo |
+| K0b · En la pestaña Code, Claude dibujó la vista y la IA no vio la herramienta reservada. Rechazó el pedido automático antes de llegar al servidor. Falta probar el toque y la respuesta privada en el chat común y con nuestro servidor, y comprobar que el borrador de la revisión no llegue a la IA: con él se puede pedir el comprobante. [Puntos 1, 2, 5b y 6](spec.md#qué-verificar-al-arrancar-) | Parcial · Confirmar deshabilitado | 29/12, antes del corte | K0a |
+| K1 · [Contrato de una acción](../../../../contracts/mcp-views.json) | Hecha · generador y paridad en los dos repos | 2/1 | K0a |
+| B1 · Proyectar cualquier acción | Hecha | 2/1 | K1 |
+| B2 · Revisar sin guardar | Hecha | 2/1 | B1 |
+| B3 · Opciones de un campo | Hecha | 2/1 | B1 |
+| B4 · Confirmar, entregar la vista y separar los catálogos por ruta | Hecha · Confirmar apagado por configuración | 2/1 | B2, B3 |
+| F1 · Un campo por tipo | Hecha | 29/12 | K1, MV |
+| F2 · La vista de una acción | Hecha | 2/1 | F1 |
+| F3 · El puente con el programa | Hecha | 2/1 | K1 |
+| F4 · Compilarla en un archivo | Hecha | 2/1 | F2, F3 |
+| F5 · Activar de a una las tandas 2 y 3. D1 e I1 cubren las que estén activas el 5/1 | Hecha · las 24 con revisión | 2/1 | B4, F4 |
+| D1 · Documentar y publicar | Hecha · se publica al entrar a `main` | 2/1 | F5 |
+| I1 · Recorrerla en Claude, intentando romperla | Con dobles, hecha. Con Claude real, pendiente junto con K0b | 5/1 | todo |
 | A1 · Que todo desarrollo nuevo la tenga: la pregunta en los diez pasos y la pieza común | Hecha | 29/12, sin esperar el código | — |
 
 **Partes independientes de K1.** F1 puede preparar con dobles los controles por tipo, límites, dependencias, errores y filas de solo lectura. F2 puede preparar los seis estados con las tres acciones, el bloqueo del botón y los eventos locales. Para ensamblar la vista necesita F1. Los datos anteriores reales vienen de H1. F7 integra F2 con H1 y H2. El generador y la integración con el servidor requieren un pase aparte.
@@ -139,6 +140,8 @@ _Fecha de origen · 2026-12-28_
 **Límite de la entrega.** Las fechas de las tareas pendientes son orientativas. El 6/1 se aparta una versión fija. Sin I1 la vista queda fuera de la presentación. El corte general llega al completar lo empezado. Ni la aprobación visual ni K1 habilitan Confirmar. F3 y B4 dependen de comprobar la llamada privada de K0b antes de ofrecer escritura.
 
 **V2, después del 8/1: cualquier consulta.** Elegir, lista, ficha y reporte. **V3, con E2 y E3: lo mismo por WhatsApp.** Cada una entra con sus tableros y sus tareas, en este plan.
+
+**Decidido al programar.** Volver a revisar va en una herramienta aparte, `action_update_v1`, que la IA no ve: así el borrador no suma texto a las 24 de revisar. El comprobante lo emite y lo recibe la misma `action_confirm_v1`. Confirmar se prende por credencial y por secreto, en `Integrations:Views:ConfirmingCredentials`: rotar exige verificar de nuevo. Si se pierde la respuesta, `action_status_v1` dice cómo quedó sin guardar. El borrador y cómo está hoy cada campo van en `_meta`, fuera del contrato K1.
 
 ## K1 · Datos de la vista compartida
 
@@ -167,8 +170,8 @@ El [esquema v1](../../../../contracts/mcp-views.json) describe lo que el adaptad
 | `review` · Revisar | Uno o más errores en `issues`, junto al campo o generales. Acción principal deshabilitada, Cancelar disponible. Un 429 muestra la espera. Corregir invalida lo anterior. Solo una nueva revisión válida vuelve a Preparada. |
 | `sending` · Enviando | Bloquear controles y segundo envío. Un permiso del cliente tras tocar no acredita que se guardó. |
 | `done` · Hecha | Solo un resultado comprobado y autorizado permite mostrar el resumen al volver. Sin reenvío. |
-| `blocked` · No puede | Retirar los datos al perder acceso. Ante rechazo previo al envío o segundo permiso, explicar el motivo y ofrecer «Abrir en la aplicación» sin reintentar ni usar la vía directa. |
-| `unconfirmed` · Sin confirmar | Si pudo haber efecto, no anunciar éxito ni reenviar. Mostrar el estado actual solo si se pudo releer con permiso. Comprobar en la aplicación. Una versión coincidente no acredita autoría. |
+| `blocked` · No puede | Retirar los datos al perder acceso. Ante rechazo previo al envío, explicar el motivo y ofrecer «Abrir en la aplicación» sin reintentar ni usar la vía directa. |
+| `unconfirmed` · Sin confirmar | Si pudo haber efecto, no anunciar éxito ni reenviar. Mostrar el estado actual solo si se pudo releer con permiso. Ofrecer «Ver cómo está ahora» y «Abrir en la aplicación». Un rechazo del programa después de mandar el comprobante también cae acá. Una versión coincidente no acredita autoría. |
 
 **Misma prueba de botón para los tres ejemplos.** Con un error bloqueante se conserva lo válido y se impide actuar. Tras resolverlo y revalidar, hace falta otro toque y se mantienen los límites del canal.
 

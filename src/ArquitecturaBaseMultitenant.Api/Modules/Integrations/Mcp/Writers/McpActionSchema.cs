@@ -14,7 +14,7 @@ internal static class McpActionSchema
     {
         var properties = new JsonObject();
         var required = new List<string>();
-        var company = McpActionArguments.CompanyArgumentFor(action);
+        var company = action.CompanyFieldName;
         foreach (var field in action.Fields)
         {
             var name = field.Name == company ? McpActionArguments.CompanyField : field.Name;
@@ -42,6 +42,28 @@ internal static class McpActionSchema
             properties[name] = shape;
             if (necessary) required.Add(name);
         }
+    }
+
+    /// <summary>
+    /// Los mismos datos para revisar: nada es obligatorio salvo el registro, y una referencia va por nombre o por identificador. Sin
+    /// versión ni clave, que las pone el servidor.
+    /// </summary>
+    internal static JsonElement ForReview(AssistantActionDefinition action, ResourceManager texts)
+    {
+        var properties = new JsonObject();
+        foreach (var field in action.Fields.Append(action.DynamicItemsField).OfType<AssistantActionField>()
+            .Where(field => field.Type != AssistantActionFieldType.Consent))
+        {
+            var shape = field.Name == action.CompanyFieldName ? McpSchemas.Text(AssistantActionLimits.TextLength) : Field(field);
+            if (texts.GetString(ActionTexts.FieldKey(action, field.Name), CultureInfo.CurrentUICulture) is { } description)
+                shape["description"] = description;
+            properties[field.Name == action.CompanyFieldName ? McpActionArguments.CompanyField : field.Name] = shape;
+        }
+        if (!McpActionArguments.NeedsTarget(action, texts)) return JsonSerializer.SerializeToElement(McpSchemas.Object(properties));
+        var target = McpSchemas.Text(AssistantActionLimits.TextLength);
+        target["description"] = McpTexts.Get("View.Target");
+        properties[McpActionArguments.TargetField] = target;
+        return JsonSerializer.SerializeToElement(McpSchemas.Object(properties, McpActionArguments.TargetField));
     }
 
     private static JsonObject Field(AssistantActionField field) => field.Type switch

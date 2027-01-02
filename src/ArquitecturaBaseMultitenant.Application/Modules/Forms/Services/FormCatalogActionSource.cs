@@ -61,6 +61,7 @@ internal sealed class FormCatalogActionSource(
         new()
         {
             Id = "catalogoptions.edit",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Forms.CatalogsManage),
@@ -96,6 +97,9 @@ internal sealed class FormCatalogActionSource(
     public async Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target,
         CancellationToken cancellationToken)
     {
+        // Una vista pide los del catálogo que ya resolvió, por su identificador.
+        if (Guid.TryParse(target, out var id) && await FindTargetAsync(id, cancellationToken) is { } chosen)
+            return Result.Success<IReadOnlyList<AssistantActionField>>(FieldsOf(chosen.ValueType, await TargetFieldsAsync(id, cancellationToken)));
         var found = await MatchTargetAsync(target, cancellationToken);
         if (found.IsFailure) return found.Error;
         var fields = await TargetFieldsAsync(found.Value.Id, cancellationToken);
@@ -154,15 +158,40 @@ internal sealed class FormCatalogActionSource(
             return FormCatalogErrors.ItemNotFound(OptionsField);
         var fields = (await TargetFieldsAsync(catalog.Id, cancellationToken)).ToDictionary(field => field.Field.Key, StringComparer.Ordinal);
 
+        var names = await RecordNamesAsync(ops, fields, cancellationToken);
         var views = ops.Where(op => op.Id is not { } id || saved.ContainsKey(id)).Select(op => op.Id is { } id
             ? new AssistantActionValueView(OptionsField, JsonSerializer.SerializeToElement(new RowView(op.Op, id.ToString("D"),
                 RowOf(op.Row, catalog.ValueType, fields)), AssistantActionInputs.Json), saved[id].Text, op.Doubt)
-            { FieldName = saved[id].Text, Before = Before(saved[id], op.Row) }
+            { FieldName = saved[id].Text, Before = Before(saved[id], op.Row), RowLabels = RowLabelsOf(op.Row, fields, names) }
             : new AssistantActionValueView(OptionsField, JsonSerializer.SerializeToElement(new RowView(op.Op, op.Row!.Code!,
                 RowOf(op.Row, catalog.ValueType, fields)), AssistantActionInputs.Json), null, null)
-            { FieldName = op.Row.Text, Before = FormsTexts.Get("Proposal.Empty") });
+            { FieldName = op.Row.Text, Before = FormsTexts.Get("Proposal.Empty"), RowLabels = RowLabelsOf(op.Row, fields, names) });
         return new AssistantActionReview(new(catalog.Id, catalog.Name, catalog.Version), [.. views])
         { NeedsScreen = await NeedsScreenAsync(catalog.Id, ops, cancellationToken) };
+    }
+
+    // El texto de cada opción de otra fuente que propone una fila, en una sola lectura por fuente. Sin ellas la vista no la muestra.
+    private async Task<Dictionary<Guid, string>> RecordNamesAsync(OptionOp[] ops, Dictionary<string, ActionField> fields, CancellationToken ct)
+    {
+        var chosen = ops.SelectMany(op => RecordsOf(op.Row, fields)).ToLookup(cell => cell.Field.Field.SourceCatalogId!.Value, cell => cell.Option);
+        var names = new Dictionary<Guid, string>();
+        foreach (var source in chosen)
+            foreach (var item in await catalogs.ListItemsByIdsAsync(source.Key, [.. source.Distinct()], ct)) names[item.Id] = item.Text;
+        return names;
+    }
+
+    private static Dictionary<string, string>? RowLabelsOf(OptionRow? row, Dictionary<string, ActionField> fields, Dictionary<Guid, string> names)
+    {
+        var labels = RecordsOf(row, fields).Where(cell => names.ContainsKey(cell.Option))
+            .ToDictionary(cell => cell.Field.Column, cell => names[cell.Option], StringComparer.Ordinal);
+        return labels.Count == 0 ? null : labels;
+    }
+
+    private static IEnumerable<(ActionField Field, Guid Option)> RecordsOf(OptionRow? row, Dictionary<string, ActionField> fields)
+    {
+        foreach (var (key, cell) in row?.Fields ?? [])
+            if (fields.TryGetValue(key, out var field) && field.Field is { Type: FormCatalogFieldType.Catalog, SourceCatalogId: not null }
+                && AssistantActionInputs.IdOf(cell) is { } option) yield return (field, option);
     }
 
     // Las celdas dinámicas pueden guardar identidades de otra fuente. Solo el editor reconstruye la fila completa.
@@ -627,7 +656,9 @@ internal sealed class FormCatalogActionSource(
     // Un campo como columna de la fila (spec 13, «Acciones del asistente»): su tipo en la lista cerrada y sus reglas como límites, el
     // largo de un texto (300 sin regla) y el rango de un número. Una fecha no lleva límites: el contrato solo tiene mínimo y máximo
     // numéricos. «De un catálogo» es un registro, que el modelo escribe como texto y resuelve el servidor.
-    private static AssistantActionField FieldInput(ActionField target) => target.Field.Type switch
+    private static AssistantActionField FieldInput(ActionField target) => ColumnOf(target) with { Label = target.Field.Name };
+
+    private static AssistantActionField ColumnOf(ActionField target) => target.Field.Type switch
     {
         FormCatalogFieldType.Text => new()
         {

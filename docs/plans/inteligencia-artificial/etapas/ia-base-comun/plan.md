@@ -132,7 +132,7 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 | F4 · «Qué podés pedirme» (E1b) | Hecha | [Catálogo restringido](spec-parte-tareas.md#front) |
 | F5 · «Conectar por MCP» (E1b) | Hecha | [Secreto protegido](spec-parte-tareas.md#front) |
 | F6 · Permitir WhatsApp (E2) | Código listo, sin verificar contra un servidor real | [Cortar el acceso](spec-parte-tareas.md#front) |
-| F7 · Confirmar con la vista común (E3) | Pendiente | [Dos pestañas](spec-parte-tareas.md#front) |
+| F7 · Confirmar con la vista común (E3) | Código listo, falta revisión. Guardan desde el hilo invitar, crear una carpeta y editarla; las demás abren su pantalla | [Dos pestañas](spec-parte-tareas.md#front) |
 | F8 · El operador (E4) | Código listo, sin integrar | [Segundo factor vencido](spec-parte-tareas.md#front) |
 | F9 · Fuera de la web (E5) | Pendiente | [Secreto único](spec-parte-tareas.md#front) |
 

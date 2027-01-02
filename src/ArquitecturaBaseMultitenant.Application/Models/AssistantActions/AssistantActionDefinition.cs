@@ -61,6 +61,18 @@ public sealed record AssistantActionDefinition
 
     public IReadOnlyList<AssistantActionField> Fields { get; init; } = [];
 
+    /// <summary>
+    /// Si se puede revisar en la vista común de otro programa, que se arma con esta misma declaración. Se prende por acción: una
+    /// definición nueva no queda habilitada por el solo hecho de poder dibujarla.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasView { get; init; }
+
+    /// <summary>El campo que elige la empresa: el que nombra el requisito o, si no nombra ninguno, el registro <c>company</c>.</summary>
+    [JsonIgnore]
+    public string? CompanyFieldName => Requirement.CompanyField
+        ?? Fields.SingleOrDefault(item => item is { Name: "company", Type: AssistantActionFieldType.Record })?.Name;
+
     /// <summary>El id con versión, como <c>users.invite@1</c>: sella la acción y arma sus textos.</summary>
     [JsonIgnore]
     public string Key => $"{Id}@{Version}";

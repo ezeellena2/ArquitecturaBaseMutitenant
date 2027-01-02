@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
@@ -71,6 +73,7 @@ internal sealed class OrganizationUserActionSource(
         new()
         {
             Id = "users.invite",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Create,
             Requirement = AssistantActionRequirement.Organization(Permissions.Users.Invite),
@@ -85,6 +88,7 @@ internal sealed class OrganizationUserActionSource(
         new()
         {
             Id = "users.edit",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Users.Manage),
@@ -99,6 +103,7 @@ internal sealed class OrganizationUserActionSource(
         new()
         {
             Id = "users.remove",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Remove,
             Requirement = AssistantActionRequirement.Organization(Permissions.Users.Manage),
@@ -116,36 +121,36 @@ internal sealed class OrganizationUserActionSource(
     public IReadOnlyList<AssistantActionDefinition> Definitions => Actions;
 
     /// <summary>
-    /// Los roles que quien pide puede dar: los de la organización, o los que valen en la empresa del campo del que depende. La
-    /// página es la del lector, con su búsqueda; de ella quedan los que puede dar ahí. Sin <c>roles.read</c>, ninguno.
+    /// Las empresas que puede ver, o los roles que puede dar: los de la organización, o los que valen en la empresa del campo del
+    /// que depende. Filtra antes de paginar: una página no llega vacía si hay más. Sin <c>roles.read</c>, ningún rol.
     /// </summary>
     public async Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Field is not (RolesField or CompanyRolesField)) return Invalid(request.Field, ValidationError.ErrorCode);
+        if (request.Field is not (RolesField or CompanyRolesField or CompanyField)) return Invalid(request.Field, ValidationError.ErrorCode);
         var held = await delegation.ReadHeldAsync(cancellationToken);
+        if (request.Field == CompanyField) return await companies.PageAsync(held, request.Search, request.Page, cancellationToken);
         var page = Math.Max(PagedRequest.DefaultPage, request.Page);
         if (!RoleActionResolver.CanRead(held)) return new PagedResult<AssistantActionChoiceRow>([], page, AssistantActionLimits.ChoicesPerPage, 0);
         Guid? companyId = null;
-        if (request.Field == CompanyRolesField && !string.IsNullOrWhiteSpace(request.DependsOnValue))
+        if (request.Field == CompanyRolesField && request.DependsOnId is { } chosen)
+        {
+            if (await companies.FindActiveAsync(held, chosen, cancellationToken) is not { } company) return CompanyErrors.NotFound;
+            companyId = company.Id;
+        }
+        else if (request.Field == CompanyRolesField && !string.IsNullOrWhiteSpace(request.DependsOnValue))
         {
             var company = await companies.MatchAsync(held, request.DependsOnValue, cancellationToken);
             if (company.IsFailure) return company.Error;
             companyId = company.Value.Company.Id;
         }
-        var listed = await roles.PageAsync(Place(request.Field == RolesField, companyId) with
+        return await roles.PageAllowedAsync(Place(request.Field == RolesField, companyId) with
         {
             Search = string.IsNullOrWhiteSpace(request.Search) ? null : AssistantActionInputs.SearchOf(request.Search),
-            Page = page,
-            PageSize = AssistantActionLimits.ChoicesPerPage,
-        }, cancellationToken);
-        var rows = listed.Items
-            .Where(role => request.Field == RolesField || companyId is not null ? FitsPlace(role, companyId) && CanGrant(held, role, companyId)
-                : OrganizationDelegationPolicy.CanGrantListedRole(held, role.Scope, role.CompanyId, role.Permissions, companyId: null))
-            .Select(role => new AssistantActionChoiceRow(role.Id.ToString("D"), RoleTexts.Name(role.Name)))
-            .ToArray();
-        return listed.WithItems<AssistantActionChoiceRow>(rows);
+        }, page, role => request.Field == RolesField || companyId is not null ? FitsPlace(role, companyId) && CanGrant(held, role, companyId)
+            : OrganizationDelegationPolicy.CanGrantListedRole(held, role.Scope, role.CompanyId, role.Permissions, companyId: null),
+            cancellationToken);
     }
 
     private async Task<Result<OrganizationUserRow>> ResolveTargetAsync(AssistantActionDraft draft, PermissionsByPlace held,
@@ -191,7 +196,7 @@ internal sealed class OrganizationUserActionSource(
             else values.Add(new(EmailField, email.Value, JsonSerializer.SerializeToElement(created.Value.Value), null));
         }
 
-        var context = new RoleInputContext(held, action.Kind, values, errors, draft.RequireExactReferences);
+        var context = new RoleInputContext(held, action.Kind, values, errors, draft.RequireExactReferences, draft.ForReview);
         Guid? companyId = null;
         if (inputs.TryGetValue(CompanyField, out var companyInput))
         {
@@ -221,13 +226,13 @@ internal sealed class OrganizationUserActionSource(
 
         if (draft.RequireExactReferences && errors.Values.Any(codes => codes.Contains(MemberErrors.RolesNotHeldCode, StringComparer.Ordinal)))
             return MemberErrors.RolesNotHeld;
-        if (errors.Count > 0) return new ValidationError(errors);
-        return MemberActionResolver.WithSubject(new AssistantActionResolution(action, target?.MemberId, target?.Version, values)
-        {
-            CompanyId = companyId,
-            NeedsScreen = context.Confirmation.NeedsScreen,
-            References = context.Confirmation.References,
-        }, target);
+        return AssistantActionInputs.Close(draft, MemberActionResolver.WithSubject(
+            new AssistantActionResolution(action, target?.MemberId, target?.Version, values)
+            {
+                CompanyId = companyId,
+                NeedsScreen = context.Confirmation.NeedsScreen,
+                References = context.Confirmation.References,
+            }, target), errors);
     }
 
     // Sus campos son fijos: ninguna de sus acciones arma los campos desde su destino.
@@ -279,6 +284,7 @@ internal sealed class OrganizationUserActionSource(
         if (roleValues.Any(value => value.Ops.Length > 0) && !RoleActionResolver.CanRead(held)) return RoleErrors.NotFound;
         var known = await roles.ListByIdsAsync(roleValues.SelectMany(value => value.Ops).Select(op => op.Id), cancellationToken);
         var current = MemberActionPolicy.Assignments(member).ToHashSet();
+        var granted = new List<(RoleRow Role, Guid? Place)>();
         foreach (var value in roleValues)
         {
             var place = value.Field == RolesField ? null : companyId;
@@ -287,14 +293,49 @@ internal sealed class OrganizationUserActionSource(
                 if (!known.TryGetValue(element.Id, out var role) || !FitsPlace(role, place)) return RoleErrors.NotFound;
                 if (!CanGrant(held, role, place)) return MemberErrors.RolesNotHeld;
                 confirmation.Role(role);
+                if (element.Op == AssistantActionInputs.Add) granted.Add((role, place));
                 var label = RoleTexts.Name(role.Name);
                 views.Add(new(value.Field, JsonSerializer.SerializeToElement(new { op = element.Op, id = role.Id.ToString("D") }),
                     label, element.Doubt)
                 { Before = current.Contains((role.Id, place)) ? label : null });
             }
         }
-        return new AssistantActionReview(target, views) { NeedsScreen = confirmation.NeedsScreen, References = confirmation.References };
+        return Explain(action, member, companyId, granted,
+            new AssistantActionReview(target, views) { NeedsScreen = confirmation.NeedsScreen, References = confirmation.References });
     }
+
+    // Lo que ayuda a decidir: qué se da al invitar, qué se pierde al quitar y cómo está hoy al cambiar roles.
+    private static AssistantActionReview Explain(AssistantActionDefinition action, OrganizationUserRow? member, Guid? companyId,
+        List<(RoleRow Role, Guid? Place)> granted, AssistantActionReview review) => action.Kind switch
+        {
+            AssistantActionKind.Create => review with { Details = GrantDetails(action, granted, review.Values) },
+            AssistantActionKind.Remove => review with { Details = RemovalDetails(action, member!) },
+            _ => review with { Current = CurrentRoles(member!, companyId) },
+        };
+
+    // Qué va a poder hacer: los permisos de los roles elegidos, con la empresa donde valen, una sola vez cada uno.
+    private static string[] GrantDetails(AssistantActionDefinition action, List<(RoleRow Role, Guid? Place)> granted,
+        IReadOnlyList<AssistantActionValueView> views)
+    {
+        var company = views.FirstOrDefault(view => view.Field == CompanyField)?.Label;
+        return [.. granted.SelectMany(grant => grant.Role.Permissions.Select(permission => grant.Place is null || company is null
+                ? PermissionTexts.Permission(permission)
+                : DisplayFormatter.FormatResource(ActionTexts.Part(action, "InCompany"), CultureInfo.CurrentCulture,
+                    PermissionTexts.Permission(permission), company)))
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture)];
+    }
+
+    // Quitar a quien todavía no aceptó es dejar sin efecto su invitación: no tiene datos ni accesos que perder.
+    private static string[] RemovalDetails(AssistantActionDefinition action, OrganizationUserRow member) =>
+        MemberActionPolicy.IsInvited(member) ? [ActionTexts.Part(action, "Detail.Invited")]
+            : [ActionTexts.Part(action, "Detail"), ActionTexts.Part(action, "Detail.Account")];
+
+    private static AssistantActionValueView[] CurrentRoles(OrganizationUserRow member, Guid? companyId) =>
+    [
+        .. member.Roles.Select(role => AssistantActionInputs.Chosen(RolesField, role.Id.ToString("D"), RoleTexts.Name(role.Name))),
+        .. member.Companies.Where(row => row.CompanyId == companyId).SelectMany(row => row.Roles)
+            .Select(role => AssistantActionInputs.Chosen(CompanyRolesField, role.Id.ToString("D"), RoleTexts.Name(role.Name))),
+    ];
 
     /// <summary>
     /// Arma el pedido de la pantalla con lo resuelto (al editar, las operaciones sobre lo que la persona tiene ahora), corre su
@@ -389,8 +430,10 @@ internal sealed class OrganizationUserActionSource(
                 continue;
             }
             var candidates = op == AssistantActionInputs.Remove ? assigned
+                : context.ForReview && Guid.TryParse(text, out var chosen)
+                    ? (await roles.ListByIdsAsync([chosen], cancellationToken)).Values.Where(role => FitsPlace(role, companyId)).ToArray()
                 : (await roles.SearchAsync(text, Place(companyId is null, companyId), cancellationToken)).Where(role => FitsPlace(role, companyId)).ToArray();
-            if (AssistantActionInputs.Match(candidates, RoleActionResolver.Names, text, context.RequireExactReferences) is not { } match)
+            if (MatchRole(candidates, text, context) is not { } match)
                 context.Errors[path] = [RoleErrors.NotFoundCode];
             else if (!CanGrant(context.Held, match.Item, companyId))
                 context.Errors[path] = [MemberErrors.RolesNotHeldCode];
@@ -402,6 +445,14 @@ internal sealed class OrganizationUserActionSource(
         }
         var doubt = resolved.Any(item => item.Doubt is not null) ? AssistantActionDoubts.Similar : null;
         context.Values.Add(new(input.Field, input.Value, JsonSerializer.SerializeToElement(resolved, AssistantActionInputs.Json), doubt));
+    }
+
+    // En la vista la persona elige de una lista: vale su identificador y no se vuelve a buscar por el nombre.
+    private static (RoleRow Item, string? Doubt)? MatchRole(IReadOnlyList<RoleRow> candidates, string text, RoleInputContext context)
+    {
+        if (context.ForReview && Guid.TryParse(text, out var id))
+            return candidates.SingleOrDefault(role => role.Id == id) is { } role ? (role, null) : null;
+        return AssistantActionInputs.Match(candidates, RoleActionResolver.Names, text, context.RequireExactReferences);
     }
 
     // Quitar a un invitado es revocar su invitación, que no pide nada. Lo demás, la regla común de actuar sobre alguien (0061).
@@ -439,7 +490,7 @@ internal sealed class OrganizationUserActionSource(
 
     /// <summary>Lo que lee una vez la resolución para cada <c>Choices</c>: lo que tiene quien pide, la acción y dónde anota.</summary>
     private sealed record RoleInputContext(PermissionsByPlace Held, AssistantActionKind Kind, List<AssistantActionResolvedValue> Values,
-        Dictionary<string, string[]> Errors, bool RequireExactReferences)
+        Dictionary<string, string[]> Errors, bool RequireExactReferences, bool ForReview)
     {
         internal InvitationPolicy Confirmation { get; } = new();
     }

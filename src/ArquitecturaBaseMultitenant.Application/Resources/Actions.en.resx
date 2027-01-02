@@ -100,6 +100,23 @@
   <data name="Action.users.status.edit@1.CatalogDescription" xml:space="preserve"><value>Turns off someone's access, or turns it back on, without removing them from the organization.</value></data>
   <data name="Action.users.status.edit@1.Effect" xml:space="preserve"><value>The person can't sign in to the organization anymore and is notified.</value></data>
   <data name="Action.users.status.edit@1.EffectActivate" xml:space="preserve"><value>The person can sign in to the organization again with the roles they had.</value></data>
+  <data name="Action.users.invite@1.Confirm" xml:space="preserve"><value>Invite</value></data>
+  <data name="Action.users.invite@1.InCompany" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="Action.users.remove@1.Confirm" xml:space="preserve"><value>Remove</value></data>
+  <data name="Action.users.remove@1.Effect" xml:space="preserve"><value>The person is notified.</value></data>
+  <data name="Action.users.remove@1.Detail" xml:space="preserve"><value>They lose their roles and access to the organization and its companies. Their private data in this organization, including conversations, is deleted permanently.</value></data>
+  <data name="Action.users.remove@1.Detail.Account" xml:space="preserve"><value>Their account and personal profile remain active.</value></data>
+  <data name="Action.users.remove@1.Detail.Invited" xml:space="preserve"><value>The invitation stops working. It had not been accepted yet.</value></data>
+  <data name="Action.roles.remove@1.Confirm" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="ActionView.Button.Create" xml:space="preserve"><value>Create</value></data>
+  <data name="ActionView.Button.Edit" xml:space="preserve"><value>Save changes</value></data>
+  <data name="ActionView.Button.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="ActionView.Button.Other" xml:space="preserve"><value>Confirm</value></data>
+  <data name="ActionView.Effect.Message" xml:space="preserve"><value>Saving sends a message.</value></data>
+  <data name="ActionView.Effect.Published" xml:space="preserve"><value>Saving changes what your customers see.</value></data>
+  <data name="ActionView.Issue.Required" xml:space="preserve"><value>Complete “{0}” to continue.</value></data>
+  <data name="ActionView.Issue.NoChanges" xml:space="preserve"><value>There are no changes to save yet.</value></data>
+  <data name="ActionView.Issue.Similar" xml:space="preserve"><value>There is more than one similar option. Review “{0}”.</value></data>
   <data name="Action.tenants.approve@1.Name" xml:space="preserve"><value>Approve organization</value></data>
   <data name="Action.tenants.approve@1.Description" xml:space="preserve"><value>Prepares the approval of an organization waiting in Platform. The person reviews it on its page, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
   <data name="Action.tenants.approve@1.Example" xml:space="preserve"><value>Approve Gamma Inc.</value></data>

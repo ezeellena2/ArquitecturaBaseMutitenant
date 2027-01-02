@@ -20,6 +20,7 @@ internal abstract class ConversationTopicActionSource<TTopic>(IConversationTopic
     protected static AssistantActionDefinition DismissTopic(string id, string module, string permission, string route, string screen) => new()
     {
         Id = id,
+        HasView = true,
         Version = 1,
         Kind = AssistantActionKind.Other,
         Requirement = AssistantActionRequirement.Organization(permission),
