@@ -42,7 +42,8 @@ public sealed class InstalledAssistantPersistenceModelTests
         foreach (var type in new[] { typeof(AssistantConversation), typeof(PlatformAssistantConversation),
             typeof(AssistantMessage), typeof(PlatformAssistantMessage), typeof(AssistantTurn), typeof(PlatformAssistantTurn),
             typeof(AssistantDurableOperation), typeof(PlatformAssistantDurableOperation),
-            typeof(AssistantAttachment), typeof(PlatformAssistantAttachment) })
+            typeof(AssistantAttachment), typeof(PlatformAssistantAttachment), typeof(AssistantProposal), typeof(PlatformAssistantProposal),
+            typeof(AssistantReport), typeof(PlatformAssistantReport) })
         {
             var entity = Assert.Single(entities, value => value.ClrType == type);
             Assert.Null(entity.BaseType);
@@ -51,6 +52,18 @@ public sealed class InstalledAssistantPersistenceModelTests
             Assert.Equal(type.Name.StartsWith("Platform", StringComparison.Ordinal) ? new[] { "Id" } : new[] { "TenantId", "Id" },
                 entity.FindPrimaryKey()!.Properties.Select(value => value.Name));
         }
+    }
+
+    [Theory]
+    [InlineData(typeof(AssistantProposal))]
+    [InlineData(typeof(PlatformAssistantProposal))]
+    [InlineData(typeof(AssistantReport))]
+    [InlineData(typeof(PlatformAssistantReport))]
+    public void What_a_turn_leaves_is_unique_for_its_message(Type type)
+    {
+        var entity = Assert.Single(ArchitectureModel.EntityTypes(), value => value.ClrType == type);
+        Assert.Contains(entity.GetIndexes(), index => index.IsUnique && index.Properties[^1].Name == "MessageId"
+            && index.Properties.Count == (type.Name.StartsWith("Platform", StringComparison.Ordinal) ? 2 : 3));
     }
 
     [Theory]

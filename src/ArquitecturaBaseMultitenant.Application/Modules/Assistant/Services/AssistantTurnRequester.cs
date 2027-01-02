@@ -65,13 +65,9 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         // motor: una copia anterior no sabe ofrecerlas y no lo toma (0064 §6).
         IReadOnlySet<string> handoff = authored is null ? await preparation.OfferHomeAuthoringAsync(actor, ct)
             : new HashSet<string>(StringComparer.Ordinal);
-        IReadOnlyList<string> offered = [];
-        if (turn is AssistantTurn local)
-        {
-            offered = preparation.Seal(prepared, config.Model.ProviderModelId);
-            local.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]
-                : [.. offered, .. AssistantAuthoringTools.Seal(authored.Keys)]);
-        }
+        var offered = preparation.Seal(prepared, config.Model.ProviderModelId);
+        turn.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]
+            : [.. offered, .. AssistantAuthoringTools.Seal(authored.Keys)]);
         var includesAudio = input.AudioRequestId is not null || await admission.HasAudioAsync(actor, conversationId, ct);
         turns.Add(AssistantTurnWork.Create(turn.Id, actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind,
             actor.Culture, actor.TimeZoneId, actor.SessionStartedAtUtc, config.Model.Id, config.Model.ProviderModelId,

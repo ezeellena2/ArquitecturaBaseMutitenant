@@ -205,9 +205,11 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         var rows = await store.ListMessagesAsync(owner, access, conversationId, messageIds, ct);
         var files = await store.ListAttachmentsAsync(conversationId, ct);
         // ADR 0068 §8: el mensaje del SSE trae su propuesta, con su estado guardado.
-        var proposals = access == Access.Platform ? new Dictionary<Guid, AssistantMessageProposalResponse>()
+        var proposals = access == Access.Platform
+            ? await AssistantMessageProposalQuery.ListPlatformAsync(db, conversationId, [.. rows.Select(row => row.Id)], ct)
             : await AssistantMessageProposalQuery.ListAsync(db, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], authoring, ct);
-        var reports = access == Access.Platform ? new Dictionary<Guid, AssistantMessageReportResponse>()
+        var reports = access == Access.Platform
+            ? await AssistantMessageReportQuery.ListPlatformAsync(db, reportTitles, culture ?? CultureInfo.CurrentUICulture, conversationId, [.. rows.Select(row => row.Id)], ct)
             : await AssistantMessageReportQuery.ListAsync(db, reportTitles, culture ?? CultureInfo.CurrentUICulture, tenant.RequiredTenantId, conversationId, [.. rows.Select(row => row.Id)], ct);
         var audio = access == Access.Business
             ? await AssistantMessageAudioQuery.ListAsync(db, tenant.RequiredTenantId, owner, conversationId,

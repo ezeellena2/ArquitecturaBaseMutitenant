@@ -73,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<Interfaces.Services.IStoredFileService, Services.Files.StoredFileService>();
         // ADR 0074, pilar 2: la consulta de un reporte se valida contra los datasets registrados, igual en todos los canales.
         services.AddScoped<Services.Capabilities.ReportQueryPolicy>();
+        services.AddScoped<Services.Capabilities.ReportTimeZoneResolver>();
         // ADR 0074: el único invocador de las capacidades es del núcleo; cada canal reemplaza el ICapabilityCaller que no deja nada.
         services.AddScoped<Services.Capabilities.CapabilityInvoker>();
         services.TryAddScoped<Interfaces.Integrations.Capabilities.ICapabilityCaller, Services.Capabilities.NoCapabilityCaller>();

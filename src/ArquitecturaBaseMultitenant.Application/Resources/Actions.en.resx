@@ -100,4 +100,34 @@
   <data name="Action.users.status.edit@1.CatalogDescription" xml:space="preserve"><value>Turns off someone's access, or turns it back on, without removing them from the organization.</value></data>
   <data name="Action.users.status.edit@1.Effect" xml:space="preserve"><value>The person can't sign in to the organization anymore and is notified.</value></data>
   <data name="Action.users.status.edit@1.EffectActivate" xml:space="preserve"><value>The person can sign in to the organization again with the roles they had.</value></data>
+  <data name="Action.tenants.approve@1.Name" xml:space="preserve"><value>Approve organization</value></data>
+  <data name="Action.tenants.approve@1.Description" xml:space="preserve"><value>Prepares the approval of an organization waiting in Platform. The person reviews it on its page, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
+  <data name="Action.tenants.approve@1.Example" xml:space="preserve"><value>Approve Gamma Inc.</value></data>
+  <data name="Action.tenants.approve@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Action.tenants.approve@1.CatalogDescription" xml:space="preserve"><value>Prepares the approval of a waiting organization.</value></data>
+  <data name="Action.tenants.approve@1.Effect" xml:space="preserve"><value>Finishes the setup and notifies its Owners, who can then sign in.</value></data>
+  <data name="Action.tenants.reject@1.Name" xml:space="preserve"><value>Reject organization</value></data>
+  <data name="Action.tenants.reject@1.Description" xml:space="preserve"><value>Prepares the rejection of an organization awaiting approval: it is closed. The person reviews it on its page, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
+  <data name="Action.tenants.reject@1.Example" xml:space="preserve"><value>Reject Gamma Inc.</value></data>
+  <data name="Action.tenants.reject@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Action.tenants.reject@1.CatalogDescription" xml:space="preserve"><value>Prepares the rejection of a waiting organization.</value></data>
+  <data name="Action.tenants.reject@1.Effect" xml:space="preserve"><value>The organization is closed and the person who requested it is notified.</value></data>
+  <data name="Action.tenants.suspend@1.Name" xml:space="preserve"><value>Suspend organization</value></data>
+  <data name="Action.tenants.suspend@1.Description" xml:space="preserve"><value>Prepares the suspension of an active organization. It can be undone by reactivating it. The person reviews it on its page, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
+  <data name="Action.tenants.suspend@1.Example" xml:space="preserve"><value>Suspend Delta Inc.</value></data>
+  <data name="Action.tenants.suspend@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Action.tenants.suspend@1.CatalogDescription" xml:space="preserve"><value>Prepares the suspension of an active organization.</value></data>
+  <data name="Action.tenants.suspend@1.Effect" xml:space="preserve"><value>Nobody can enter the organization and its open sessions are closed.</value></data>
+  <data name="Action.tenants.reactivate@1.Name" xml:space="preserve"><value>Reactivate organization</value></data>
+  <data name="Action.tenants.reactivate@1.Description" xml:space="preserve"><value>Prepares the reactivation of a suspended organization. The person reviews it on its page, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
+  <data name="Action.tenants.reactivate@1.Example" xml:space="preserve"><value>Reactivate Delta Inc.</value></data>
+  <data name="Action.tenants.reactivate@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Action.tenants.reactivate@1.CatalogDescription" xml:space="preserve"><value>Prepares the reactivation of a suspended organization.</value></data>
+  <data name="Action.tenants.reactivate@1.Effect" xml:space="preserve"><value>Its members can enter again with the same roles.</value></data>
+  <data name="Action.tenants.close@1.Name" xml:space="preserve"><value>Close organization</value></data>
+  <data name="Action.tenants.close@1.Description" xml:space="preserve"><value>Prepares the permanent closure of a suspended organization. It cannot be undone. The person reviews it on its page, writes the reason and confirms with their second factor. Do not ask for the reason or for any code.</value></data>
+  <data name="Action.tenants.close@1.Example" xml:space="preserve"><value>Close Delta Inc.</value></data>
+  <data name="Action.tenants.close@1.Area" xml:space="preserve"><value>Platform</value></data>
+  <data name="Action.tenants.close@1.CatalogDescription" xml:space="preserve"><value>Prepares the closure of a suspended organization.</value></data>
+  <data name="Action.tenants.close@1.Effect" xml:space="preserve"><value>It cannot be undone: nobody can enter again and its data is kept until it is purged.</value></data>
 </root>

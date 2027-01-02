@@ -156,6 +156,8 @@ Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conserv�
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantToolsExecutionTests.HelpdeskCursor.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/AssistantTurnRoomTests.Helpdesk.cs`
 
+Retirá `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/HelpdeskSettingsProposalTests.cs`, que prepara el cambio de un tope de Soporte desde el chat del operador.
+
 Retirá `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/AssistantActionContractTests.Creation.cs`, que prepara un turno del Asistente y confirma la propuesta de Soporte. Al retirar `helpdesk.create@2` del catálogo, quitá su fila de `CapabilityCoverage/acciones.json`. Conservá `helpdesk.create@1` si sigue instalada la integración por credencial.
 
 Si Soporte está instalado, revisá el aporte de `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Helpdesk/AssistantActionContractTests.cs` y la prueba por canal de `HelpdeskMcpTests.cs`. Al quitar el Asistente, retirá solo los escenarios que necesiten su implementación. Conservá la prueba de alta por credencial cuando Integraciones siga instalado y las pruebas de la pantalla de pedidos.

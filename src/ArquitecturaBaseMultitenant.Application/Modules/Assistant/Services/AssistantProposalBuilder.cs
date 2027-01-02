@@ -31,7 +31,7 @@ internal sealed record AssistantProposalView(AssistantProposalResponse Response,
 internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly, IIdempotencyStore keys, IAssistantProposalRepository proposals,
     AssistantSnapshotPrivacyGuard privacy, IOptions<IdempotencyOptions> options, TimeProvider clock)
 {
-    internal async Task<AssistantProposalView> BuildAsync(AssistantProposal proposal, CancellationToken ct, uint? appliedVersion = null)
+    internal async Task<AssistantProposalView> BuildAsync(AssistantProposalBase proposal, CancellationToken ct, uint? appliedVersion = null)
     {
         var stored = AssistantTurnJson.Restore<AssistantProposalValues>(proposal.Values);
         var outcome = await readOnly.RunAsync<AssistantActionCatalog, AssistantActionReviewOutcome>((catalog, c) =>
@@ -61,7 +61,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
             ? WithPreviousLimits(view, proposal, seal, outcome, stored) : view;
     }
 
-    private static AssistantProposalView WithPreviousLimits(AssistantProposalView view, AssistantProposal proposal,
+    private static AssistantProposalView WithPreviousLimits(AssistantProposalView view, AssistantProposalBase proposal,
         AssistantProposalSeal? seal, AssistantActionReviewOutcome outcome, AssistantProposalValues stored)
     {
         if (outcome.Reason is not null
@@ -74,7 +74,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
         return view with { PreviousNumbers = allowed.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) };
     }
 
-    private static AssistantProposalView View(AssistantProposal proposal, AssistantActionReviewOutcome outcome, AssistantActionReview? review,
+    private static AssistantProposalView View(AssistantProposalBase proposal, AssistantActionReviewOutcome outcome, AssistantActionReview? review,
         (AssistantProposalState State, AssistantProposalUnavailableReason? Reason, string? Location) shown, bool chat, DateTime? expires)
     {
         var values = review?.Values.Select(value => new AssistantProposalValueResponse(value.Field, value.Value, value.Label, value.Doubt)
@@ -103,7 +103,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     internal static bool MatchesBaseVersion(uint? stored, uint? shown) =>
         stored == shown || (stored is null && shown == 0);
 
-    private static bool Matches(AssistantProposal proposal, AssistantProposalSeal seal, AssistantActionReview? review, uint? appliedVersion) =>
+    private static bool Matches(AssistantProposalBase proposal, AssistantProposalSeal seal, AssistantActionReview? review, uint? appliedVersion) =>
         review is not null && seal.Action == proposal.ActionKey && seal.TargetId == proposal.TargetId && seal.BaseVersion == proposal.BaseVersion
         && seal.TargetId == review.Target?.Id && (MatchesBaseVersion(seal.BaseVersion, review.Target?.Version)
             || (appliedVersion.HasValue && appliedVersion == review.Target?.Version
@@ -134,7 +134,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
     /// Lo que el almacén sabe de las claves de la propuesta. Una clave cuenta como guardada solo si terminó en 2xx para esa persona
     /// y en esa organización: al crear, en la ruta que guarda la acción; desde otro canal, en el guardado de esa misma acción.
     /// </summary>
-    internal async Task<AssistantProposalAttempts> ReadAttemptsAsync(AssistantProposal proposal, AssistantActionDefinition? action, CancellationToken ct)
+    internal async Task<AssistantProposalAttempts> ReadAttemptsAsync(AssistantProposalBase proposal, AssistantActionDefinition? action, CancellationToken ct)
     {
         var list = proposal.ReadAttemptKeys();
         if (list.Count == 0) return new(null, null, null, false);
@@ -143,7 +143,7 @@ internal sealed class AssistantProposalBuilder(ICapabilityReadOnlyScope readOnly
         IdempotencyKeyState? saved = null, latestState = null;
         for (var index = 0; index < list.Count; index++)
         {
-            var state = await keys.FindAsync(proposal.TenantId, proposal.OwnerUserId, list[index].Key, ct);
+            var state = await keys.FindAsync((proposal as AssistantProposal)?.TenantId, proposal.OwnerUserId, list[index].Key, ct);
             if (index == list.Count - 1) latestState = state;
             if (saved is null && state is { ResponseStatusCode: >= 200 and < 300 } && SavedBy(action, state.Route, values, state.ResponseLocation)) saved = state;
         }

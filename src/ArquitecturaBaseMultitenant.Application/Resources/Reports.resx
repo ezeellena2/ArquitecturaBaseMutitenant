@@ -38,4 +38,19 @@
   <data name="Report.audit_entries@1.CatalogDescription" xml:space="preserve"><value>Cuenta los cambios por persona, tipo o fecha.</value></data>
   <data name="Report.members@1.Area" xml:space="preserve"><value>Usuarios</value></data>
   <data name="Report.members@1.CatalogDescription" xml:space="preserve"><value>Cuenta personas por estado, rol, empresa o fecha de ingreso.</value></data>
+  <data name="Report.organizations@1.Name" xml:space="preserve"><value>Organizaciones</value></data>
+  <data name="Report.organizations@1.Example" xml:space="preserve"><value>¿Cuántas organizaciones se dieron de alta por mes este año?</value></data>
+  <data name="Report.organizations@1.Area" xml:space="preserve"><value>Plataforma</value></data>
+  <data name="Report.organizations@1.CatalogDescription" xml:space="preserve"><value>Cuenta organizaciones por estado, origen o fecha de alta.</value></data>
+  <data name="Report.organizations@1.Column.status" xml:space="preserve"><value>Estado</value></data>
+  <data name="Report.organizations@1.Column.source" xml:space="preserve"><value>Origen</value></data>
+  <data name="Report.organizations@1.Column.created_at" xml:space="preserve"><value>Alta</value></data>
+  <data name="Report.organizations@1.Column.count" xml:space="preserve"><value>Cantidad</value></data>
+  <data name="Report.organizations@1.Value.status.PendingApproval" xml:space="preserve"><value>Espera aprobación</value></data>
+  <data name="Report.organizations@1.Value.status.Provisioning" xml:space="preserve"><value>Falló el alta</value></data>
+  <data name="Report.organizations@1.Value.status.Active" xml:space="preserve"><value>Activa</value></data>
+  <data name="Report.organizations@1.Value.status.Suspended" xml:space="preserve"><value>Suspendida</value></data>
+  <data name="Report.organizations@1.Value.status.Closed" xml:space="preserve"><value>Cerrada</value></data>
+  <data name="Report.organizations@1.Value.source.SelfService" xml:space="preserve"><value>Autoservicio</value></data>
+  <data name="Report.organizations@1.Value.source.Platform" xml:space="preserve"><value>Creada por la plataforma</value></data>
 </root>

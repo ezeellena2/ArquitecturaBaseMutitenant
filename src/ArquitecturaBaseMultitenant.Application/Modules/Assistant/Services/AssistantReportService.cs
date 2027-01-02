@@ -67,24 +67,24 @@ internal sealed class AssistantReportService(IAssistantReportRepository reports,
             return await sheets.BuildAsync(definition, result.Value, format ?? AssistantReportExportFormat.Xlsx, ct);
         });
 
-    private async Task<Result<AssistantReport>> FindAsync(Guid reportId, CancellationToken ct)
+    private async Task<Result<AssistantReportBase>> FindAsync(Guid reportId, CancellationToken ct)
     {
         var allowed = await policy.AuthorizeAsync(ct);
         if (allowed.IsFailure) return allowed.Error;
         var report = await reports.FindAsync(user.UserId ?? throw new InvalidOperationException("A session is required."),
             user.Access ?? throw new InvalidOperationException("An access is required."), reportId, ct);
-        return report is null ? AssistantErrors.ReportNotFound : report;
+        return report is null ? AssistantErrors.ReportNotFound : Result.Success(report);
     }
 
-    private Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, AssistantReport report, ReportRun run, CancellationToken ct) =>
+    private Task<Result<ReportResult>> RunAsync(ReportDatasetDefinition definition, AssistantReportBase report, ReportRun run, CancellationToken ct) =>
         readOnly.RunAsync<AssistantReportBuilder, Result<ReportResult>>(
             (inner, c) => inner.RunAsync(definition, AssistantReportBuilder.Restore(report), run, c), ct);
 
-    private static AssistantReportResponse Unavailable(AssistantReport report, ReportDatasetDefinition? definition,
+    private static AssistantReportResponse Unavailable(AssistantReportBase report, ReportDatasetDefinition? definition,
         AssistantReportUnavailableReason reason) => new(report.Id, report.Dataset, report.DatasetVersion,
         definition is null ? null : Title(definition, report), [], [], 0, reason);
 
-    private static string Title(ReportDatasetDefinition definition, AssistantReport report) =>
+    private static string Title(ReportDatasetDefinition definition, AssistantReportBase report) =>
         AssistantReportTitleBuilder.Title(definition, report, CultureInfo.CurrentUICulture);
 
     private static string Wire(AssistantReportUnavailableReason reason) => reason switch

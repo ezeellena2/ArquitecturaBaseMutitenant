@@ -131,6 +131,7 @@
   <data name="Companies.Membership.LastCompanyAdmin" xml:space="preserve"><value>The company must keep at least one administrator.</value></data>
   <data name="Companies.Membership.RolesNotHeld" xml:space="preserve"><value>You can't give or take away a company role with permissions you don't have in it.</value></data>
   <data name="Companies.Membership.HasMorePermissions" xml:space="preserve"><value>This person has company permissions you don't have: you can't change their roles, deactivate them or reactivate them.</value></data>
+  <data name="Tenancy.Tenant.Ambiguous" xml:space="preserve"><value>That name matches more than one organization: say which one.</value></data>
   <data name="Tenancy.Tenant.InvalidTransition" xml:space="preserve"><value>The organization cannot change to that state.</value></data>
   <data name="Tenancy.Tenant.ProvisioningConflict" xml:space="preserve"><value>The organization already exists with different configuration data.</value></data>
   <data name="Tenancy.Member.Inactive" xml:space="preserve"><value>You are deactivated in this organization.</value></data>

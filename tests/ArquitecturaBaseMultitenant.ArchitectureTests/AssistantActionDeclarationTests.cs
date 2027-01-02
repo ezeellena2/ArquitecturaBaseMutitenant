@@ -18,6 +18,8 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Application.Common.Pagination;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
@@ -110,13 +112,56 @@ public sealed partial class AssistantActionDeclarationTests
         var violations = new List<string>();
         foreach (var action in DeclaredActions())
         {
-            if (Find(action.SaveRoute, ApiRoutes.Value) is { } route && NotDeclarableReason(route, notDeclarable) is { } reason)
+            if (Find(action.SaveRoute, ApiRoutes.Value) is { } route && NotDeclarableReason(route, notDeclarable, action) is { } reason)
             {
                 violations.Add($"{action.Key}: {action.SaveRoute} no se declara como acción ({reason})");
             }
         }
 
         Assert.Empty(violations);
+    }
+
+    /// <summary>
+    /// Lo de Plataforma se prepara y nunca se guarda desde un canal (0068, enmienda del 26/12/2026): abre su pantalla, sale solo por el
+    /// Asistente de la web, no deja que el modelo escriba el motivo y su fuente no sabe armar el pedido que se guarda.
+    /// </summary>
+    [Fact]
+    public void A_platform_action_only_prepares_and_never_writes_the_reason() => Assert.Empty(SourceTypes().SelectMany(PlatformViolations));
+
+    [Fact]
+    public void Detector_rejects_a_platform_action_that_could_save_or_write_the_reason()
+    {
+        var violations = PlatformViolations(typeof(SavingPlatformProbeSource)).ToArray();
+
+        Assert.Equal(4, violations.Length);
+        // Y las exclusiones de la 0068 siguen valiendo aunque abra la pantalla.
+        var notDeclarable = NotDeclarableRoutes();
+        var action = SavingPlatformProbeSource.Action with { ConfirmIn = AssistantActionConfirmIn.Screen };
+        foreach (var excluded in new[]
+        {
+            "POST api/platform/operators/invitations", "PUT api/platform/accounts/{id}/operator", "POST api/platform/accounts/{id}/authenticator/reset",
+            "POST api/platform/accounts/{id}/deletion", "POST api/platform/recoveries/{id}/approve", "POST api/platform/legal-documents",
+            "PUT api/platform/settings/integrations/jira", "POST api/platform/tenants/{tenantId}/integrations/{id}/rotate",
+        })
+            Assert.NotNull(NotDeclarableReason(Find(excluded, ApiRoutes.Value)!, notDeclarable, action));
+        var approve = Find("POST api/platform/tenants/{id}/approve", ApiRoutes.Value)!;
+        Assert.Null(NotDeclarableReason(approve, notDeclarable, action));
+        Assert.NotNull(NotDeclarableReason(approve, notDeclarable, action with { ConfirmIn = AssistantActionConfirmIn.Chat }));
+    }
+
+    private static IEnumerable<string> PlatformViolations(Type source)
+    {
+        foreach (var action in ((IAssistantActionSource)RuntimeHelpers.GetUninitializedObject(source)).Definitions
+            .Where(action => action.Requirement.Kind == AssistantActionRequirementKind.Platform))
+        {
+            if (action.ConfirmIn != AssistantActionConfirmIn.Screen) yield return $"{action.Key}: lo de Plataforma se confirma en su pantalla";
+            if (action.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Platform) || action.Exposure.Allows(CapabilityChannel.Mcp, Access.Platform))
+                yield return $"{action.Key}: lo de Plataforma sale solo por el Asistente de la web";
+            if (action.Fields.Any(field => field.Name.Contains("reason", StringComparison.OrdinalIgnoreCase)))
+                yield return $"{action.Key}: el motivo lo escribe el operador, no el modelo";
+            if (typeof(IAssistantActionSaveSource).IsAssignableFrom(source) || !typeof(IPlatformAssistantActionSource).IsAssignableFrom(source))
+                yield return $"{action.Key}: la fuente de Plataforma no arma el pedido que se guarda";
+        }
     }
 
     // Donde los lee el asistente: en los recursos que declara la fuente (IAssistantActionSource.Texts), no en cualquiera del
@@ -524,6 +569,14 @@ public sealed partial class AssistantActionDeclarationTests
             new(null, "api/invitations", "aceptar una invitación"),
             new(null, "api/legal/accept", "aceptar un documento legal"),
             new(null, "api/platform/reauthentication", "una prueba reciente"),
+            new(null, "api/platform/operators", "los operadores y sus permisos"),
+            new(null, "api/platform/accounts/{id}/operator", "los operadores y sus permisos"),
+            new(null, "api/platform/accounts/{id}/authenticator", "los autenticadores"),
+            new(null, "api/platform/accounts/{id}/deletion", "la baja de una cuenta"),
+            new(null, "api/platform/recoveries", "las recuperaciones"),
+            new(null, "api/platform/legal-documents", "los documentos legales"),
+            new(null, "api/platform/settings/integrations", "las claves de un proveedor"),
+            new(null, "api/platform/tenants/{tenantid}/integrations", "las credenciales"),
         ];
         ContributeAssistantNotDeclarable(routes);
         ContributeWhatsAppNotDeclarable(routes);
@@ -531,7 +584,8 @@ public sealed partial class AssistantActionDeclarationTests
         return routes;
     }
 
-    private static string? NotDeclarableReason(RouteAction route, IReadOnlyList<NotDeclarableRoute> listed)
+    private static string? NotDeclarableReason(RouteAction route, IReadOnlyList<NotDeclarableRoute> listed,
+        AssistantActionDefinition? action = null)
     {
         if (route.Controller.IsDefined(typeof(AllowAnonymousAttribute), inherit: true)
             || route.Method.IsDefined(typeof(AllowAnonymousAttribute), inherit: true))
@@ -540,7 +594,9 @@ public sealed partial class AssistantActionDeclarationTests
         }
 
         var descriptor = new ControllerActionDescriptor { ControllerTypeInfo = route.Controller.GetTypeInfo(), MethodInfo = route.Method };
-        if (RecentPlatformProof.IsRequired(descriptor, route.Verb))
+        // La enmienda del 26/12/2026 admite preparar un cambio de Plataforma que pide el segundo factor, siempre en su pantalla.
+        var preparedForOperator = action is { Requirement.Kind: AssistantActionRequirementKind.Platform, ConfirmIn: AssistantActionConfirmIn.Screen };
+        if (!preparedForOperator && RecentPlatformProof.IsRequired(descriptor, route.Verb))
         {
             return "pide una prueba reciente del segundo factor";
         }
@@ -714,6 +770,32 @@ public sealed partial class AssistantActionDeclarationTests
         private static bool Match(string candidate, string text) => candidate.Length > ChoicesPageSize && text.Length > 0;
 
         internal static bool Probe() => Match("a", "b");
+    }
+
+    // Una fuente de Plataforma que incumple todo: confirma en el chat, sale por todos los canales, declara el motivo y puede guardar.
+    private sealed class SavingPlatformProbeSource : IAssistantActionSaveSource
+    {
+        internal static readonly AssistantActionDefinition Action = new()
+        {
+            Id = "probes.approve",
+            Version = 1,
+            Kind = AssistantActionKind.Other,
+            Requirement = AssistantActionRequirement.Platform(PlatformPermissions.Tenants.Manage),
+            SaveRoute = "POST api/platform/tenants/{id}/approve",
+            Confirmation = AssistantActionConfirmation.Page,
+            ConfirmIn = AssistantActionConfirmIn.Chat,
+            Exposure = CapabilityExposure.PlatformWithoutPeople,
+            Screen = "platform.organizations.detail",
+            Fields = [new() { Name = "reason", Type = AssistantActionFieldType.LongText, MaxLength = 10 }],
+        };
+
+        public IReadOnlyList<AssistantActionDefinition> Definitions => [Action];
+        public Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<AssistantActionResolution>> ResolveAsync(AssistantActionDraft draft, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<IReadOnlyList<AssistantActionField>>> ReadTargetFieldsAsync(AssistantActionDefinition action, string target, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<AssistantActionReview>> ReviewAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result> ValidateAsync(AssistantActionResolution resolution, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<Result<AssistantActionSaveRequest>> ValidateAsync(AssistantActionResolution resolution, uint? expectedVersion, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
     // Una fuente que solo usa lo permitido, también a través de un Resolver, una Policy, un validador y un puerto lector.

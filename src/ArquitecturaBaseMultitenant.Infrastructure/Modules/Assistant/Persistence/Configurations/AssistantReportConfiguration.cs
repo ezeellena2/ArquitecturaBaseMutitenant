@@ -13,8 +13,6 @@ internal sealed class AssistantReportConfiguration : IEntityTypeConfiguration<As
     public void Configure(EntityTypeBuilder<AssistantReport> builder)
     {
         AssistantConversationMapping.ConfigureMessageItem(builder, "AssistantReports");
-        builder.Property(value => value.Dataset).HasMaxLength(AssistantReport.DatasetLength).IsRequired();
-        builder.Property(value => value.Query).HasColumnType("jsonb").IsRequired();
-        builder.Property(value => value.SubjectUserIds).HasColumnType("uuid[]").IsRequired();
+        AssistantConversationMapping.ConfigureReport(builder);
     }
 }

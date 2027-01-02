@@ -92,11 +92,11 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
     /// <summary>Lo que selló el turno para las herramientas de acciones (0068 §6), con su modelo; null si no ofrece ninguna.</summary>
     internal async Task<Actions.AssistantActionTurn?> ActionsAsync(Guid id, CancellationToken ct)
     {
-        if (await turns.GetAsync(Owner, Access, id, false, ct) is not AssistantTurn { OfferedActions: not null } turn) return null;
+        if (await turns.GetAsync(Owner, Access, id, false, ct) is not { OfferedActions: not null } turn) return null;
         var work = await turns.GetWorkAsync(id, false, ct);
         // Una por turno (0068 §8): la que ya quedó guardada con el mensaje del asistente.
         return work is null ? null : new(AssistantAuthoringTools.WithoutAuthoring(turn.ReadOfferedActions()), work.ProviderModelId,
-            await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct));
+            await proposals.ExistsForMessageAsync(Access, turn.ConversationId, turn.AssistantMessageId, ct));
     }
 
     internal async Task<AssistantSealedAuthoringTurn?> AuthoringAsync(Guid id, CancellationToken ct)
@@ -108,7 +108,7 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         if (keys.Count == 0) return null;
         var request = (await turns.ListMessagesAsync(Owner, Access, turn.ConversationId, ct, [turn.UserMessageId])).SingleOrDefault();
         if (request is not { Role: AssistantMessageRole.User }) return null;
-        if (await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct))
+        if (await proposals.ExistsForMessageAsync(Access, turn.ConversationId, turn.AssistantMessageId, ct))
             return new(turn.ConversationId, request, keys, AlreadyProposed: true);
         var prior = await homeAuthoring.ReadSpreadsheetSourceAsync(turn, work, ct);
         return prior.IsFailure ? null : new(turn.ConversationId, request, keys, AlreadyProposed: false, ContinuedSpreadsheet: prior.Value);
@@ -122,10 +122,10 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         return await homeAuthoring.ReadSpreadsheetSourceAsync(turn, work, ct);
     }
 
-    /// <summary>Si el mensaje del turno ya tiene su reporte (ADR 0074, pilar 2): uno por turno. Plataforma no tiene reportes.</summary>
+    /// <summary>Si el mensaje del turno ya tiene su reporte (ADR 0074, pilar 2): uno por turno.</summary>
     internal async Task<bool> ReportedAsync(Guid id, CancellationToken ct) =>
-        await turns.GetAsync(Owner, Access, id, false, ct) is AssistantTurn turn
-            && await reports.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct);
+        await turns.GetAsync(Owner, Access, id, false, ct) is { } turn
+            && await reports.ExistsForMessageAsync(Access, turn.ConversationId, turn.AssistantMessageId, ct);
 
     /// <summary>
     /// Lo que la historia del turno lleva de cada propuesta de la conversación (0068 §7): la acción y lo que escribió el modelo,

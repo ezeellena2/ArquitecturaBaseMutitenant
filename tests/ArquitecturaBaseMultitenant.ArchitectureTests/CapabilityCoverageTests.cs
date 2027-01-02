@@ -13,7 +13,7 @@ public sealed class CapabilityCoverageTests
 
     [Theory]
     [InlineData(Access.Business, 283)]
-    [InlineData(Access.Platform, 134)]
+    [InlineData(Access.Platform, 103)]
     public void Every_route_is_declared_explained_or_in_the_closed_backlog(Access access, int maximum)
     {
         var routes = CapabilityDeclarationTests.HttpRoutesFor(access).ToHashSet(Routes);
