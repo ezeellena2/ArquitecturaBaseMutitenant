@@ -158,7 +158,8 @@ public sealed class SemanticReportIsolationTests(ApiFactory factory)
         services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenantId, TenantKind.Business);
         var context = services.GetRequiredService<ApplicationDbContext>();
         var executor = ActivatorUtilities.CreateInstance<SemanticReportExecutor>(services, new ReportQueryPolicy([new CompanySource()]),
-            new IReportDatasetQuery[] { new CompanyQuery(context) }, new ZoneSettings(tenantId));
+            new IReportDatasetQuery[] { new CompanyQuery(context) }, new ReportTimeZoneResolver(
+                services.GetRequiredService<ICurrentUser>(), services.GetRequiredService<IUserRepository>(), new ZoneSettings(tenantId)));
         return await executor.RunAsync(query, new ReportRun(maxRows, wholeOnly) { PermittedCompanyIds = permittedCompanyIds }, Ct);
     }
 

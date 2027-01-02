@@ -114,8 +114,7 @@ public static class DependencyInjection
         AddCapabilityScopes(services);
         // El único motor de reportes: cada área registra su consulta base como IReportDatasetQuery junto a su IReportDatasetSource.
         services.AddScoped<Application.Interfaces.Integrations.Capabilities.IReportExecutor, Reports.SemanticReportExecutor>();
-        services.AddReportDataset<Persistence.Readers.MemberDatasetSource>();
-        services.AddReportDataset<Persistence.Readers.AuditEntryDatasetSource>();
+        services.AddCoreReportDatasets();
 
         // El exportador construye el host sin PostgreSQL; solo allí usa el JSON que alimenta el seed.
         if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is "GetDocument.Insider")

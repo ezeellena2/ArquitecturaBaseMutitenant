@@ -7,8 +7,10 @@ PUT api/organization/helpdesk/videos/{grantid}/blocks/{n}	todos	S3: Las partes c
 POST api/organization/helpdesk/videos/{grantid}/complete	todos	S3: Solo quien hizo la carga desde la pantalla puede cerrarla antes de adjuntarla.
 POST api/organization/helpdesk/requests/{id}/captures/{fileid}/playback	todos	S3: El permiso queda ligado a la sesión humana y a la captura en el navegador.
 POST api/platform/helpdesk/requests/{id}/captures/{fileid}/playback	todos	S3: La sesión del operador autorizado recibe una cookie solo para esa captura. Se registra cada apertura.
-GET api/platform/helpdesk/settings	todos	S1: B8c necesita una sesión del operador, no credenciales de organización.
-PUT api/platform/helpdesk/settings	todos	S1: B8c solo prepara el cambio. El operador confirma con motivo, versión y segundo factor.
+GET api/platform/helpdesk/settings	mcp	Los topes de la instalación los consulta el operador con su sesión.
+GET api/platform/helpdesk/settings	whatsapp	Los topes de la instalación los consulta el operador con su sesión.
+PUT api/platform/helpdesk/settings	mcp	B8c: exige la conexión personal del operador y su segundo factor reciente.
+PUT api/platform/helpdesk/settings	whatsapp	B8c: el operador confirma en la web con motivo, versión y segundo factor.
 DELETE api/organization/helpdesk/requests/{id}	todos	S2: El borrado de la conversación cerrada exige revisar el pedido y su versión en pantalla.
 POST api/organization/helpdesk/requests/{id}/replies	todos	S2: Responder requiere una persona autorizada en el hilo. Una credencial MCP no es participante. B15 prepara la acción asistida.
 POST api/organization/helpdesk/requests/{id}/confirmation	todos	S2: Solo el autor puede confirmar su resolución. Una credencial MCP no es el autor. B15 prepara la acción asistida.

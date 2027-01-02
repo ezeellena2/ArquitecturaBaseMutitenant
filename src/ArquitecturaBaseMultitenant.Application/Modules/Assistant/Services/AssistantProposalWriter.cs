@@ -27,9 +27,9 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
     {
         if (accepted is not { Outcome: AssistantActionToolData.Accepted, ProposalId: { } id, Resolution: { } resolution })
             throw new InvalidOperationException("Only an accepted proposal is saved.");
-        if (await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ActionOnePerTurn;
+        if (await proposals.ExistsForMessageAsync(Access, turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ActionOnePerTurn;
         // Comparar después del lock conserva la clave de un intento que estaba en marcha.
-        foreach (var previous in await proposals.LockNewAsync(turn.ConversationId, [AssistantProposal.ActionKind], ct))
+        foreach (var previous in await proposals.LockNewAsync(Access, turn.ConversationId, [AssistantProposal.ActionKind], ct))
             if (previous.OwnerUserId == Owner && AssistantProposalCorrectionPolicy.Corrects(previous, resolution)) previous.Replace();
         var values = AssistantTurnJson.Serialize(new AssistantProposalValues(accepted.WrittenTarget, resolution.Values));
         var seal = new AssistantProposalSeal(turn.Id, resolution.Action.Key, resolution.TargetId, resolution.BaseVersion,
@@ -37,15 +37,19 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
             || resolution.Values.Count > AssistantActionLimits.MaxChatFields || resolution.Values.Any(value => value.Doubt is not null),
             resolution.References)
         { PreviousNumbers = resolution.PreviousNumbers };
-        proposals.Add(AssistantProposal.Create(id, turn.ConversationId, turn.AssistantMessageId, Owner, resolution.Action.Id,
-            resolution.Action.Version, values, resolution.TargetId, resolution.BaseVersion, Now, AssistantTurnJson.Serialize(seal)));
+        var sealedJson = AssistantTurnJson.Serialize(seal);
+        proposals.Add(Access == Domain.Users.Access.Platform
+            ? PlatformAssistantProposal.Create(id, turn.ConversationId, turn.AssistantMessageId, Owner, resolution.Action.Id,
+                resolution.Action.Version, values, resolution.TargetId, resolution.BaseVersion, Now, sealedJson)
+            : AssistantProposal.Create(id, turn.ConversationId, turn.AssistantMessageId, Owner, resolution.Action.Id,
+                resolution.Action.Version, values, resolution.TargetId, resolution.BaseVersion, Now, sealedJson));
         return Result.Success();
     }
 
     /// <summary>Una lectura posterior a la propuesta eleva únicamente la de este turno.</summary>
     internal async Task RequireScreenAsync(IAssistantTurn turn, CancellationToken ct)
     {
-        var rows = await proposals.LockNewAsync(turn.ConversationId, [AssistantProposal.ActionKind], ct);
+        var rows = await proposals.LockNewAsync(Access, turn.ConversationId, [AssistantProposal.ActionKind], ct);
         var row = rows.SingleOrDefault(item => item.MessageId == turn.AssistantMessageId && item.OwnerUserId == Owner);
         if (row?.SealedJson is not { } json) return;
         var seal = AssistantTurnJson.Restore<AssistantProposalSeal>(json);
@@ -84,7 +88,7 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
                 SpreadsheetMessageId = messageId == turn.UserMessageId ? null : messageId,
             };
         }
-        if (await proposals.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ActionOnePerTurn;
+        if (await proposals.ExistsForMessageAsync(Access, turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ActionOnePerTurn;
         var kind = accepted.Kind switch
         {
             StructuredAuthoringKind.Form => AssistantProposal.FormKind,
@@ -94,7 +98,7 @@ internal sealed class AssistantProposalWriter(IAssistantProposalRepository propo
         };
         var correction = accepted.Kind == StructuredAuthoringKind.Form && await turns.GetWorkAsync(turn.Id, false, ct) is
         { AuthoringHandoffKind: AssistantHomeAuthoringKind.Continue, AuthoringHandoffProposalId: { } corrected } ? corrected : (Guid?)null;
-        var previous = await proposals.LockNewAsync(turn.ConversationId, AssistantProposal.ReplacementKinds(kind), ct);
+        var previous = await proposals.LockNewAsync(Access, turn.ConversationId, AssistantProposal.ReplacementKinds(kind), ct);
         // El recibo de Forms ya aplicado no se reemplaza. Los locks de las propuestas y el recibo se consultan en la misma unidad.
         var outcomes = await authoring.GetOutcomesAsync([.. previous.Select(row => row.Id)], ct);
         if (outcomes.IsFailure) return outcomes.Error;

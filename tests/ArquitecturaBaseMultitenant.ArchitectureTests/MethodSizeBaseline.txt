@@ -52,7 +52,7 @@ src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/Assistant
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantReportBuilder.cs | AssistantReportBuilder.BuildSchema() | - | 73
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantSettingsWriter.cs | AssistantSettingsWriter.UpdateOrganizationAsync(UpdateOrganizationAssistantSettingsRequest, CancellationToken) | 29 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnService.cs | AssistantTurnService.ClaimAsync(Guid, Guid, CancellationToken) | 41 | 83
-src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 31 | -
+src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Services/AssistantTurnWriter.Claim.cs | AssistantTurnWriter.ClaimAsync(Guid, Guid, CancellationToken) | 30 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Configuration/FormsOptions.cs | FormsOptions.IsValid(FormsOptions) | 26 | -
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/FormsModule.cs | FormsModule.AddFormsModule(IServiceCollection) | - | 184
 src/ArquitecturaBaseMultitenant.Application/Modules/Forms/Services/FormCatalogActionSource.cs | FormCatalogActionSource.PrepareSaveAsync(AssistantActionResolution, uint?, bool, CancellationToken) | 32 | -
@@ -104,7 +104,7 @@ src/ArquitecturaBaseMultitenant.Domain/Forms/FormRecordCondition.cs | FormRecord
 src/ArquitecturaBaseMultitenant.Domain/Settings/PlatformSettings.cs | PlatformSettings.UpdateRules(int?, int?, int?, string?, string?, string?, int?) | 26 | -
 src/ArquitecturaBaseMultitenant.Domain/ValueObjects/Email.cs | Email.HasValidFormat(string, int) | 26 | -
 src/ArquitecturaBaseMultitenant.Domain/WhatsApp/WhatsAppFlowSession.cs | WhatsAppFlowSession.CreateCore(WhatsAppInbox, Guid, Guid?, Guid?, Guid?, Guid, int, Guid, string, string, string, DateTime, DateTime, string?, string?) | - | 62
-src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 92
+src/ArquitecturaBaseMultitenant.Infrastructure/DependencyInjection.cs | DependencyInjection.AddInfrastructure(IServiceCollection, IConfiguration, IHostEnvironment) | - | 91
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/IdentityRegistration.cs | IdentityRegistration.AddIdentityServices(IServiceCollection, IConfiguration, IHostEnvironment, bool?) | - | 71
 src/ArquitecturaBaseMultitenant.Infrastructure/Identity/OpenIddict/OpenIddictRegistration.cs | OpenIddictRegistration.AddOpenIddictServer(IServiceCollection, IConfiguration, IHostEnvironment) | - | 69
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/AssistantModule.cs | AssistantModule.AddAssistantModule(IServiceCollection) | - | 69

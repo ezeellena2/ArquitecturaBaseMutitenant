@@ -4,7 +4,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Messaging/OutboxDispatchStore.cs 
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantAgentRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantAudioRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantBudgetAlertRepository.cs | 1
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantProposalRepository.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantProposalRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Assistant/Persistence/Repositories/AssistantTurnRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Repositories/FormActionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Repositories/FormDefinitionRepository.cs | 1

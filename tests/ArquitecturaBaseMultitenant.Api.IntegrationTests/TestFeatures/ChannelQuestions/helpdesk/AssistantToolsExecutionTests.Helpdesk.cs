@@ -109,13 +109,27 @@ public sealed partial class AssistantToolsExecutionTests
         var counts = await AskHelpdeskAsync(catalog, summary, new { organizationId });
         Assert.Equal(1, counts.GetProperty("totalCount").GetInt32());
         Assert.DoesNotContain(title, counts.ToString());
-        Assert.Null(catalog.Find("platform_helpdesk_settings"));
+        // Atender la bandeja no alcanza para conocer los topes: piden administrar la configuración y se mira en cada consulta.
+        const string settings = "platform_helpdesk_settings";
+        var limits = catalog.Find(settings)!;
+        await AssertSettingsDeniedAsync();
+        await PlatformOperators.GrantAsync(factory.Services, user.UserId, [PlatformPermissions.Assistant.Use, PlatformPermissions.Settings.Manage], ct);
+        Assert.Contains(await catalog.ListAsync(ct), tool => tool.Key == settings);
+        Assert.Equal(JsonValueKind.Object, (await AskHelpdeskAsync(catalog, settings, new { })).ValueKind);
         await PlatformOperators.GrantAsync(factory.Services, user.UserId, [PlatformPermissions.Assistant.Use], ct);
+        await AssertSettingsDeniedAsync();
         foreach (var key in new[] { inbox, summary })
         {
             var tool = catalog.Find(key)!;
             Assert.False(await tool.IsAvailableAsync(ct));
             Assert.True((await tool.ExecuteAsync(Args(new { organizationId }), ct)).IsFailure);
+        }
+
+        async Task AssertSettingsDeniedAsync()
+        {
+            Assert.DoesNotContain(await catalog.ListAsync(ct), tool => tool.Key == settings);
+            Assert.False(await limits.IsAvailableAsync(ct));
+            Assert.True((await limits.ExecuteAsync(Args(new { }), ct)).IsFailure);
         }
     }
 

@@ -10,6 +10,9 @@ public static class TenantErrors
 {
     public const string NotFoundCode = "Tenancy.Tenant.NotFound";
     public static readonly Error NotFound = Error.NotFound(NotFoundCode, "The organization was not found.");
+    public const string AmbiguousCode = "Tenancy.Tenant.Ambiguous";
+    /// <summary>Un nombre escrito coincide con varias: no se elige ninguna.</summary>
+    public static readonly Error Ambiguous = Error.Validation(AmbiguousCode, "That name matches more than one organization.");
     public const string SuspendedCode = "Tenancy.Tenant.Suspended";
     public const string PendingApprovalCode = "Tenancy.Tenant.PendingApproval";
     public const string ProvisioningCode = "Tenancy.Tenant.Provisioning";

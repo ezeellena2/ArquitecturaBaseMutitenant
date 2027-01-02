@@ -1,11 +1,11 @@
 using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Common.Formatting;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Resources;
+using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -13,9 +13,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>
 /// La planilla de la descarga de un reporte (ADR 0074, pilar 2), como el Excel de la E15: los encabezados en la cultura de quien
 /// descarga, el <c>.xlsx</c> con celdas tipadas y el <c>.csv</c> con los valores formateados por <see cref="DisplayFormatter"/>,
-/// las fechas en la zona de la organización y el nombre <c>&lt;dataset&gt;-&lt;fecha&gt;</c>.
+/// las fechas en la zona del reporte y el nombre <c>&lt;dataset&gt;-&lt;fecha&gt;</c>.
 /// </summary>
-internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sheets, DisplayFormatter formatter, ITenantSettingsReader settings,
+internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sheets, DisplayFormatter formatter, ReportTimeZoneResolver timeZones,
     ITimeZoneService zones, TimeProvider clock)
 {
     internal const string XlsxMediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -26,7 +26,7 @@ internal sealed class AssistantReportSheetBuilder(IAssistantReportSpreadsheet sh
     internal async Task<AssistantFileResponse> BuildAsync(ReportDatasetDefinition definition, ReportResult report, AssistantReportExportFormat format,
         CancellationToken ct)
     {
-        var timeZoneId = (await settings.FindCurrentAsync(ct))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
+        var timeZoneId = await timeZones.ResolveAsync(ct);
         var headers = report.Columns.Select(column => column.Label ?? ReportTexts.Column(definition, column.Key, CultureInfo.CurrentUICulture)).ToArray();
         // Un enum, con su texto en la cultura de quien descarga («Clientes», no «Customers»).
         var rows = report.Rows.Select(row => row.Select((value, index) =>

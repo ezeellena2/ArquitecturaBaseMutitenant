@@ -391,12 +391,12 @@ public sealed class AssistantAccessPolicyTests
                 Assert.Equal(UserId, arguments[0]);
                 Assert.Equal(conversation, arguments[2]);
                 Assert.Equal<Guid>([old, previous], Assert.IsAssignableFrom<IReadOnlyList<Guid>>(arguments[3]));
-                return Task.FromResult<IReadOnlyList<AssistantProposal>>([current, olderProposal]);
+                return Task.FromResult<IReadOnlyList<AssistantProposalBase>>([current, olderProposal]);
             },
             ["FindAsync"] = arguments =>
             {
                 Assert.Equal(current.Id, arguments[2]);
-                return Task.FromResult<AssistantProposal?>(current);
+                return Task.FromResult<AssistantProposalBase?>(current);
             },
         });
         var visible = true;
@@ -495,7 +495,7 @@ public sealed class AssistantAccessPolicyTests
         var repo = Stub.Of<IAssistantProposalRepository>(new()
         {
             ["ExistsForMessageAsync"] = _ => Task.FromResult(false),
-            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposal>>([previous]),
+            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposalBase>>([previous]),
         });
         var forms = Stub.Of<IStructuredAuthoring>(new()
         {
@@ -558,7 +558,7 @@ public sealed class AssistantAccessPolicyTests
         };
         var proposal = AssistantProposal.CreateAuthoring(Guid.NewGuid(), conversationId, previous, UserId, AssistantProposal.CatalogImportKind,
             AssistantTurnJson.Serialize(draft), now);
-        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["FindAsync"] = _ => Task.FromResult<AssistantProposal?>(proposal) });
+        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["FindAsync"] = _ => Task.FromResult<AssistantProposalBase?>(proposal) });
         var files = Stub.Of<IAssistantAttachmentRepository>(new()
         {
             ["GetAsync"] = args =>

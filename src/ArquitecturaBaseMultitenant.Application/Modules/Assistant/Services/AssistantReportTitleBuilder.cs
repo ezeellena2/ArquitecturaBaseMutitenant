@@ -15,13 +15,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 public sealed class AssistantReportTitleBuilder(ReportQueryPolicy datasets)
 {
     /// <summary>Lo que el mensaje dice de su reporte: id, dataset, versión y nombre.</summary>
-    public AssistantMessageReportResponse Summary(AssistantReport report, CultureInfo culture)
+    public AssistantMessageReportResponse Summary(AssistantReportBase report, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(report);
         return new(report.Id, report.Dataset, report.DatasetVersion,
             datasets.Find(report.Dataset, report.DatasetVersion) is { } definition ? Title(definition, report, culture) : null);
     }
 
-    internal static string Title(ReportDatasetDefinition definition, AssistantReport report, CultureInfo culture) => ReportTexts.Title(definition,
+    internal static string Title(ReportDatasetDefinition definition, AssistantReportBase report, CultureInfo culture) => ReportTexts.Title(definition,
         [.. AssistantReportBuilder.Restore(report).GroupBy.Select(group => group.Dimension)], culture);
 }

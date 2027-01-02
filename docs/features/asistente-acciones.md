@@ -1,6 +1,6 @@
 # Lecturas y acciones
 
-**Revisado:** 2027-01-01
+**Revisado:** 2027-01-02
 
 Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar que confirma una persona, y la autoría y el audio en el Inicio. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
@@ -18,7 +18,7 @@ Lo que el chat del Inicio puede leer, las propuestas de crear, editar y eliminar
 
 ## Acciones: crear, editar y eliminar
 
-**La regla** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): la IA prepara, la persona confirma en la pantalla de siempre y guarda por la ruta de siempre. El asistente no tiene un camino propio para escribir. Las propuestas existen solo en el acceso Empresa.
+**La regla** ([ADR 0068](../decisions/0068-acciones-del-asistente.md)): la IA prepara, la persona confirma en la pantalla de siempre y guarda por la ruta de siempre. El asistente no tiene un camino propio para escribir. Las propuestas existen en Empresa y, desde E4, en [Plataforma](#cambios-preparados-en-plataforma). Una persona en su espacio no las tiene.
 
 **Cómo se confirmará una acción cuando el chat las ofrezca (hoy no ofrece ninguna):**
 
@@ -47,6 +47,35 @@ flowchart TD
 - **Comprobante.** Cada acción con botón deja un vínculo durable en la transacción que guarda, también al editar. Se mira antes que la versión, así que repetir el intento no vuelve a escribir. Una reserva sin comprobante más vieja que `Idempotency:StaleReservationMinutes` quedó de una copia que se cortó, y el reintento la retoma. Si las dos llegan a guardar, queda un solo cambio y las dos responden que está hecho. Si la base deshizo el guardado, la clave se suelta y sirve otra vez en el canal y en la pantalla.
 - **Confirmar desde un canal vinculado.** `ILinkedPersonActions` recibe solo el id de la propuesta y corre dentro de `ILinkedAccountScope`. Usa la misma clave de `attempts` que la pantalla y devuelve `Saved`, `AlreadyDone` o `NeedsScreen`. La pantalla reconoce lo guardado desde ahí: la propuesta se lee aplicada y `attempts` responde `AlreadyApplied`. El canal comprueba por su cuenta el vínculo y el chat. Hoy ningún canal lo llama: el botón de WhatsApp llega con H4.
 - **Al proveedor** van lo que dijo la persona, los tipos de acción, los campos y los nombres de las definiciones, nunca registros ni personas. Para sumar acciones: [agregar una acción](../guides/agregar-una-accion-al-asistente.md).
+
+## Cambios preparados en Plataforma
+
+El Asistente le prepara un cambio a un operador y **nunca lo guarda**. Abre la pantalla de siempre con el destino a la vista y el motivo vacío. Guarda la ruta de esa pantalla, con el motivo que escribe el operador y su [segundo factor reciente](plataforma-segundo-factor.md) en cada cambio.
+
+- **Sin camino para guardar.** Cada fuente implementa `IPlatformAssistantActionSource`, que a propósito no sabe armar el pedido que se guarda. Ningún canal puede escribir por ella. `AssistantActionDeclarationTests` exige además que confirme en la pantalla, que salga solo por el Asistente de la web y que no declare el motivo como campo.
+- **Permiso individual.** Se mira al ofrecer, al preparar, al abrir y al guardar. Ver las organizaciones viene incluido en `platform.tenants.manage`.
+- **El destino** sale del servidor. Si varias organizaciones se parecen, el modelo pregunta cuál (`Tenancy.Tenant.Ambiguous`). La búsqueda compara nombre y subdominio, nunca al Dueño. Preparar no entra a la organización ni deja registro.
+- **Dos operadores a la vez.** La propuesta de cada uno es suya y para el otro no existe. Guardado el cambio, la otra queda «ya no disponible» y su versión da 409.
+- **Límite conocido de `applied`.** Comprueba que el cambio esté hecho, no quién lo hizo. Si otro operador ya lo guardó, un `POST …/applied` a mano marca como aplicada la propia. Las pantallas no lo mandan sin un guardado suyo. Afecta solo a la etiqueta de la tarjeta: no escribe nada y el registro de seguridad conserva a quien guardó. Empresa tiene el mismo límite, salvo en los datos de una persona. Cerrarlo pide que cada fuente acredite al autor bajo bloqueo (`IAssistantActionWriteGuard`), también cuando el destino ya no se resuelve.
+- **Dónde vive:** `platform.PlatformAssistantProposals`, `platform.PlatformAssistantReports` y `OfferedActions` en `platform.PlatformAssistantTurns`. No llevan organización y se borran con la conversación del operador. Las rutas `GET proposals/{id}`, `POST …/attempts`, `POST …/applied`, `GET reports/{id}` y `POST …/export` son las mismas de Empresa, bajo `/api/platform/assistant`.
+- **Hoy no se ofrece ninguna:** siguen sin calificar, como las demás.
+
+### Matriz de Plataforma
+
+| Operación | En el Asistente | Motivo |
+|---|---|---|
+| Aprobar, rechazar, suspender, reactivar y cerrar una organización | prepara: `tenants.approve@1`, `tenants.reject@1`, `tenants.suspend@1`, `tenants.reactivate@1` y `tenants.close@1` | la ficha ya tiene su confirmación, con motivo y versión |
+| Cambiar los topes de Soporte | prepara: `helpdesk.settings.edit@1` | la pantalla revisa el antes y el después |
+| Contar organizaciones | reporte `organizations@1` | solo cantidades, sin nombres |
+| Consultar los topes de Soporte | consulta `platform_helpdesk_settings@1` | sin los presupuestos de la clasificación |
+| Operadores y sus permisos, autenticadores, recuperaciones, claves, credenciales, documentos legales y baja de una cuenta | no | los excluye la [0068](../decisions/0068-acciones-del-asistente.md#enmiendas) |
+| Suspender o reactivar una cuenta y cerrar sus sesiones | no | la cuenta no lleva versión: la propuesta no puede asegurar que sigue como se mostró |
+| Dominios, página pública, módulos y política de IA de una organización | no | mirarlos o cambiarlos es de adentro de la organización y deja registro, o su ficha lo reserva a la pantalla |
+| Ofrecer un módulo y decidir un pedido de módulo | no | hay que revisar a la organización y lo que va a recibir quien lo pidió |
+| Reintentar un alta | no | no tiene una confirmación donde revisar la propuesta |
+| Crear una organización, configuración general, Formularios, plantillas, modelos y funcionamiento de la IA, y WhatsApp de la plataforma | todavía no | la 0068 las admite, pero su pantalla no tiene dibujado cómo se ve una propuesta |
+
+Las exclusiones por ruta, con su motivo, están en `CapabilityCoverage/platform.tsv`, `helpdesk.tsv` y `modules.tsv`. Las que todavía no tienen acción siguen en `pendientes.tsv`.
 
 ## Autoría y audio en Inicio
 
