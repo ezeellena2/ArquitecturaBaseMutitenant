@@ -7,7 +7,7 @@ internal sealed partial class AssistantContractContributor
 {
     private const string OperationsPath = "/api/platform/assistant/operations";
 
-    private const string OperationsDescription = "Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.";
+    private const string OperationsDescription = "Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que aún no se guardó la política operativa; una tarea sin excepción hereda el modelo general desde el inicio. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.";
 
     private static bool IsOperations(string path) => path == OperationsPath;
 

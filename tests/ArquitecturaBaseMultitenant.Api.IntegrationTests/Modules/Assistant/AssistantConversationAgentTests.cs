@@ -394,15 +394,9 @@ public sealed class AssistantConversationAgentTests
         var proposalUri = rulesUri + "/proposals";
         var request = new { text = "Pedí aprobación al recibir una respuesta." };
 
-        using var unavailable = await session.Client.PostAsJsonAsync(proposalUri, request, Ct);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, unavailable.StatusCode);
-        var problem = await unavailable.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        Assert.Equal(AssistantErrors.ChannelUnavailable.Code, problem.GetProperty("code").GetString());
-        Assert.Equal(0, probe.Calls);
-
+        // Sin modelo propio de WhatsApp ni un primer guardado de Funcionamiento: hereda el general.
         var host = session.Host.Services;
-        var model = await ScheduledModelAsync(host);
-        host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId = model;
+        Assert.True(string.IsNullOrEmpty(host.GetRequiredService<IOptions<AssistantOptions>>().Value.Channel.ProviderModelId));
         using var scope = host.CreateScope();
         var services = scope.ServiceProvider;
         var daily = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async ct =>

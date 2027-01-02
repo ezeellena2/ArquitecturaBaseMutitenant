@@ -208125,7 +208125,7 @@
         "tags": [
           "Assistant Platform management"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que aún no se guardó la política operativa; una tarea sin excepción hereda el modelo general desde el inicio. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
         "responses": {
           "200": {
             "description": "OK",
@@ -208450,7 +208450,7 @@
         "tags": [
           "Assistant Platform management"
         ],
-        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que rigen los valores de arranque y que una tarea sin modelo sigue apagada. Desde el primer PUT, null toma el modelo general. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
+        "description": "Asistente privado con consultas fijas, turnos durables por SSE, archivos privados y exportación. Identidad, acceso y organización se derivan del contexto firmado. JSON estricto; UTC con Z; versiones uint/xmin. Modelo por tarea, transcripción de audios, tiempos y subidas. Se lee de la base sin reiniciar; hasStoredPolicy=false indica que aún no se guardó la política operativa; una tarea sin excepción hereda el modelo general desde el inicio. evaluated*ModelId es el modelo que pasó los casos de evaluación de esa tarea; elegir otro se permite y la pantalla lo avisa. speechApiKey solo en replace: nunca sale en respuestas, auditoría ni logs. PUT exige motivo, versión y confirmación de identidad reciente.",
         "requestBody": {
           "content": {
             "application/json": {

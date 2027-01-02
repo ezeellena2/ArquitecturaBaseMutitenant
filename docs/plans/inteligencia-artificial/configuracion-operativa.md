@@ -10,7 +10,7 @@ Reutilizar `AssistantPlatformSettings`, su revisión, su repositorio y su audito
 
 La pestaña Funcionamiento conserva las pantallas de clave Anthropic, catálogo, cupos y presupuestos existentes. Agrupa modelos para preparar formularios/catálogos, atender WhatsApp y leer documentos; transcripción; y ajustes avanzados de tiempo y subidas. El diseño de escritorio y teléfono es propuesta para revisión, no aprobación visual implícita. Funcionamiento es la sexta sección de la configuración de Plataforma, entre «WhatsApp y retención» y «Catálogo».
 
-Instalar no cambia la conducta: sin un modelo de arranque, WhatsApp, documentos y armado siguen apagados hasta el primer guardado. Es la opción que evita gasto inesperado.
+Decisión del usuario: las tareas sin excepción heredan el modelo general de B2B o Plataforma incluso antes del primer guardado. La disponibilidad sigue sujeta a compatibilidad técnica, permisos, clave y presupuestos.
 
 ## Contrato y matriz
 
