@@ -91,7 +91,7 @@ internal sealed class AssistantOperationsWriter(IAssistantSettingsRepository rep
         changes.AddCount("assistant.uploadBodyTimeoutSeconds", previous.UploadBodyTimeoutSeconds, policy.UploadBodyTimeoutSeconds);
         changes.AddBoolean("assistant.operationModelsChanged", false, previous.AuthoringModelId != policy.AuthoringModelId
             || previous.ChannelModelId != policy.ChannelModelId || previous.DocumentModelId != policy.DocumentModelId || previous.SpeechModel != policy.SpeechModel);
-        // El primer guardado prende las tareas que venían sin modelo de arranque: queda dicho aunque los modelos no cambien.
+        // Se registra cuándo los ajustes operativos pasan del respaldo de arranque a la base.
         changes.AddBoolean("assistant.operationsInForce", previous.HasStoredPolicy, true);
         changes.AddBoolean("assistant.speechKeyChanged", false, keyChanged);
         return changes;

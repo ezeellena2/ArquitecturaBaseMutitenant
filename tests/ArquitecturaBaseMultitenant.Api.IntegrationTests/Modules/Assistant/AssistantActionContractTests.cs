@@ -61,7 +61,9 @@ public sealed partial class AssistantActionContractTests(ApiFactory factory)
         using var scope = (host ?? factory).Services.CreateScope();
         var sources = scope.ServiceProvider.GetServices<IAssistantActionSource>().ToArray();
         Assert.Equal(sources.SelectMany(source => source.Definitions).Select(action => action.Key).Order(StringComparer.Ordinal),
-            Scenarios.SelectMany(source => source.Actions).Concat(mcpOnly).Order(StringComparer.Ordinal));
+            Scenarios.SelectMany(source => source.Actions).Concat(mcpOnly)
+                // Los de Plataforma no tienen organización: los prueba PlatformProposalEndpointTests.
+                .Concat(PlatformActionStage.PlatformActions.Select(id => id + "@1")).Order(StringComparer.Ordinal));
         var published = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "contracts", AssistantActionContractWriter.FileName))
             .ReplaceLineEndings("\n");
         Assert.Equal(AssistantActionContractWriter.Render(sources), published);

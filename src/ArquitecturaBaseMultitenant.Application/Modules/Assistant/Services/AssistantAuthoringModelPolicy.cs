@@ -13,7 +13,7 @@ internal sealed class AssistantAuthoringModelPolicy(IOptions<AssistantOptions> o
     private async Task<AssistantOperationsResponse?> ReadCurrentAsync(CancellationToken ct) => await operations!.ReadAsync(ct);
 
     internal bool IsQualifiedTask(AssistantModelPriceResponse model, AssistantEffort effort, AssistantOperationsResponse? policy,
-        bool channel) => policy is not { HasStoredPolicy: true }
+        bool channel) => policy is null
             ? channel ? IsQualifiedForChannel(model, effort) : IsQualified(model, effort)
             : AssistantModelCompatibilityPolicy.Supports(model, effort)
                 && model.Technical is { MaxOutputTokens: >= AssistantTechnicalLimits.AuthoringMaxOutputTokens };

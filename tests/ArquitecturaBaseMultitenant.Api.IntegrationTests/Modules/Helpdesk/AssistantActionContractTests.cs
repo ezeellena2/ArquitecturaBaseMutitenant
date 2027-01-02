@@ -14,5 +14,7 @@ public sealed partial class AssistantActionContractTests
         HelpdeskActionScenarios.AssertOnlyMcp(installed.Services);
         keys.Add("helpdesk.create@1");
         keys.Add(HelpdeskCreate);
+        // Lo prueba HelpdeskSettingsProposalTests, con operadores.
+        keys.Add("helpdesk.settings.edit@1");
     }
 }

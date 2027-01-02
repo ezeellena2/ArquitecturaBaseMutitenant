@@ -114,7 +114,7 @@ internal sealed class AssistantReportBuilder(ReportQueryPolicy policy, Capabilit
             column.Label ?? ReportTexts.Column(definition, column.Key, culture)))];
 
     /// <summary>La consulta guardada de un reporte, tal como se aceptó.</summary>
-    internal static ReportQuery Restore(AssistantReport report) =>
+    internal static ReportQuery Restore(AssistantReportBase report) =>
         JsonSerializer.Deserialize<ReportQuery>(report.Query, QueryJson) ?? throw new InvalidOperationException("A saved report query is missing.");
 
     private static string Serialize(ReportQuery query) => JsonSerializer.Serialize(query, QueryJson);

@@ -32,7 +32,7 @@ internal sealed partial class AssistantTurnWriter
             messages = verified.Value;
         }
         var prompt = recover ? [] : BuildClaimPrompt(work, turn, messages, handoff);
-        IReadOnlyList<string> sealedKeys = recover || turn is not AssistantTurn local ? [] : local.ReadOfferedActions();
+        IReadOnlyList<string> sealedKeys = recover ? [] : turn.ReadOfferedActions();
         var authoring = handoff && !recover && homeAuthoring is not null && turn is AssistantTurn authoringTurn
             ? await homeAuthoring.ReadToolsAsync(authoringTurn, work, ct) : AssistantAuthoringTools.ReadSealed(sealedKeys);
         if (handoff && !recover && authoring.Count == 0) return AccessErrors.Wrong;

@@ -321,10 +321,10 @@ public sealed class AssistantAccessPolicyTests
 
     [Theory]
     [InlineData(false, true, true, true)]
-    [InlineData(false, false, true, false)]
+    [InlineData(false, false, true, true)]
     [InlineData(true, true, false, false)]
     [InlineData(true, false, true, true)]
-    public async Task Home_authoring_keeps_the_startup_choice_until_the_first_save_and_then_follows_the_model_in_force(
+    public async Task Home_authoring_uses_the_effective_model_even_before_the_first_save(
         bool stored, bool startup, bool resolves, bool offered)
     {
         var current = new AssistantOperationsResponse { HasStoredPolicy = stored };
@@ -342,7 +342,7 @@ public sealed class AssistantAccessPolicyTests
         var resolves = true;
         var policy = Home(() => current, () => resolves, startup: false);
         var actor = new ExecutionActor(UserId, Access.Business, TenantId, "es-AR", "America/Argentina/Buenos_Aires");
-        Assert.Empty(await policy.OfferAsync(actor, Ct));
+        Assert.Contains(AssistantAuthoringTools.ProposeForm, await policy.OfferAsync(actor, Ct));
 
         current = new() { HasStoredPolicy = true };
         Assert.Contains(AssistantAuthoringTools.ProposeForm, await policy.OfferAsync(actor, Ct));
@@ -391,12 +391,12 @@ public sealed class AssistantAccessPolicyTests
                 Assert.Equal(UserId, arguments[0]);
                 Assert.Equal(conversation, arguments[2]);
                 Assert.Equal<Guid>([old, previous], Assert.IsAssignableFrom<IReadOnlyList<Guid>>(arguments[3]));
-                return Task.FromResult<IReadOnlyList<AssistantProposal>>([current, olderProposal]);
+                return Task.FromResult<IReadOnlyList<AssistantProposalBase>>([current, olderProposal]);
             },
             ["FindAsync"] = arguments =>
             {
                 Assert.Equal(current.Id, arguments[2]);
-                return Task.FromResult<AssistantProposal?>(current);
+                return Task.FromResult<AssistantProposalBase?>(current);
             },
         });
         var visible = true;
@@ -495,7 +495,7 @@ public sealed class AssistantAccessPolicyTests
         var repo = Stub.Of<IAssistantProposalRepository>(new()
         {
             ["ExistsForMessageAsync"] = _ => Task.FromResult(false),
-            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposal>>([previous]),
+            ["LockNewAsync"] = _ => Task.FromResult<IReadOnlyList<AssistantProposalBase>>([previous]),
         });
         var forms = Stub.Of<IStructuredAuthoring>(new()
         {
@@ -558,7 +558,7 @@ public sealed class AssistantAccessPolicyTests
         };
         var proposal = AssistantProposal.CreateAuthoring(Guid.NewGuid(), conversationId, previous, UserId, AssistantProposal.CatalogImportKind,
             AssistantTurnJson.Serialize(draft), now);
-        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["FindAsync"] = _ => Task.FromResult<AssistantProposal?>(proposal) });
+        var repo = Stub.Of<IAssistantProposalRepository>(new() { ["FindAsync"] = _ => Task.FromResult<AssistantProposalBase?>(proposal) });
         var files = Stub.Of<IAssistantAttachmentRepository>(new()
         {
             ["GetAsync"] = args =>

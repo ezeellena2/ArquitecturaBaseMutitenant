@@ -18,6 +18,8 @@ internal sealed class AssistantModelContributor : IPersistenceModelContributor
         [typeof(PlatformAssistantMessage)] = Schemas.Platform,
         [typeof(PlatformAssistantAttachment)] = Schemas.Platform,
         [typeof(PlatformAssistantTurn)] = Schemas.Platform,
+        [typeof(PlatformAssistantProposal)] = Schemas.Platform,
+        [typeof(PlatformAssistantReport)] = Schemas.Platform,
         [typeof(PlatformAssistantUsageDaily)] = Schemas.Platform,
         [typeof(AssistantPlatformSettings)] = Schemas.Platform,
         [typeof(AssistantPlatformProviderIssue)] = Schemas.Platform,

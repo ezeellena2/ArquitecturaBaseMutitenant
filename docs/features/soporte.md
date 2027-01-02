@@ -20,7 +20,7 @@ El servidor vuelve a comprobar el acceso. El título y el texto de un pedido pri
 
 ## Configuración de Soporte
 
-Desde [Configuración de Soporte](../manual/plataforma/soporte-topes.mdx), el operador ajusta el tamaño y la duración del video y los permisos de carga por persona y hora. Los presupuestos diario y mensual de clasificación se guardan en la misma edición. Cada ajuste omitido conserva su valor. Un cambio simultáneo exige releer la configuración.
+Desde [Configuración de Soporte](../manual/plataforma/soporte-topes.mdx), el operador ajusta el tamaño y la duración del video y los permisos de carga por persona y hora. Los presupuestos diario y mensual de clasificación se guardan en la misma edición. Cada ajuste omitido conserva su valor. Un cambio simultáneo exige releer la configuración. El [Asistente de Plataforma](asistente-acciones.md#cambios-preparados-en-plataforma) puede preparar el cambio de un tope (`helpdesk.settings.edit@1`) y contestar los vigentes (`platform_helpdesk_settings@1`). No guarda: el operador revisa, escribe el motivo y confirma con su segundo factor.
 
 ## Clasificación con IA
 

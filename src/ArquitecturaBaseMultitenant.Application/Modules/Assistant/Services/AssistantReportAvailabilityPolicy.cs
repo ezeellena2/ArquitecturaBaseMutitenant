@@ -16,7 +16,7 @@ internal sealed class AssistantReportAvailabilityPolicy(ReportQueryPolicy datase
     /// Antes de correr: el dataset con esa versión ya no está, el módulo está apagado, quien pide ya no tiene su acceso o sus
     /// permisos, o una persona que proyectó al guardarse (o quien pide) se dio de baja.
     /// </summary>
-    internal async Task<(ReportDatasetDefinition? Definition, AssistantReportUnavailableReason? Reason)> CheckAsync(AssistantReport report,
+    internal async Task<(ReportDatasetDefinition? Definition, AssistantReportUnavailableReason? Reason)> CheckAsync(AssistantReportBase report,
         CancellationToken ct)
     {
         if (datasets.Find(report.Dataset, report.DatasetVersion) is not { } definition) return (null, AssistantReportUnavailableReason.Dataset);
@@ -38,7 +38,7 @@ internal sealed class AssistantReportAvailabilityPolicy(ReportQueryPolicy datase
     /// Después de correr: la corrida de ahora puede proyectar personas que el turno no vio (más allá de sus filas, o que aparecieron
     /// después). Si alguna se dio de baja, el reporte deja de estar disponible igual que con las guardadas.
     /// </summary>
-    internal async Task<bool> LostSubjectAsync(AssistantReport report, ReportResult result, CancellationToken ct)
+    internal async Task<bool> LostSubjectAsync(AssistantReportBase report, ReportResult result, CancellationToken ct)
     {
         var unseen = result.SubjectUserIds.Except(report.SubjectUserIds).ToArray();
         return unseen.Length > 0 && (await privacy.CheckAsync(report.OwnerUserId, unseen, ct)).IsFailure;

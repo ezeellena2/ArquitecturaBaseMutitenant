@@ -10,7 +10,7 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Modules.Assistant.Persisten
 /// <summary>
 /// La propuesta de cada mensaje con su estado guardado (ADR 0068 §8): una sola consulta para el historial (el lector de la
 /// conversación) y para el mensaje del SSE (el repositorio del turno), así los dos traen lo mismo con el mismo filtro. Lo
-/// demás («no disponible», «Sin confirmar») lo calcula el GET de la propuesta. Plataforma no tiene propuestas: no la llama.
+/// demás («no disponible», «Sin confirmar») lo calcula el GET de la propuesta.
 /// </summary>
 internal static class AssistantMessageProposalQuery
 {
@@ -31,6 +31,18 @@ internal static class AssistantMessageProposalQuery
             .Select(entry => entry.Key).ToArray();
         var complete = await CompleteTurnIdsAsync(db, tenantId, conversationId, awaiting, ct);
         return projected.ToDictionary(entry => entry.Key, entry => Present(entry.Value, visibility, complete.GetValueOrDefault(entry.Key), authoring));
+    }
+
+    /// <summary>Las de un operador, siempre acciones: no hay borradores que mirar.</summary>
+    internal static async Task<IReadOnlyDictionary<Guid, AssistantMessageProposalResponse>> ListPlatformAsync(ApplicationDbContext db,
+        Guid conversationId, Guid[] messageIds, CancellationToken ct)
+    {
+        if (messageIds.Length == 0) return new Dictionary<Guid, AssistantMessageProposalResponse>();
+        var rows = await db.Set<PlatformAssistantProposal>().AsNoTracking()
+            .Where(row => row.ConversationId == conversationId && messageIds.Contains(row.MessageId))
+            .Select(row => new { row.MessageId, row.Id, row.Kind, row.ActionId, row.ActionVersion, row.State }).ToArrayAsync(ct);
+        return rows.ToDictionary(row => row.MessageId, row => AssistantMessageProposalResponse.From(
+            row.Id, row.Kind, row.ActionId, row.ActionVersion, null, row.State));
     }
 
     private static async Task<Dictionary<Guid, Guid>> CompleteTurnIdsAsync(ApplicationDbContext db, Guid tenantId,

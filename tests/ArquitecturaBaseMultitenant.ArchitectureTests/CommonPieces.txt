@@ -27,7 +27,7 @@ hacer | usuarios | sí | OrganizationUserActionSource, RoleActionSource
 hacer | empresas | pendiente | Pedir «creá la empresa Delta Sur» y revisar el formulario ya completo: KAN-334
 hacer | pagina-publica | pendiente | Pedir un cambio en la descripción de la página y confirmarlo en su pantalla: KAN-334
 hacer | personal | no | Solo se vincula o se suelta un chat propio, y vincularlo pide un código que llega al teléfono de la persona
-hacer | plataforma | pendiente | Pedir «aprobá Gamma» y que se abra el diálogo ya completo: docs/plans/inteligencia-artificial/etapas/ia-base-comun/plan.md, P2
+hacer | plataforma | sí | PlatformTenantActionSource
 hacer | WhatsApp | sí | WhatsAppAgentActionSource, WhatsAppAttentionActionSource, WhatsAppUnansweredTopicActionSource
 hacer | Assistant | no | Ejecuta lo que declaran las demás: que la IA cambie sus propios límites no corresponde
 hacer | Forms | sí | FormDefinitionActionSource, FormFolderActionSource, FormCatalogActionSource, FormRecordActionSource
@@ -42,7 +42,7 @@ reportes | usuarios | sí | MemberDatasetSource
 reportes | empresas | no | La empresa sirve para agrupar otros datos y ya es una columna de los reportes de personas y de respuestas
 reportes | pagina-publica | no | Hay una sola página por organización y no se guardan visitas: no hay datos para contar
 reportes | personal | no | Una persona tiene pocos chats y los ve enteros en Mensajes
-reportes | plataforma | sí | AuditEntryDatasetSource
+reportes | plataforma | sí | AuditEntryDatasetSource, PlatformOrganizationDatasetSource
 reportes | WhatsApp | sí | WhatsAppChatDatasetSource
 reportes | Assistant | no | Su consumo ya viene sumado por mes en su pantalla de uso: otro reporte repetiría lo mismo
 reportes | Forms | sí | FormSubmissionDatasetSource, FormCatalogDatasetSource

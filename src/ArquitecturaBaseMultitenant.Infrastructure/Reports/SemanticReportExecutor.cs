@@ -1,6 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Time;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.ReferenceData;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Services.Capabilities;
@@ -15,11 +14,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Reports;
 /// El único motor de reportes (ADR 0074, pilar 2; ADR 0053): valida la consulta con <see cref="ReportQueryPolicy"/>, comprueba
 /// que la empresa que nombra un filtro sea de la organización, y arma filtro, agrupación, métricas, orden y tope sobre la consulta
 /// base del dataset con árboles de expresión que EF traduce, nunca con SQL en texto. Las fechas se filtran y agrupan por día,
-/// semana (desde el lunes) o mes en la zona de la organización, como el tablero de la E15. Corre dentro del alcance de solo
+/// semana (desde el lunes) o mes en la zona de la organización, como el tablero de la E15, o en la del operador en Plataforma. Corre dentro del alcance de solo
 /// lectura de quien lo llama, con su <c>statement_timeout</c>.
 /// </summary>
 internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, IEnumerable<IReportDatasetQuery> queries,
-    ApplicationDbContext context, ITenantSettingsReader settings, ITimeZoneService zones, ICurrencyCatalog currencies) : IReportExecutor
+    ApplicationDbContext context, ReportTimeZoneResolver timeZones, ITimeZoneService zones, ICurrencyCatalog currencies) : IReportExecutor
 {
     public async Task<Result<ReportResult>> RunAsync(ReportQuery query, ReportRun run, CancellationToken cancellationToken)
     {
@@ -37,7 +36,7 @@ internal sealed partial class SemanticReportExecutor(ReportQueryPolicy policy, I
         if (checkedQuery.IsFailure) return checkedQuery.Error;
         if (!await CompaniesAreOwnAsync(definition, query, run, cancellationToken)) return CompanyErrors.NotFound;
 
-        var timeZoneId = (await settings.FindCurrentAsync(cancellationToken))?.DefaultTimeZoneId ?? TimeZoneInfo.Utc.Id;
+        var timeZoneId = await timeZones.ResolveAsync(cancellationToken);
         var hasMoney = checkedQuery.Value.Metrics.Any(metric => metric.Money is not null
             && query.Metrics.Any(selection => selection.Key == metric.Key));
         var minorUnits = hasMoney

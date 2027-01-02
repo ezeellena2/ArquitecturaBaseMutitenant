@@ -52,10 +52,14 @@ internal sealed class AssistantToolResultWriter(AssistantProposalWriter proposal
 
     private async Task<Result> SaveReportAsync(IAssistantTurn turn, AssistantReportDraft draft, CancellationToken ct)
     {
-        if (await reports.ExistsForMessageAsync(turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ReportOnePerTurn;
-        reports.Add(AssistantReport.Create(draft.Id, turn.ConversationId, turn.AssistantMessageId,
-            user.UserId ?? throw new InvalidOperationException("A session is required."), draft.Dataset, draft.Version, draft.Query,
-            [.. draft.SubjectUserIds], clock.GetUtcNow().UtcDateTime));
+        if (user is not { UserId: { } owner, Access: { } access }) throw new InvalidOperationException("A session is required.");
+        if (await reports.ExistsForMessageAsync(access, turn.ConversationId, turn.AssistantMessageId, ct)) return AssistantErrors.ReportOnePerTurn;
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        reports.Add(access == Domain.Users.Access.Platform
+            ? PlatformAssistantReport.Create(draft.Id, turn.ConversationId, turn.AssistantMessageId, owner, draft.Dataset, draft.Version,
+                draft.Query, [.. draft.SubjectUserIds], nowUtc)
+            : AssistantReport.Create(draft.Id, turn.ConversationId, turn.AssistantMessageId, owner, draft.Dataset, draft.Version,
+                draft.Query, [.. draft.SubjectUserIds], nowUtc));
         return Result.Success();
     }
 }
