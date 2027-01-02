@@ -184,7 +184,7 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
             if (scope is null && reserved is not null) binding.Request = null;
         }
         if (await AuthorizeAsync(input, prepared.Value.CompanyId, ct) is { } revoked) return revoked;
-        return new AssistantActionSaved(result.Value.Value, AlreadySaved: false);
+        return new AssistantActionSaved(result.Value.Value, AlreadySaved: false) { Path = result.Value.Path };
     }
 
     private async Task<Result<AssistantActionSaved>?> RecoverAsync(Input input, IdempotentRequest request, CancellationToken ct)

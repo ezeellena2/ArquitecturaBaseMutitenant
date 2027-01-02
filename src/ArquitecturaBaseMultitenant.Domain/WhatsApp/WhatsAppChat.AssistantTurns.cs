@@ -23,6 +23,9 @@ public sealed partial class WhatsAppChat
 
     public DateTime? NextAttemptAtUtc { get; private set; }
 
+    /// <summary>Hay una ráfaga que el turno todavía tiene que atender.</summary>
+    public bool HasAssistantBurstDue => AssistantBurstMessageId is not null && NextAttemptAtUtc is not null;
+
     /// <summary>La reserva para el turno que la procesa: no vuelve a vencer hasta <paramref name="untilUtc"/>.</summary>
     public void ClaimAssistantBurst(DateTime untilUtc)
     {

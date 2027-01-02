@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** en curso · 02/01/2027 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú, W1 y H1 integrados. H2 y H3 integrados. W2 a W6 y F6 con el código listo. Siguen H4 y la corrida paga de H5.
+**Estado:** en curso · 02/01/2027 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú, W1 y H1 integrados. H2 y H3 integrados. W2 a W6 y F6 integrados. H4 con el código listo, aplicada primero a `helpdesk.create@2`. Sigue la corrida paga de H5.
 
 **Responsables:** IA lleva H1 y el catálogo de acciones. Traspaso lleva W2 y la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
 
@@ -94,7 +94,7 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 | H1 · La propuesta (R) | Hecha | [AssistantActionCatalogTests](spec-parte-tareas.md#e3) |
 | H2 · Guardar del lado del servidor (R) | Código listo, falta revisión | [ActionSaveInvokerTests](spec-parte-tareas.md#e3) |
 | H3 · Las que faltan | Código listo, falta revisión | [Auditoría equivalente](spec-parte-tareas.md#e3) |
-| H4 · El botón en WhatsApp (R) | Pendiente | [WhatsAppActionButtonTests](spec-parte-tareas.md#e3) |
+| H4 · El botón en WhatsApp (R) | Código listo, falta revisión | [WhatsAppActionButtonTests](spec-parte-tareas.md#e3) |
 | H5 · La calificación | Motor, casos y comando listos con el modelo simulado. Falta la corrida paga | [Calificación simulada](spec-parte-tareas.md#e3) |
 
 [Medición por paso y examen H5](spec-parte-casos.md#medición-por-paso-y-examen-h5).
@@ -194,7 +194,7 @@ El cierre de cada entrega actualiza las fichas [Asistente](../../../../features/
 
 H1 mantiene los campos de la propuesta y suma `fieldName` para el nombre del campo y `before` para el texto anterior que autoriza la fuente. Se conserva cada operación de un mismo campo. Un valor anterior desconocido queda ausente. `confirmIn` solo puede subir de chat a pantalla. Las propuestas anteriores sin sello se revisan en pantalla.
 
-H2 suma `channel` y `channelText` a la auditoría, con su filtro. `ILinkedPersonActions` confirma una propuesta desde un canal vinculado y `IAssistantActionSaveInvoker` la guarda con la clave de `attempts`. H4 lo llama desde su consumidor, después de comprobar el vínculo y el chat. `users.invitation.resend@1` y `users.status.edit@1` no salen por MCP: la primera necesita quién firma la invitación y la segunda se confirma en pantalla.
+H2 suma `channel` y `channelText` a la auditoría, con su filtro. `ILinkedPersonActions` confirma una propuesta desde un canal vinculado y `IAssistantActionSaveInvoker` la guarda con la clave de `attempts`. H4 lo llama desde `WhatsAppPersonActionService`, después de comprobar el vínculo y el chat. El enlace de la tarjeta abre la conversación, donde está la misma propuesta con todas sus salidas. Si algo cambió, no se arma otra propuesta sola: se pregunta, y contestar que sí la prepara de nuevo. `Assistant:Channel:PersonActionsEnabled` se prende un despliegue después y aparte de las preguntas. `users.invitation.resend@1` y `users.status.edit@1` no salen por MCP: la primera necesita quién firma la invitación y la segunda se confirma en pantalla.
 
 ## Decidido
 

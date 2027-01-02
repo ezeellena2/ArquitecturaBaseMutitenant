@@ -119,6 +119,16 @@ internal sealed class AssistantTurnSignalIssuer(IMessageQueue messageQueue, IOpt
         await channel.AnswerReadyAsync(new(tenant, owner, question.Origin, question.Origin.MessageId, question.ConversationId, turn.Id), ct);
     }
 
+    /// <summary>Antes de borrar una conversación, avisa al canal si en ese momento se contestaba una pregunta suya.</summary>
+    internal async Task AnnounceRemovalAsync(AssistantConversation conversation, CancellationToken ct)
+    {
+        if (channels?.SingleOrDefault() is not { } channel
+            || await turns.FindActiveAsync(conversation.OwnerUserId, conversation.Access, conversation.Id, ct) is not { } active
+            || await turns.FindChannelQuestionAsync(conversation.OwnerUserId, active, ct) is not { } question) return;
+        await channel.QuestionRemovedAsync(new(conversation.TenantId, conversation.OwnerUserId, question.Origin, question.Origin.MessageId,
+            conversation.Id, active), ct);
+    }
+
     internal async Task ScheduleChannelExpiryAsync(Guid turnId, CancellationToken ct)
     {
         var timeout = operations is null ? options.Value.TurnTimeout

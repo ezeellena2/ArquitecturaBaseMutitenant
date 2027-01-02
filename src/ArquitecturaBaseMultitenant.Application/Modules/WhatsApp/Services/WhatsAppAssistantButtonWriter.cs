@@ -6,8 +6,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
 /// <summary>Enruta por la acción bloqueada para el chat actual, sin aceptar destinos ni permisos del proveedor.</summary>
 internal sealed class WhatsAppAssistantButtonWriter(IWhatsAppAssistantActionRepository actions, WhatsAppResponseMenuWriter menus,
-    WhatsAppModulePolicy modules, WhatsAppAuthoringButtonWriter authoring)
+    WhatsAppModulePolicy modules, WhatsAppAuthoringButtonWriter authoring, WhatsAppPersonActionWriter people)
 {
+    /// <summary>El botón que confirma lo que preparó el Asistente de un empleado, también si a Internos lo atienden personas.</summary>
+    internal Task<bool> TryPersonAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage tap, WhatsAppAuthoringButtonContext button,
+        DateTime nowUtc, CancellationToken ct) => people.TrySealAsync(organizationId, chat, tap, button.ReplyId, nowUtc, ct);
+
     /// <summary>La opción que ofreció el Asistente de la persona sigue como un mensaje suyo, también si a Internos lo atienden personas.</summary>
     internal async Task<bool> IsPersonChoiceAsync(WhatsAppChat chat, WhatsAppAuthoringButtonContext button, CancellationToken ct) =>
         chat.Inbox == WhatsAppInbox.Internal

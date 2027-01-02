@@ -10,9 +10,11 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -28,7 +30,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 public sealed partial class WhatsAppPersonQuestionTests
 {
     /// <summary>La cola entrega por sus consumidores reales, en orden, cuando la prueba lo pide.</summary>
-    private sealed class Scene : IAsyncDisposable
+    internal sealed class Scene : IAsyncDisposable
     {
         internal required WhatsAppEmployeeJourney Journey { get; init; }
         internal required WebApplicationFactory<Program> Host { get; init; }
@@ -37,7 +39,7 @@ public sealed partial class WhatsAppPersonQuestionTests
         internal Cloud Meta { get; } = new();
         internal SignalQueue Queue => SignalQueue.Of(Host);
 
-        internal static async Task<Scene> StartAsync(ApiFactory factory)
+        internal static async Task<Scene> StartAsync(ApiFactory factory, Action<IWebHostBuilder>? configure = null)
         {
             var (model, intent, meta) = (new AssistantTurnTestProvider(), new Classifier(), new Cloud());
             model.Release();
@@ -46,7 +48,8 @@ public sealed partial class WhatsAppPersonQuestionTests
                 builder.UseSetting("Assistant:Platform:ApiKey", "isolated-turn-provider-key");
                 builder.UseSetting("Assistant:TurnWorkerEnabled", "true");
                 SignalQueue.Install(builder, TimeSpan.FromSeconds(1), typeof(AskWhatsAppPersonQuestion), typeof(DeliverWhatsAppPersonAnswer),
-                    typeof(ResumeWhatsAppPersonQuestion), typeof(ExecuteAssistantTurn));
+                    typeof(ResumeWhatsAppPersonQuestion), typeof(ExecuteAssistantTurn), typeof(SaveWhatsAppAssistantAction));
+                configure?.Invoke(builder);
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<IChatClientFactory>();
@@ -95,6 +98,36 @@ public sealed partial class WhatsAppPersonQuestionTests
             db.Add(message);
             chat.RecordInbound(nowUtc, null);
         });
+
+        /// <summary>Entra un audio que todavía no se pasó a texto.</summary>
+        internal async Task<Guid> AddAudioAsync(Employee employee)
+        {
+            Guid id = default;
+            await Journey.InTenantAsync(async db =>
+            {
+                var chat = await db.Set<WhatsAppChat>().SingleAsync(row => row.WaId == employee.Phone, Ct);
+                var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-20);
+                var message = WhatsAppChatMessage.Inbound(chat.Id, "wamid.media." + Guid.NewGuid().ToString("N"), null, WhatsAppMediaKind.Audio, nowUtc);
+                var link = WhatsAppChatFile.Inbound(message, "fake-media", "audio/ogg", null, null);
+                link.Fail();
+                db.AddRange(message, link);
+                chat.RecordInbound(nowUtc, null);
+                id = message.Id;
+            });
+            return id;
+        }
+
+        /// <summary>La transcripción termina: la escribe el mismo escritor que usa el turno de audios.</summary>
+        internal async Task TranscribeAsync(Employee employee, Guid messageId, string transcript)
+        {
+            var chat = await ChatAsync(employee);
+            await using var scope = Host.Services.CreateAsyncScope();
+            using var organization = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(Journey.Tenant);
+            var written = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(token =>
+                scope.ServiceProvider.GetRequiredService<WhatsAppChatAudioWriter>().WriteAsync(new(Journey.Tenant, chat.Id, messageId), transcript, token),
+                CommitPolicy.OnSuccess, Ct);
+            Assert.True(written.IsSuccess);
+        }
 
         internal async Task BurstAsync(Employee employee)
         {
@@ -168,7 +201,7 @@ public sealed partial class WhatsAppPersonQuestionTests
     }
 
     /// <summary>El modelo que clasifica. Guarda cada conversación que se le mostró.</summary>
-    private sealed class Classifier : IAssistantChannelProvider
+    internal sealed class Classifier : IAssistantChannelProvider
     {
         internal ConcurrentQueue<string> Seen { get; } = new();
         internal string Answer { get; set; } = "question";
@@ -198,9 +231,23 @@ public sealed partial class WhatsAppPersonQuestionTests
     }
 
     /// <summary>Meta: acepta todo y guarda lo que llegó a cada teléfono.</summary>
-    private sealed class Cloud : HttpMessageHandler
+    internal sealed class Cloud : HttpMessageHandler
     {
         private readonly ConcurrentQueue<(string To, string Text)> _sent = new();
+
+        private readonly ConcurrentQueue<(string To, string Id, string Title)> _buttons = new();
+
+        /// <summary>Los botones que llegaron a ese teléfono, en orden.</summary>
+        internal IReadOnlyList<(string Id, string Title)> Buttons(string phone) =>
+            [.. _buttons.Where(button => phone.EndsWith(button.To[^8..], StringComparison.Ordinal)).Select(button => (button.Id, button.Title))];
+
+        private void Collect(string to, JsonElement body)
+        {
+            if (body.TryGetProperty("interactive", out var interactive) && interactive.TryGetProperty("action", out var action)
+                && action.TryGetProperty("buttons", out var buttons))
+                foreach (var reply in buttons.EnumerateArray().Select(button => button.GetProperty("reply")))
+                    _buttons.Enqueue((to, reply.GetProperty("id").GetString()!, reply.GetProperty("title").GetString()!));
+        }
 
         internal IReadOnlyList<string> To(string phone) => [.. _sent.Where(sent => phone.EndsWith(sent.To[^8..], StringComparison.Ordinal)).Select(sent => sent.Text)];
 
@@ -209,7 +256,11 @@ public sealed partial class WhatsAppPersonQuestionTests
             if (request.Content is not null)
             {
                 using var body = JsonDocument.Parse(await request.Content.ReadAsStringAsync(cancellationToken));
-                if (body.RootElement.TryGetProperty("to", out var to)) _sent.Enqueue((to.GetString()!, Flatten(body.RootElement)));
+                if (body.RootElement.TryGetProperty("to", out var to))
+                {
+                    _sent.Enqueue((to.GetString()!, Flatten(body.RootElement)));
+                    Collect(to.GetString()!, body.RootElement);
+                }
             }
             return new(HttpStatusCode.OK) { Content = new StringContent("{\"messages\":[{\"id\":\"wamid.person." + Guid.NewGuid().ToString("N") + "\"}]}") };
         }

@@ -45,6 +45,10 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
         var profile = await ProfileAsync(chat, ct);
         // WhatsApp marca la negrita con un asterisco y no tiene títulos.
         var text = Heading().Replace(Bold().Replace(answer.Text!.Trim(), "*$1*"), string.Empty);
+        if (answer.Proposal is { IsPrivate: true } hidden)
+            return new(hidden.State == LinkedPersonProposalState.Closed ? WhatsAppTexts.Format("Person.InApp", profile, Assistant(conversationId))
+                : WhatsAppTexts.Format("Person.Card.Review", profile, hidden.Effect ?? string.Empty, Assistant(conversationId)));
+        if (answer.Proposal is { State: not LinkedPersonProposalState.Closed } proposal) return Propose(text, proposal, conversationId, profile);
         if (answer.Choices.Count > 0) return Offer(Cut(text), answer.Choices);
         return new(WhatsAppTexts.Format("Person.AnswerLink", profile, Cut(text), Assistant(conversationId)));
     }
@@ -104,11 +108,11 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
     private string Assistant(Guid? conversationId) => origin.Absolute(FormattableString.Invariant($"{ReturnUrls.OrganizationAssistantPath}?tenant={tenant.RequiredTenantId:D}")
         + (conversationId is { } id ? FormattableString.Invariant($"&conversation={id:D}") : string.Empty));
 
-    private static string Cut(string text)
+    private static string Cut(string text, int max = MaxAnswerLength)
     {
-        if (text.Length <= MaxAnswerLength) return text;
-        var line = text.LastIndexOf('\n', MaxAnswerLength - 1);
-        return text[..(line > MaxAnswerLength / 2 ? line : MaxAnswerLength - 1)].TrimEnd() + "\n…";
+        if (text.Length <= max) return text;
+        var line = text.LastIndexOf('\n', max - 3);
+        return text[..(line > max / 2 ? line : max - 3)].TrimEnd() + "\n…";
     }
 
     [GeneratedRegex(@"\*\*(.+?)\*\*", RegexOptions.CultureInvariant)]

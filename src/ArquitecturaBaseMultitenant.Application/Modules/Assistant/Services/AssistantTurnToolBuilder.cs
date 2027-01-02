@@ -72,7 +72,7 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     {
         var selected = AssistantToolSelectionPolicy.Select(offered, catalog, actors.Actor!.Access, Culture(), question, previous, continuing,
             data?.Datasets, reply, availableActions);
-        // Por WhatsApp no se cambia nada: con la guía puede decir en qué pantalla se hace, aunque no se lo pregunten así.
+        // Por WhatsApp se cambia poco: con la guía puede decir en qué pantalla se hace lo demás, aunque no se lo pregunten así.
         return actors.Actor!.Channel != CapabilityChannel.WhatsApp ? selected
             : [.. offered.Where(tool => tool.Name == HelpArticleReadSource.Help || selected.Contains(tool))];
     }

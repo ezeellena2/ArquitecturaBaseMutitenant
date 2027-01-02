@@ -74,6 +74,8 @@ Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos p
 
 En la [prueba con WhatsApp simulado](../manual/whatsapp/asistentes.mdx#comportamientos-no-obvios), Internos permite consultar únicamente **Míos** y las respuestas a pedidos propios del período vigente con una cuenta de empresa vinculada. La ficha por identificador puede incluir pedidos ajenos con lectura general y queda fuera de ese canal. La consulta no confirma la lectura.
 
+Desde ese mismo chat, un empleado puede mandar un pedido compartido con [el botón de su Asistente](asistente-whatsapp.md#confirmar-con-un-botón). Es `helpdesk.create@2`, la misma propuesta de la app, y la guarda `HelpdeskActionWriter` con origen WhatsApp, su comprobante y una entrada de auditoría «por WhatsApp» sin el título ni el texto. Un pedido privado, con adjuntos, parecido a otro abierto o con un detalle largo se termina en la app. Un cliente de la organización no ve ni crea pedidos. Nace apagado.
+
 En el WhatsApp de Plataforma no se pueden consultar pedidos ni crearlos escribiendo un mensaje libre. Si Plataforma habilitó la opción, la persona puede [iniciar un pedido guiado desde el menú](../manual/whatsapp/whatsapp-de-la-plataforma.mdx#paso-a-paso). Necesita una cuenta activa, el teléfono verificado, una membresía activa en la organización y el permiso `helpdesk.request`. Contestar un aviso solo devuelve el enlace al pedido si todavía tiene acceso.
 
 | Consulta | Asistente | MCP de la organización |

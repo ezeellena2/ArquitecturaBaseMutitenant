@@ -60,6 +60,7 @@ internal sealed class WhatsAppAssistantDeliveryService(IWhatsAppAssistantActionR
 
     private async Task<bool> BeginPersonAsync(WhatsAppAssistantAction action, WhatsAppChat chat, WhatsAppOutboundMessage message,
         Guid? sendingChannelId, CancellationToken ct) =>
-        await policy.CanRunAsync(ct) && await linked.CanSendPersonAsync(action, chat, message, sendingChannelId, ct)
+        (WhatsAppLinkedDeliveryGuard.IsRefusal(action) ? await policy.CanReplyAsync(ct) : await policy.CanRunAsync(ct))
+        && await linked.CanSendPersonAsync(action, chat, message, sendingChannelId, ct)
         && action.MarkProviderAttempt(clock.GetUtcNow().UtcDateTime);
 }

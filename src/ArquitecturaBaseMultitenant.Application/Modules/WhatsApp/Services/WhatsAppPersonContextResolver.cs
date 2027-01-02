@@ -20,6 +20,10 @@ internal sealed record WhatsAppPersonContext(WhatsAppChat Chat, ConversationTurn
     /// <summary>Lo último que recibió fue de su Asistente, hace menos de una hora.</summary>
     public bool FollowsAnswer { get; init; }
     public LinkedPersonSelection? Selection { get; init; }
+    /// <summary>Tocó «Cambiar algo»: lo que escribe ahora es la corrección, aunque por sí solo no lo parezca.</summary>
+    public bool ExpectsChange { get; init; }
+    /// <summary>Contestó «sí» a una propuesta que se confirma con un botón: su mensaje y el título de la acción.</summary>
+    public (WhatsAppPersonDetails Card, string Title)? Reminder { get; init; }
     public bool ConsentNoticed { get; init; }
     public bool AttendedNoticed { get; init; }
     public override string ToString() => nameof(WhatsAppPersonContext);
@@ -27,7 +31,7 @@ internal sealed record WhatsAppPersonContext(WhatsAppChat Chat, ConversationTurn
 
 /// <summary>Junta el contexto sin clasificar ni escribir. Devuelve null cuando el mensaje sigue como hoy. Apagado no abre ningún alcance.</summary>
 internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityReadOnlyScope accounts, IWhatsAppAssistantTurnReader history,
-    IWhatsAppAssistantActionRepository actions, IEnumerable<IEmployeeAssistantConsent> employees, TimeProvider clock)
+    IWhatsAppAssistantActionRepository actions, IWhatsAppChatRepository chats, IEnumerable<IEmployeeAssistantConsent> employees, TimeProvider clock)
 {
     private static readonly TimeSpan FollowWindow = TimeSpan.FromHours(1);
     private static readonly TimeSpan DailyNotice = TimeSpan.FromDays(1);
@@ -41,7 +45,8 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
             (resolver, token) => resolver.ReadAsync(chat.Id, member, token), ct);
         if (access.IsFailure || !access.Value.Offered) return null;
 
-        var recent = await history.ListHistoryAsync(chat.Id, messageId, nowUtc - WhatsAppChatBase.Window, ct);
+        // Lo que llegó después es otra cosa: un botón que ya se atendió, o el texto que siguió a un audio que tardó en transcribirse.
+        var recent = await history.ListHistoryUntilAsync(chat.Id, messageId, nowUtc - WhatsAppChatBase.Window, ct);
         if (recent.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != messageId || string.IsNullOrWhiteSpace(trigger.Text)) return null;
         var burst = await BurstAsync(chat.Id, trigger, ct);
         var said = burst.Where(message => !WhatsAppGuidancePolicy.IsGreeting(message.Text)).ToArray();
@@ -76,6 +81,15 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
         return await FollowAsync(context, member, ct);
     }
 
+    /// <summary>
+    /// Un audio que se terminó de transcribir cuando ya había otro mensaje después. Solo interesa si todavía le toca a su Asistente: con el
+    /// permiso dado, sin una persona atendiendo y sin que alguien haya contestado desde entonces.
+    /// </summary>
+    internal async Task<WhatsAppPersonContext?> ReadLateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        await chats.FindForAssistantTurnAsync(chatId, ct) is { } chat
+        && await ReadAsync(chat, messageId, ct) is { Trigger.Kind: ConversationInputKind.Audio, Access: { Grant: not null, Attended: false } } context
+        && !await history.HasPersonReplySinceAsync(chatId, context.Trigger.AtUtc, ct) ? context : null;
+
     private async Task<IReadOnlyList<ConversationTurnMessage>> BurstAsync(Guid chatId, ConversationTurnMessage trigger, CancellationToken ct)
     {
         var sinceUtc = trigger.AtUtc - WhatsAppPersonBurstPolicy.MaxLength;
@@ -89,14 +103,20 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
     {
         var last = context.History.LastOrDefault(item => !item.IsIncoming);
         if (last is null || last.AtUtc < context.Trigger.AtUtc - FollowWindow
-            || await actions.FindByMessageAsync(context.Chat.Id, last.Id, ct) is not { Kind: WhatsAppPersonActionKind.Answer } action) return context;
+            || await actions.FindByMessageAsync(context.Chat.Id, last.Id, ct) is not { Kind: WhatsAppPersonActionKind.Answer or WhatsAppPersonActionKind.Result } action) return context;
         var following = context with { FollowsAnswer = true };
-        if (WhatsAppAssistantActionDetails.Read(action.Details)?.Person is not { Outcome: WhatsAppPersonOutcome.Answer } details
+        if (WhatsAppPersonQuestionWriter.Read(action) is not { } details) return following;
+        if (details.Outcome == WhatsAppPersonOutcome.Change) return following with { ExpectsChange = true };
+        var confirms = details.ProposalId is not null && context.Burst.All(message => WhatsAppGuidancePolicy.IsAffirmation(message.Text));
+        if (!confirms && (details.Outcome != WhatsAppPersonOutcome.Answer || details.ProposalId is not null)
             || details.Receipt() is not { } receipt) return following;
 
         // Las opciones se releen con su permiso de ahora: la que ya no puede ver no se puede elegir.
         var answer = await accounts.RunForLinkedAccountAsync<WhatsAppLinkedQuestionRequester, LinkedPersonAnswer>(member,
             (requester, token) => requester.ReadAsync(receipt, token), ct);
+        if (confirms)
+            return answer is { IsSuccess: true, Value.Proposal: { State: LinkedPersonProposalState.Confirmable } proposal } && proposal.Id == details.ProposalId
+                ? following with { Reminder = (details, proposal.Title) } : following;
         return answer is { IsSuccess: true, Value.Choices: { Count: > 0 } choices } && Choose(choices, context.Trigger.Text) is { } chosen
             ? following with { Selection = new(answer.Value.MessageId, chosen.Id) } : following;
     }
@@ -107,7 +127,7 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
         var written = Fold(text);
         if (int.TryParse(written, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number))
             return number >= 1 && number <= choices.Count ? choices[number - 1] : null;
-        foreach (var length in new[] { WhatsAppPersonQuestionWriter.MaxButtonTitle, WhatsAppOutboundMessage.MaxListRowTitle })
+        foreach (var length in new[] { WhatsAppPersonReplyWriter.MaxButtonTitle, WhatsAppOutboundMessage.MaxListRowTitle })
         {
             var index = Array.FindIndex(WhatsAppPersonTextBuilder.Titles(choices, length), title => Fold(title) == written);
             if (index >= 0) return choices[index];

@@ -52,7 +52,7 @@ public sealed partial class AssistantActionDeclarationTests
         .ToArray());
 
     // La lista de lo permitido (0068 §5): lo que no se recorre porque solo lee.
-    private static readonly Type[] RequestContext = [typeof(ICurrentUser), typeof(ITenantContext), typeof(IRequestInfo), typeof(IPublicSiteContext)];
+    private static readonly Type[] RequestContext = [typeof(ICurrentUser), typeof(ITenantContext), typeof(IRequestInfo), typeof(IPublicSiteContext), typeof(IExecutionActorContext)];
     private static readonly Type[] PermissionReads = [typeof(IPermissionService), typeof(IPlatformPermissionService)];
     private static readonly Type[] OptionReads = [typeof(IOptions<>), typeof(IOptionsSnapshot<>), typeof(IOptionsMonitor<>)];
     private static readonly string[] CacheReadVerbs = ["Get", "List", "Find", "Read", "Count", "Exists", "Search"];
