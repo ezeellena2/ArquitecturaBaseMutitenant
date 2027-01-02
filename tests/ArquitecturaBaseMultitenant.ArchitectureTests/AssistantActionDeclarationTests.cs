@@ -302,6 +302,13 @@ public sealed partial class AssistantActionDeclarationTests
         Assert.NotNull(NotDeclarableReason(probes["api/probes/key"], notDeclarable));
         Assert.Null(NotDeclarableReason(probes["api/probes"], notDeclarable));
         Assert.Null(RequirementOf(probes["api/probes/alternative"]));
+        var choices = Assert.Single(Declared<HasAnyPermissionAttribute>(probes["api/probes/alternative"]));
+        AssistantActionDefinition Asking(AssistantActionRequirement requirement) => SavingPlatformProbeSource.Action with
+        { Requirement = requirement, SaveRoute = $"{probes["api/probes/alternative"].Verb} api/probes/alternative" };
+        Assert.Empty(RequirementViolations(Asking(AssistantActionRequirement.Organization(choices.Permission)), [.. probes.Values]));
+        Assert.Empty(RequirementViolations(Asking(AssistantActionRequirement.Organization(choices.Alternative)), [.. probes.Values]));
+        foreach (var wrong in new[] { AssistantActionRequirement.Self(), AssistantActionRequirement.Organization("otro.permiso") })
+            Assert.Single(RequirementViolations(Asking(wrong), [.. probes.Values]));
         foreach (var listed in new[] { "api/legal/accept", "api/me/deletion", "api/me/login-methods", "api/me/data-export" })
         {
             var writes = ApiRoutes.Value.Where(route => route.Verb != "GET" && Under(route.Template, listed)).ToArray();
@@ -482,7 +489,11 @@ public sealed partial class AssistantActionDeclarationTests
             yield break;
         }
 
-        if (RequirementOf(route) != (action.Requirement with { CompanyField = null }))
+        // Una ruta con alternativas admite la acción si pide una de ellas: nunca alcanza para más que la ruta.
+        var alternative = Declared<HasAnyPermissionAttribute>(route) is [var any]
+            && action.Requirement is { Kind: AssistantActionRequirementKind.Organization, Permission: { } asked }
+            && (asked == any.Permission || asked == any.Alternative);
+        if (!alternative && RequirementOf(route) != (action.Requirement with { CompanyField = null }))
         {
             yield return $"{action.Key}: el requisito no es el de {action.SaveRoute} ([Access] y su permiso, con el de organización que también alcanza)";
         }

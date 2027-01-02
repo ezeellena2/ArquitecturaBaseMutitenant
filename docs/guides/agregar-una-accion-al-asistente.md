@@ -32,7 +32,7 @@ flowchart TD
    - **Dónde:** `Application/Services/<Área>/<Área>ActionSource.cs`, o la carpeta del área en su módulo. Implementa `IAssistantActionSource`, y sus `Definitions` son estáticas.
    - **Por cada acción:**
      - el id con versión (`suppliers.create`, versión 1) y la clase: crear, editar, eliminar u otra;
-     - el requisito, **copiado del atributo de la ruta** que guarda. Si es de empresa, nombrá el campo de la empresa: el permiso se mira en esa;
+     - el requisito, **copiado del atributo de la ruta** que guarda. Si la ruta admite una de dos alternativas (`[HasAnyPermission]`), pedí la que tienen todos los que van a usar la acción, como `HelpdeskThreadActionSource`. Si es de empresa, nombrá el campo de la empresa: el permiso se mira en esa;
      - el módulo, si es de un módulo, y la `SaveRoute` (`"POST api/suppliers"`);
      - cómo se confirma: `Dialog`, `Page` o `RemoveConfirmation`. Lo que nace en borrador no es una acción: sigue con su propuesta (0057);
      - dónde se confirma (`ConfirmIn`: con un botón en el chat o abriendo la pantalla), por qué canales sale (`Exposure`), la pantalla (`Screen`) y el efecto fuera del sistema. La pantalla es una clave que ya declara un `*ScreenSource`; si es nueva, sumala al del área;

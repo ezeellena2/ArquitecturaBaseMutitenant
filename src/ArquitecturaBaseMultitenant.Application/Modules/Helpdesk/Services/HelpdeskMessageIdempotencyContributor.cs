@@ -11,7 +11,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 internal sealed class HelpdeskMessageIdempotencyContributor(HelpdeskAccessGuard access,
     IHelpdeskMessageRepository messages, IHelpdeskRequestReader requests) : IDurableIdempotencyContributor
 {
-    internal const string ReferenceKind = "helpdesk:message";
+    internal const string ReferenceKind = HelpdeskMessageReceipts.Kind;
     public string Kind => ReferenceKind;
 
     public async Task<Result<IdempotentReplayResponse>> ReplayAsync(Guid targetId, CancellationToken ct)

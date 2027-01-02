@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Servic
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.FeatureManagement.Mvc;
@@ -63,8 +64,12 @@ public sealed class HelpdeskConversationController(IHelpdeskMessageQueryService 
     [ProducesProblem(409)]
     [ProducesProblem(422)]
     [ProducesProblem(500)]
-    public async Task<IActionResult> Confirm([FromRoute] Guid id, [FromBody] HelpdeskConfirmationHttpRequest body, CancellationToken ct) =>
-        (await conversation.ConfirmAsync(id, new HelpdeskConfirmationRequest(body.Fixed, body.Resolution, body.Text), ct)).ToAcceptedResult(this);
+    public async Task<IActionResult> Confirm([FromRoute] Guid id, [FromBody] HelpdeskConfirmationHttpRequest body, CancellationToken ct)
+    {
+        var saved = await conversation.ConfirmAsync(id, new HelpdeskConfirmationRequest(body.Fixed, body.Resolution, body.Text), ct);
+        // El 202 sigue sin cuerpo: el identificador del mensaje es para el comprobante de los canales.
+        return (saved.IsFailure ? Result.Failure(saved.Error) : Result.Success()).ToAcceptedResult(this);
+    }
 
     [HttpPost("requests/{id:guid}/refresh")]
     [HasAnyPermission(Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll)]

@@ -936,6 +936,40 @@
       ]
     },
     {
+      "id": "helpdesk.confirm",
+      "version": 1,
+      "kind": "create",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "module": "helpdesk",
+      "saveRoute": "POST api/organization/helpdesk/requests/{id}/confirmation",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.detail",
+      "effect": "none",
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "request",
+          "type": "choice",
+          "required": true
+        },
+        {
+          "name": "fixed",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "text",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        }
+      ]
+    },
+    {
       "id": "helpdesk.create",
       "version": 1,
       "kind": "create",
@@ -1015,6 +1049,84 @@
           "name": "attachments",
           "type": "boolean",
           "required": true
+        }
+      ]
+    },
+    {
+      "id": "helpdesk.join",
+      "version": 1,
+      "kind": "create",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "module": "helpdesk",
+      "saveRoute": "POST api/organization/helpdesk/requests/{id}/joins",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.detail",
+      "effect": "none",
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "request",
+          "type": "choice",
+          "required": true
+        },
+        {
+          "name": "text",
+          "type": "longText",
+          "required": false,
+          "maxLength": 4000
+        }
+      ]
+    },
+    {
+      "id": "helpdesk.remove",
+      "version": 1,
+      "kind": "remove",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "module": "helpdesk",
+      "saveRoute": "DELETE api/organization/helpdesk/requests/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.helpdesk.detail",
+      "effect": "none",
+      "target": {
+        "readRoute": "GET api/organization/helpdesk/requests/{id}"
+      },
+      "fieldsFromTarget": false,
+      "fields": []
+    },
+    {
+      "id": "helpdesk.reply",
+      "version": 1,
+      "kind": "create",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "module": "helpdesk",
+      "saveRoute": "POST api/organization/helpdesk/requests/{id}/replies",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.detail",
+      "effect": "none",
+      "fieldsFromTarget": false,
+      "fields": [
+        {
+          "name": "request",
+          "type": "choice",
+          "required": true
+        },
+        {
+          "name": "text",
+          "type": "longText",
+          "required": true,
+          "maxLength": 4000
         }
       ]
     },

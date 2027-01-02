@@ -14,6 +14,8 @@ public sealed partial class AssistantActionContractTests
         HelpdeskActionScenarios.AssertOnlyMcp(installed.Services);
         keys.Add("helpdesk.create@1");
         keys.Add(HelpdeskCreate);
+        // Las recorren los casos de AssistantActionContractTests.Thread.cs y, por WhatsApp, WhatsAppActionButtonTests.Helpdesk.cs.
+        keys.AddRange([HelpdeskReply, HelpdeskConfirm, HelpdeskJoin, HelpdeskRemove]);
         // Lo prueba HelpdeskSettingsProposalTests, con operadores.
         keys.Add("helpdesk.settings.edit@1");
     }

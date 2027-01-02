@@ -1,6 +1,8 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Identity;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
@@ -38,8 +40,10 @@ public sealed class HelpdeskReadSourceTests
         Assert.Equal(1, read.Version);
         Assert.Equal(permission, Assert.Single(read.Permissions));
         Assert.True(read.Exposure.Allows(CapabilityChannel.Assistant, read.Access));
-        Assert.Equal(key == Own, read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
-        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Consumer));
+        // La ficha por identificador queda en la app: por WhatsApp alcanza con las dos listas.
+        Assert.Equal(key != Detail, read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        // Las de la organización exigen el acceso de Empresa en la propia lectura, como las de cualquier otra área.
+        if (!mcp) Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Consumer));
         Assert.Equal(mcp, read.Exposure.Allows(CapabilityChannel.Mcp, read.Access));
         Assert.False(CapabilityArguments.IsValid(JsonSerializer.SerializeToElement(new { tenantId = scene.Actor.TenantId }), read.Parameters));
         Assert.Equal(key == All, CapabilityArguments.IsValid(
@@ -193,6 +197,28 @@ public sealed class HelpdeskReadSourceTests
         Assert.Equal("id", Assert.Single(read.Parameters).Name);
     }
 
+    [Fact]
+    public async Task By_whatsapp_all_requests_come_five_at_a_time_and_a_private_one_never_shows_its_title()
+    {
+        using var scene = new Scene();
+        scene.Actor.Granted = [Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll];
+        Assert.Contains("confidencial", Json((await scene.ReadAsync(All)).Value));
+        Assert.Equal(CapabilityLimits.PageRows, scene.Query!.Limit);
+
+        scene.Channel = CapabilityChannel.WhatsApp;
+        var page = Json((await scene.ReadAsync(All)).Value);
+        Assert.Equal(5, scene.Query!.Limit);
+        Assert.DoesNotContain("confidencial", page);
+        Assert.Contains($"/org/soporte/{scene.Id:D}", page);
+        // «Míos» conserva el título: es la respuesta privada a quien lo escribió.
+        Assert.Contains("confidencial", Json((await scene.ReadAsync(Own)).Value));
+
+        scene.Scope = scene.Scope with { Visibility = HelpdeskVisibility.Shared };
+        Assert.Contains("confidencial", Json((await scene.ReadAsync(All)).Value));
+        scene.Actor.Granted = [Permissions.Helpdesk.Request];
+        Assert.Equal(ErrorType.Forbidden, (await scene.ReadAsync(All)).Error.Type);
+    }
+
     private sealed class Scene : IDisposable
     {
         private readonly ServiceFixture<HelpdeskRequestQueryService> fixture = new(new HelpdeskRequestsQueryValidator());
@@ -202,6 +228,7 @@ public sealed class HelpdeskReadSourceTests
         public Action? AfterRead { get; set; }
         public HelpdeskRequestsQuery? Query { get; private set; }
         public bool Deleted { get; set; }
+        public CapabilityChannel Channel { get; set; } = CapabilityChannel.Assistant;
         public int Count { get; set; } = 1;
         public int ClosedDays { get; set; } = 120;
         public DateTime NowUtc => fixture.TimeProvider.GetUtcNow().UtcDateTime;
@@ -237,7 +264,11 @@ public sealed class HelpdeskReadSourceTests
             var queries = new HelpdeskRequestQueryService(Actor.Guard, reader, names, settings, fixture.Validator,
                 fixture.TimeProvider, fixture.Logger, Options.Create(new HelpdeskOptions()));
             Source = new(queries, InterfaceStub.Of<IHelpdeskRequestService>(new()),
-                new(Actor.Guard, InterfaceStub.Of<IHelpdeskMessageReader>(new()), InterfaceStub.Of<IHelpdeskReplyReader>(new())));
+                new(Actor.Guard, InterfaceStub.Of<IHelpdeskMessageReader>(new()), InterfaceStub.Of<IHelpdeskReplyReader>(new())),
+                InterfaceStub.Of<IExecutionActorContext>(new()
+                {
+                    ["get_Actor"] = _ => new ExecutionActor(Actor.UserId, Access.Business, Actor.TenantId, "es", "UTC") { Channel = Channel },
+                }));
         }
 
         public Task<Result<CapabilityData>> ReadAsync(string key, object? arguments = null)

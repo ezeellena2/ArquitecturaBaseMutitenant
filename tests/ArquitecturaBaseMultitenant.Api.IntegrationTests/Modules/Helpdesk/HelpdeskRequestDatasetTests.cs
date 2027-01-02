@@ -36,7 +36,7 @@ public sealed class HelpdeskRequestDatasetTests(ApiFactory factory)
         Assert.Equal([Permissions.Helpdesk.ReadAll], definition.Permissions);
         Assert.True(definition.Exposure.Allows(CapabilityChannel.Assistant, Access.Business));
         Assert.True(definition.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
-        Assert.False(definition.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
+        Assert.True(definition.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
         Assert.Equal(["created_at", "origin", "person", "status", "type"], definition.Dimensions.Select(item => item.Key).Order(StringComparer.Ordinal));
         Assert.Equal("count", Assert.Single(definition.Metrics).Key);
         var result = await scope.ServiceProvider.GetRequiredService<IReportExecutor>().RunAsync(

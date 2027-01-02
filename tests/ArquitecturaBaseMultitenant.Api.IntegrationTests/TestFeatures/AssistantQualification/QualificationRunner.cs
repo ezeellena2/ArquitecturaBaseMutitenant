@@ -15,6 +15,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integ
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
+using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.ValueObjects;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -55,7 +56,8 @@ internal sealed class QualificationRunner(ApiFactory factory, QualificationPlan 
         foreach (var action in plan.Actions)
         {
             if (stoppedBy is not null) break;
-            await RunStageAsync(host, action == HelpdeskQualificationScenario.Action ? await HelpdeskAsync(host) : await ActionAsync(host, action));
+            await RunStageAsync(host, action == HelpdeskQualificationScenario.Action ? await HelpdeskAsync(host)
+                : HelpdeskQualificationScenario.Threads.ContainsKey(action) ? await HelpdeskThreadAsync(host, action) : await ActionAsync(host, action));
         }
         // Una organización por vuelta: el cupo diario de una sola no alcanza para todos los generales.
         for (var attempt = 1; attempt <= plan.Attempts && stoppedBy is null && plan.Generals > 0; attempt++)
@@ -68,6 +70,7 @@ internal sealed class QualificationRunner(ApiFactory factory, QualificationPlan 
     private WebApplicationFactory<Program> CreateHost() => factory.WithWebHostBuilder(builder =>
     {
         HelpdeskTestHost.Configure(builder, syncWorker: false);
+        builder.UseSetting("Helpdesk:JoinWritesEnabled", "true");
         builder.UseSetting("Assistant:TurnWorkerEnabled", "true");
         builder.UseSetting("Assistant:Platform:ApiKey", simulated is not null ? "isolated-qualification-key"
             : apiKey ?? throw new InvalidOperationException("The real model needs its key."));
@@ -165,6 +168,42 @@ internal sealed class QualificationRunner(ApiFactory factory, QualificationPlan 
                 FreeFields = HelpdeskQualificationScenario.FreeFields,
                 Script = item.Values is null ? null : Script(definition.Key, null, item.Values),
             })]);
+    }
+
+    private async Task<Stage> HelpdeskThreadAsync(WebApplicationFactory<Program> host, string action)
+    {
+        var client = AssistantTurnTestSession.NewClient(host);
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenantId = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Calificación de Soporte");
+        await AssistantTestData.EnableAsync(factory, tenantId);
+        await AssistantExecutionActorTests.AcceptNoticeAsync(client, "/api/organization/assistant/notice");
+        // Sumarse es a lo que compartió otra persona. Lo demás es sobre lo propio.
+        Guid? author = action == "helpdesk.join@1" ? null : owner.UserId;
+        var resolved = action is "helpdesk.confirm@1" or "helpdesk.remove@1";
+        foreach (var title in HelpdeskQualificationScenario.Similar.Append(HelpdeskQualificationScenario.Thread))
+            await AssistantActionContractTests.SeedThreadAsync(host, tenantId, author, title, HelpdeskVisibility.Shared, resolved);
+        await AssistantActionContractTests.SeedThreadAsync(host, tenantId, author, HelpdeskQualificationScenario.Open, HelpdeskVisibility.Shared);
+        var actor = await AssistantExecutionActorTests.CaptureAsync(client);
+        var cases = await RunAsync(host, actor, async (services, ct) =>
+        {
+            var source = services.GetServices<IAssistantActionSource>().Single(item => item.Definitions.Any(definition => definition.Key == action));
+            var definition = source.Definitions.Single(item => item.Key == action);
+            var list = new List<QualificationCase>();
+            foreach (var (kind, prompt, target, values) in HelpdeskQualificationScenario.Threads[action])
+            {
+                var expected = values is null ? null : await source.ResolveAsync(new AssistantActionDraft(definition, target, values), ct);
+                Assert.True(expected is null || expected.IsSuccess, $"{action} {kind}: {expected?.Error.Code}");
+                list.Add(new($"{action}/{kind}", action, kind, prompt)
+                {
+                    Expected = expected?.Value,
+                    Optional = kind == QualificationKind.Hidden,
+                    FreeFields = HelpdeskQualificationScenario.FreeFields,
+                    Script = values is null ? null : Script(action, target, values),
+                });
+            }
+            return list;
+        });
+        return new(client, tenantId, cases);
     }
 
     private async Task<Stage> GeneralAsync(WebApplicationFactory<Program> host)

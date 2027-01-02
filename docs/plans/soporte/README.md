@@ -6,7 +6,7 @@ Alguien de una organización cuenta que algo no anda o pide una mejora, y despu�
 |---|---|---|
 | Soporte · Pedidos al proveedor en siete fases | [Plan](plan.md) | [Spec](spec.md) |
 
-**S1 en curso.** Las pantallas para cargar y consultar pedidos y la bandeja de Plataforma ya están en `main`, con Jira simulado. Las consultas desde el Asistente y MCP se verifican aparte. El canal vinculado espera E2 y el envío desde el chat espera E3. La conexión real con Jira requiere autorización y acceso. [Qué espera cada entrega](spec.md#las-entregas-y-qué-espera-cada-una).
+**S1 en curso.** Las pantallas para cargar y consultar pedidos y la bandeja de Plataforma ya están en `main`, con Jira simulado. Las consultas andan desde el Asistente, el WhatsApp interno y MCP. Enviar, responder, decir si se arregló, sumarse y borrar están listos en el Asistente y el WhatsApp interno, sin ofrecer hasta su calificación. La conexión real con Jira requiere autorización y acceso. [Qué espera cada entrega](spec.md#las-entregas-y-qué-espera-cada-una).
 
 ## Partes de la especificación
 

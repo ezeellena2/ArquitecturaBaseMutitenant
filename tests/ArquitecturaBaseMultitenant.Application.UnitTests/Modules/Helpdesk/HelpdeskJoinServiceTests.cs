@@ -1,4 +1,6 @@
 using System.Globalization;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
@@ -93,7 +95,8 @@ public sealed class HelpdeskJoinServiceTests : IDisposable
             },
         });
         service = new(actor.Guard, requests, reader, Messages(), turns, binding, services.Validator,
-            unit, services.TimeProvider, services.Logger, Options.Create(deployment));
+            unit, services.TimeProvider, services.Logger, Options.Create(deployment),
+            new(InterfaceStub.Of<IExecutionActorContext>(new() { ["get_Actor"] = _ => null }), InterfaceStub.Of<IAuditLog>(new())));
     }
 
     [Theory]

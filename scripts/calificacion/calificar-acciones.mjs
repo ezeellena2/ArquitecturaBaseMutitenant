@@ -16,6 +16,7 @@ const clasesDeCaso = 5
 export const tandas = {
   primera: { acciones: ['users.invite@1', 'users.edit@1', 'users.remove@1', 'helpdesk.create@2'], generales: 5 },
   usuarios: { acciones: ['users.invite@1', 'users.edit@1', 'users.remove@1', 'users.invitation.resend@1', 'users.status.edit@1'], generales: 20 },
+  soporte: { acciones: ['helpdesk.create@2', 'helpdesk.reply@1', 'helpdesk.confirm@1', 'helpdesk.join@1', 'helpdesk.remove@1'], generales: 20 },
 }
 
 export function leerPedido(args, publicadas) {

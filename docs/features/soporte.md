@@ -72,11 +72,29 @@ La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acce
 
 Los [permisos de lectura](#quién-puede-ver-un-pedido) determinan qué pedidos podés [consultar desde el Asistente](../manual/organizacion/soporte.mdx#consultar-desde-el-asistente) y cuáles se incluyen en los reportes. La credencial de integración con permiso explícito puede enviar un pedido compartido mediante `helpdesk.create@1`. El comprobante permite repetir la misma solicitud sin abrir otro pedido. Una credencial técnica no hereda el permiso por membresía. Las consultas del Asistente y de MCP usan los permisos vigentes al leer y al entregar.
 
-En la [prueba con WhatsApp simulado](../manual/whatsapp/asistentes.mdx#comportamientos-no-obvios), Internos permite consultar únicamente **Míos** y las respuestas a pedidos propios del período vigente con una cuenta de empresa vinculada. La ficha por identificador puede incluir pedidos ajenos con lectura general y queda fuera de ese canal. La consulta no confirma la lectura.
+En la [prueba con WhatsApp simulado](../manual/whatsapp/asistentes.mdx#comportamientos-no-obvios), Internos permite consultar **Míos**, las respuestas a pedidos propios del período vigente y los topes con una cuenta de empresa vinculada. Con `helpdesk.readall` suma **De todos** y el reporte. Las listas van de a cinco, con el enlace de cada pedido. En **De todos**, `HelpdeskReadSource` reemplaza por «Pedido privado» el título de todo privado, también el propio. La ficha por identificador queda en la app. La consulta no confirma la lectura.
 
 Desde ese mismo chat, un empleado puede mandar un pedido compartido con [el botón de su Asistente](asistente-whatsapp.md#confirmar-con-un-botón). Es `helpdesk.create@2`, la misma propuesta de la app, y la guarda `HelpdeskActionWriter` con origen WhatsApp, su comprobante y una entrada de auditoría «por WhatsApp» sin el título ni el texto. Un pedido privado, con adjuntos, parecido a otro abierto o con un detalle largo se termina en la app. Un cliente de la organización no ve ni crea pedidos. Nace apagado.
 
+### Seguir un pedido desde el Asistente
+
+`HelpdeskThreadActionSource` declara cuatro acciones sobre un pedido que ya existe. Lo encuentra por identificador, número o título entre los que esa persona puede ver (`HelpdeskThreadResolver`), con las mismas capacidades de la ficha. Con varios parecidos devuelve `Helpdesk.Request.Ambiguous` y, si el pedido no admite el cambio, `Helpdesk.Request.NotAllowed`. Entran registradas y sin ofrecer hasta su [calificación](../guides/agregar-una-accion-al-asistente.md).
+
+| Acción | App | WhatsApp interno | MCP |
+| --- | --- | --- | --- |
+| `helpdesk.reply@1` | botón | botón | no: es la voz de quien participa |
+| `helpdesk.confirm@1` | botón, atado a la resolución que se mostró | botón | no: solo el autor |
+| `helpdesk.join@1` | botón, atado a la versión que se mostró | botón | no: la participación es personal |
+| `helpdesk.remove@1` | abre la confirmación de la ficha | enlace | no: no se puede deshacer |
+
+- **Un solo efecto.** La pantalla y el botón del chat usan la clave de la propuesta. `HelpdeskThreadActionWriter` guarda con los servicios de la pantalla y su mismo comprobante (`helpdesk:message`).
+- **Lo privado.** Por WhatsApp va solo el aviso con el enlace, sin título, número ni texto.
+- **Auditoría.** Lo confirmado por WhatsApp deja una entrada del pedido «por WhatsApp», sin contenido (`HelpdeskChannelWriter`).
+- Lo comprueban `AssistantActionContractTests.Thread.cs`, `WhatsAppActionButtonTests.Helpdesk.cs` y, en el front, `AssistantThread.test.tsx`.
+
 En el WhatsApp de Plataforma no se pueden consultar pedidos ni crearlos escribiendo un mensaje libre. Si Plataforma habilitó la opción, la persona puede [iniciar un pedido guiado desde el menú](../manual/whatsapp/whatsapp-de-la-plataforma.mdx#paso-a-paso). Necesita una cuenta activa, el teléfono verificado, una membresía activa en la organización y el permiso `helpdesk.request`. Contestar un aviso solo devuelve el enlace al pedido si todavía tiene acceso.
+
+### Consultas
 
 | Consulta | Asistente | MCP de la organización |
 | --- | --- | --- |

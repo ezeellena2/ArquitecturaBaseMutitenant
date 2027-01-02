@@ -201,7 +201,8 @@ internal sealed class ActionSaveInvoker(ICapabilityReadOnlyScope readOnly, IIdem
         var replay = await durable.ReplayAsync(reference.Kind, reference.Id, ct);
         if (replay.IsFailure) return replay.Error;
         if (await AuthorizeAsync(input, input.Draft.CompanyId, ct) is { } denied) return denied;
-        return new AssistantActionSaved(AssistantActionWriteResult.FromReceipt(replay.Value).Value, AlreadySaved: true);
+        // Una ruta que contesta sin cuerpo también deja su comprobante: alcanza con saber que se guardó.
+        return new AssistantActionSaved(replay.Value.ResponseValue ?? new { saved = true }, AlreadySaved: true);
     }
 
     private async Task<Result<AssistantActionSaved>> RejectAsync(Input input, (Guid Id, IdempotentRequest Request)? reserved, Error error,

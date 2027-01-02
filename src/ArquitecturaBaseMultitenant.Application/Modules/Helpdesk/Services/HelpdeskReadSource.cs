@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Resources;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -14,17 +16,15 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>Consultas de Soporte de la organización. Una credencial técnica nunca accede a «Míos» ni al enlace personal.</summary>
 internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, IHelpdeskRequestService requests,
-    HelpdeskReplyBuilder replies) : IReadCapabilitySource
+    HelpdeskReplyBuilder replies, IExecutionActorContext actors) : IReadCapabilitySource
 {
-    private const int OwnPageSize = 5;
+    private const int ShortPageSize = 5;
     internal const string Own = "my_helpdesk_requests";
     internal const string Detail = "my_helpdesk_request";
     internal const string All = "org_helpdesk_requests";
     internal const string Limits = "org_helpdesk_limits";
-    private const string AwaitingLink = "La consulta por WhatsApp requiere la vinculación y la autorización del canal de la etapa E2.";
     private static readonly CapabilityExposure Summary = CapabilityExposure.Person.Without(CapabilityChannel.WhatsApp,
-        "El resumen por identificador también admite pedidos ajenos con lectura general. Internos solo consulta Míos.");
-    private static readonly CapabilityExposure Organization = CapabilityExposure.Organization.Without(CapabilityChannel.WhatsApp, AwaitingLink);
+        "El resumen por identificador también admite pedidos ajenos con lectura general. Internos usa las listas.");
 
     private static readonly CapabilityParameter[] Filters =
     [
@@ -59,14 +59,14 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
         HelpdeskReplyBuilder.OrganizationRead,
         new(All, 1, Access.Business, [Permissions.Helpdesk.ReadAll], HelpdeskFeature.Key, [.. Filters, new("requestedByUserId", "uuid")])
         {
-            Exposure = Organization,
+            Exposure = CapabilityExposure.Organization,
             ExternalText = ["items[].title", "items[].number", "items[].requestedBy"],
             Routes = ["GET api/organization/helpdesk/requests"],
             Screen = "business.helpdesk",
         },
         new(Limits, 1, Access.Business, [Permissions.Helpdesk.Request], HelpdeskFeature.Key, [])
         {
-            Exposure = Organization,
+            Exposure = CapabilityExposure.Organization,
             Routes = ["GET api/organization/helpdesk/limits"],
             Screen = HelpdeskScreenSource.CreateKey,
         },
@@ -112,13 +112,18 @@ internal sealed class HelpdeskReadSource(IHelpdeskRequestQueryService queries, I
     private async Task<Result<CapabilityData>> PageAsync(ReadCapability capability, CapabilityArguments arguments, CancellationToken ct)
     {
         var own = capability.Key == Own;
+        var phone = actors.Actor?.Channel == CapabilityChannel.WhatsApp;
+        // «De todos» mezcla pedidos de varias personas: por WhatsApp ningún privado muestra su título, tampoco el propio.
+        var hide = phone && !own;
+        var privateTitle = HelpdeskTexts.Get("Request.PrivateTitle", CultureInfo.CurrentUICulture);
         var query = new HelpdeskRequestsQuery(arguments.Text("search"), arguments.EnumValue<HelpdeskRequestType>("type"),
             arguments.Text("status"), arguments.Instant("fromUtc"), arguments.Instant("toUtc"), arguments.Text("cursor"),
-            own ? OwnPageSize : CapabilityLimits.PageRows, arguments.Id("requestedByUserId"), arguments.Flag("onlyUnseen") == true);
+            own || phone ? ShortPageSize : CapabilityLimits.PageRows, arguments.Id("requestedByUserId"), arguments.Flag("onlyUnseen") == true);
         var result = await queries.ListForChannelAsync(query, own, ct);
         if (result.IsFailure) return result.Error;
         var (page, authors, closedDays, inactiveDays, incomplete) = result.Value;
-        var visible = new HelpdeskReadPage([.. page.Items.Select(HelpdeskReadItem.From)], page.NextCursor,
+        var items = page.Items.Select(item => HelpdeskReadItem.From(hide && item.IsPrivate ? item with { Title = privateTitle } : item));
+        var visible = new HelpdeskReadPage([.. items], page.NextCursor,
             page.HasMore, page.TotalCount, page.TotalCapped, closedDays, inactiveDays, incomplete,
             page.HasMore || query.After is not null || page.TotalCapped);
         CapabilitySubject[] subjects = authors is null ? [] :

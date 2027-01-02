@@ -230,4 +230,35 @@ Photos · {4}</value></data>
   <data name="Action.helpdesk.settings.edit@1.Field.confirmationDays" xml:space="preserve"><value>Days to wait for confirmation</value></data>
   <data name="Action.helpdesk.settings.edit@1.Field.closedRetentionDays" xml:space="preserve"><value>Days a closed request is kept</value></data>
   <data name="Action.helpdesk.settings.edit@1.Field.inactiveRetentionDays" xml:space="preserve"><value>Days an unchanged request is kept</value></data>
+  <data name="Helpdesk.Request.Ambiguous" xml:space="preserve"><value>More than one request matches. Say which one, using its full title or number.</value></data>
+  <data name="Helpdesk.Request.NotAllowed" xml:space="preserve"><value>That request does not allow this change right now. Open it in Support to see what you can do.</value></data>
+  <data name="Action.helpdesk.reply@1.Name" xml:space="preserve"><value>Send reply</value></data>
+  <data name="Action.helpdesk.reply@1.Description" xml:space="preserve"><value>Replies on an existing support request the person created or follows. Use it to add to or clarify that request, not to open another one. Write what the person said without making anything up. If several match, ask which one. Ask them to review it and select the button. Saying yes does not send the reply.</value></data>
+  <data name="Action.helpdesk.reply@1.Example" xml:space="preserve"><value>Reply to support on the spreadsheet request that it also happens with the PDF.</value></data>
+  <data name="Action.helpdesk.reply@1.Field.request" xml:space="preserve"><value>Request</value></data>
+  <data name="Action.helpdesk.reply@1.Field.text" xml:space="preserve"><value>Reply</value></data>
+  <data name="Action.helpdesk.reply@1.Effect" xml:space="preserve"><value>The support team receives it and people who can view the request can read it. Once sent, it cannot be changed.</value></data>
+  <data name="Action.helpdesk.reply@1.Saved" xml:space="preserve"><value>Done. Support has your reply.</value></data>
+  <data name="Action.helpdesk.confirm@1.Name" xml:space="preserve"><value>Tell support</value></data>
+  <data name="Action.helpdesk.confirm@1.Description" xml:space="preserve"><value>Tells support whether the person's own resolved problem was fixed or is still happening. Only its author can say so, before the deadline. If it is still happening, ask what they see now and put it in the text: the request is reopened. Ask them to review it and select the button.</value></data>
+  <data name="Action.helpdesk.confirm@1.Example" xml:space="preserve"><value>Tell support the spreadsheet problem is still happening: now it comes out without totals.</value></data>
+  <data name="Action.helpdesk.confirm@1.Field.request" xml:space="preserve"><value>Request</value></data>
+  <data name="Action.helpdesk.confirm@1.Field.fixed" xml:space="preserve"><value>Fixed</value></data>
+  <data name="Action.helpdesk.confirm@1.Field.text" xml:space="preserve"><value>What happens now</value></data>
+  <data name="Action.helpdesk.confirm@1.Effect" xml:space="preserve"><value>Support receives your update. If it is still happening, the request is reopened.</value></data>
+  <data name="Action.helpdesk.confirm@1.Saved" xml:space="preserve"><value>Done. Support knows how it went.</value></data>
+  <data name="Action.helpdesk.join@1.Name" xml:space="preserve"><value>Join the request</value></data>
+  <data name="Action.helpdesk.join@1.Description" xml:space="preserve"><value>Adds the person to a coworker's open shared request about the same problem, so it is not repeated. Use it when they say it happens to them too. The comment is optional and in their own words. Ask them to review it and select the button.</value></data>
+  <data name="Action.helpdesk.join@1.Example" xml:space="preserve"><value>The blank spreadsheet happens to me too, add me to that request.</value></data>
+  <data name="Action.helpdesk.join@1.Field.request" xml:space="preserve"><value>Request</value></data>
+  <data name="Action.helpdesk.join@1.Field.text" xml:space="preserve"><value>Comment</value></data>
+  <data name="Action.helpdesk.join@1.Effect" xml:space="preserve"><value>Support receives a notice and your comment, if you wrote one. People who can view the request can read the comment. People who can view all requests can see your name.</value></data>
+  <data name="Action.helpdesk.join@1.Saved" xml:space="preserve"><value>Done. You joined the request.</value></data>
+  <data name="Action.helpdesk.remove@1.Name" xml:space="preserve"><value>Delete the request</value></data>
+  <data name="Action.helpdesk.remove@1.Description" xml:space="preserve"><value>Prepares the deletion of a closed support request. It cannot be undone and the person confirms it on the screen. An open one cannot be deleted: to correct it, reply on the same request.</value></data>
+  <data name="Action.helpdesk.remove@1.Example" xml:space="preserve"><value>Delete the spreadsheet request, it is already closed.</value></data>
+  <data name="Proposal.Fixed" xml:space="preserve"><value>Yes</value></data>
+  <data name="Proposal.StillHappening" xml:space="preserve"><value>No, it is still happening</value></data>
+  <data name="Proposal.Removal" xml:space="preserve"><value>It is deleted with its conversation and files. It cannot be recovered. What Jira already received stays in Jira.</value></data>
+  <data name="Proposal.PrivateThread" xml:space="preserve"><value>That request is private. Continue in the app: what you write here stays in this chat and can be read by whoever handles this number.</value></data>
 </root>

@@ -3,7 +3,6 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
@@ -20,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>El alta técnica sigue en la versión 1. La propuesta de una persona se confirma en la app o con el botón de su WhatsApp.</summary>
 internal sealed partial class HelpdeskActionSource(IEnumerable<IValidator<CreateHelpdeskRequest>> validators,
-    ICurrentUser user, ITenantContext tenant, IMemberReader members, IHelpdeskSimilarReader similar, IExecutionActorContext actors)
+    HelpdeskMemberResolver members, IHelpdeskSimilarReader similar, IExecutionActorContext actors)
     : IAssistantActionPreparationSource
 {
     private static readonly AssistantActionDefinition Create = new()

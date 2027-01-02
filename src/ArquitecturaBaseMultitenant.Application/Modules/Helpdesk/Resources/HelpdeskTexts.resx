@@ -230,4 +230,35 @@ Fotos · {4}</value></data>
   <data name="Action.helpdesk.settings.edit@1.Field.confirmationDays" xml:space="preserve"><value>Días para esperar la confirmación</value></data>
   <data name="Action.helpdesk.settings.edit@1.Field.closedRetentionDays" xml:space="preserve"><value>Días que se guarda un pedido cerrado</value></data>
   <data name="Action.helpdesk.settings.edit@1.Field.inactiveRetentionDays" xml:space="preserve"><value>Días que se guarda un pedido sin cambios</value></data>
+  <data name="Helpdesk.Request.Ambiguous" xml:space="preserve"><value>Hay más de un pedido parecido. Decí cuál es, por su título completo o su número.</value></data>
+  <data name="Helpdesk.Request.NotAllowed" xml:space="preserve"><value>Ese pedido ahora no admite ese cambio. Abrilo en Soporte para ver qué podés hacer.</value></data>
+  <data name="Action.helpdesk.reply@1.Name" xml:space="preserve"><value>Enviar respuesta</value></data>
+  <data name="Action.helpdesk.reply@1.Description" xml:space="preserve"><value>Responde en un pedido a soporte que ya existe, propio o seguido. Usala para agregar o aclarar algo de ese pedido, no para abrir otro. Escribí lo que dijo la persona, sin inventar. Si hay varios parecidos, preguntá cuál. Pedí que revise y toque el botón. Decir sí no envía la respuesta.</value></data>
+  <data name="Action.helpdesk.reply@1.Example" xml:space="preserve"><value>Contestale a soporte en el pedido de la planilla que también pasa con el PDF.</value></data>
+  <data name="Action.helpdesk.reply@1.Field.request" xml:space="preserve"><value>Pedido</value></data>
+  <data name="Action.helpdesk.reply@1.Field.text" xml:space="preserve"><value>Respuesta</value></data>
+  <data name="Action.helpdesk.reply@1.Effect" xml:space="preserve"><value>La recibe el equipo de soporte y la leen quienes pueden ver el pedido. Después de enviarla no se puede cambiar.</value></data>
+  <data name="Action.helpdesk.reply@1.Saved" xml:space="preserve"><value>Listo. Soporte ya tiene tu respuesta.</value></data>
+  <data name="Action.helpdesk.confirm@1.Name" xml:space="preserve"><value>Avisar a soporte</value></data>
+  <data name="Action.helpdesk.confirm@1.Description" xml:space="preserve"><value>Le dice a soporte si un problema propio que figura resuelto se arregló o sigue pasando. Solo lo puede decir quien lo pidió y mientras dure el plazo. Si sigue pasando, pedí qué ve ahora y ponelo en el texto: el pedido se vuelve a abrir. Pedí que revise y toque el botón.</value></data>
+  <data name="Action.helpdesk.confirm@1.Example" xml:space="preserve"><value>Avisale a soporte que lo de la planilla sigue pasando: ahora sale sin los totales.</value></data>
+  <data name="Action.helpdesk.confirm@1.Field.request" xml:space="preserve"><value>Pedido</value></data>
+  <data name="Action.helpdesk.confirm@1.Field.fixed" xml:space="preserve"><value>Se arregló</value></data>
+  <data name="Action.helpdesk.confirm@1.Field.text" xml:space="preserve"><value>Qué pasa ahora</value></data>
+  <data name="Action.helpdesk.confirm@1.Effect" xml:space="preserve"><value>Soporte recibe tu aviso. Si sigue pasando, el pedido se vuelve a abrir.</value></data>
+  <data name="Action.helpdesk.confirm@1.Saved" xml:space="preserve"><value>Listo. Soporte ya sabe cómo quedó.</value></data>
+  <data name="Action.helpdesk.join@1.Name" xml:space="preserve"><value>Sumarme al pedido</value></data>
+  <data name="Action.helpdesk.join@1.Description" xml:space="preserve"><value>Suma a la persona a un pedido compartido y abierto de un compañero por el mismo problema, para no repetirlo. Usala cuando diga que también le pasa. El comentario es opcional y va con sus palabras. Pedí que revise y toque el botón.</value></data>
+  <data name="Action.helpdesk.join@1.Example" xml:space="preserve"><value>A mí también me pasa lo de la planilla en blanco, sumame a ese pedido.</value></data>
+  <data name="Action.helpdesk.join@1.Field.request" xml:space="preserve"><value>Pedido</value></data>
+  <data name="Action.helpdesk.join@1.Field.text" xml:space="preserve"><value>Comentario</value></data>
+  <data name="Action.helpdesk.join@1.Effect" xml:space="preserve"><value>Soporte recibe un aviso y tu comentario, si lo escribiste. El comentario lo leen quienes pueden ver el pedido, y tu nombre, quienes pueden ver los de todos.</value></data>
+  <data name="Action.helpdesk.join@1.Saved" xml:space="preserve"><value>Listo. Te sumaste al pedido.</value></data>
+  <data name="Action.helpdesk.remove@1.Name" xml:space="preserve"><value>Borrar el pedido</value></data>
+  <data name="Action.helpdesk.remove@1.Description" xml:space="preserve"><value>Prepara el borrado de un pedido a soporte cerrado. No se puede deshacer y la persona lo confirma en la pantalla. Uno abierto no se puede borrar: para corregirlo, se responde en el mismo pedido.</value></data>
+  <data name="Action.helpdesk.remove@1.Example" xml:space="preserve"><value>Borrá el pedido de la planilla, que ya está cerrado.</value></data>
+  <data name="Proposal.Fixed" xml:space="preserve"><value>Sí</value></data>
+  <data name="Proposal.StillHappening" xml:space="preserve"><value>No, sigue pasando</value></data>
+  <data name="Proposal.Removal" xml:space="preserve"><value>Se borra con su conversación y sus archivos. No se puede recuperar. Lo que ya recibió Jira queda en Jira.</value></data>
+  <data name="Proposal.PrivateThread" xml:space="preserve"><value>Ese pedido es privado. Seguilo en la app: lo que escribís acá queda en este chat y lo puede leer quien atiende el número.</value></data>
 </root>

@@ -21,6 +21,7 @@ public static partial class HelpdeskModule
         services.AddScoped<IHelpdeskInterventionService, HelpdeskInterventionService>();
         services.AddScoped<IHelpdeskDeletionService, HelpdeskDeletionService>();
         services.AddScoped<IHelpdeskSimilarService, HelpdeskSimilarService>();
+        services.AddScoped<HelpdeskChannelWriter>();
         services.AddScoped<IHelpdeskJoinService, HelpdeskJoinService>();
         services.AddScoped<IHelpdeskConversationService, HelpdeskConversationService>();
         services.AddScoped<IDurableIdempotencyContributor, HelpdeskMessageIdempotencyContributor>();

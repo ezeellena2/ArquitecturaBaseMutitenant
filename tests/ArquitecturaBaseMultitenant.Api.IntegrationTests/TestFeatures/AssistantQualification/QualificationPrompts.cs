@@ -37,7 +37,8 @@ internal static partial class QualificationPrompts
         ["formcatalogs.folders.assign@1"] = "Poné el catálogo «{target}» en la carpeta {folders}.",
     };
 
-    internal static bool HasOwn(string action) => Templates.ContainsKey(action) || action == HelpdeskQualificationScenario.Action;
+    internal static bool HasOwn(string action) => Templates.ContainsKey(action) || action == HelpdeskQualificationScenario.Action
+        || HelpdeskQualificationScenario.Threads.ContainsKey(action);
 
     internal static string Of(AssistantActionDefinition action, string name, AssistantActionScenarioCase item)
     {

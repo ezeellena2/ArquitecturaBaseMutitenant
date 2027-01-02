@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -10,6 +11,15 @@ public sealed record HelpdeskMemberAccess(Guid TenantId, Guid UserId, Guid Perio
 {
     public HelpdeskAccessPolicy Policy => HelpdeskAccessPolicy.ForMember(TenantId, UserId, PeriodId,
         MemberStatus.Active, UserStatus.Active, CanRequest, CanReadAll);
+
+    /// <summary>Lo que permite una membresía ya comprobada. Nulo si no alcanza para ver ningún pedido.</summary>
+    internal static HelpdeskMemberAccess? From(Guid tenantId, Guid userId, Guid periodId, IReadOnlyCollection<string> granted)
+    {
+        var canRequest = granted.Contains(Permissions.Helpdesk.Request);
+        var canReadAll = granted.Contains(Permissions.Helpdesk.ReadAll);
+        return canRequest || canReadAll
+            ? new(tenantId, userId, periodId, canRequest, canReadAll, granted.Contains(Permissions.Helpdesk.Delete)) : null;
+    }
 
     public bool SamePeriod(HelpdeskMemberAccess? other) =>
         other is not null && other.TenantId == TenantId && other.UserId == UserId && other.PeriodId == PeriodId;

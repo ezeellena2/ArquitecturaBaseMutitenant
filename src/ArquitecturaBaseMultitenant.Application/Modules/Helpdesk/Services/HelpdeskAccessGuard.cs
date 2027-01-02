@@ -53,15 +53,8 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
         return member.Value.CanRequest ? member.Value : Forbidden;
     }
 
-    internal async Task<bool> AuthorActiveAsync(HelpdeskRequestScope scope, HelpdeskMemberAccess actor, CancellationToken ct)
-    {
-        if (scope.AuthorId is not { } id || scope.AuthorPeriodId is not { } period) return false;
-        if (actor.UserId == id) return actor.PeriodId == period;
-        if (!actor.CanReadAll) return true;
-        var author = await members.FindByUserIdAsync(id, ct);
-        return author is { Status: MemberStatus.Active, UserStatus: UserStatus.Active }
-            && author.TenantId == scope.TenantId && author.UserId == id && author.PeriodId == period;
-    }
+    internal Task<bool> AuthorActiveAsync(HelpdeskRequestScope scope, HelpdeskMemberAccess actor, CancellationToken ct) =>
+        HelpdeskMemberResolver.AuthorActiveAsync(members, scope, actor, ct);
 
     public async Task<Result<HelpdeskMemberAccess>> CheckMemberAsync(CancellationToken ct)
     {
@@ -76,12 +69,8 @@ internal sealed class HelpdeskAccessGuard(IFeatureService features, ICurrentUser
 
         // El módulo precargó las generaciones de roles antes de la espera por la membresía.
         generations.RefreshOnNextRead();
-        var granted = await permissions.GetOrganizationPermissionsAsync(userId, ct);
-        var canRequest = granted.Contains(Permissions.Helpdesk.Request);
-        var canReadAll = granted.Contains(Permissions.Helpdesk.ReadAll);
-        return canRequest || canReadAll
-            ? new HelpdeskMemberAccess(tenantId, userId, periodId, canRequest, canReadAll, granted.Contains(Permissions.Helpdesk.Delete))
-            : Forbidden;
+        return HelpdeskMemberAccess.From(tenantId, userId, periodId, await permissions.GetOrganizationPermissionsAsync(userId, ct)) is { } access
+            ? access : Forbidden;
     }
 
     private Task<bool> IsEnabledForDecisionAsync(CancellationToken ct)

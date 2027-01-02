@@ -7,8 +7,6 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
-using ArquitecturaBaseMultitenant.Domain.Tenancy;
-using ArquitecturaBaseMultitenant.Domain.Users;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
@@ -64,14 +62,7 @@ internal sealed partial class HelpdeskActionSource
     }
 
     // El catálogo exige el módulo y el permiso. La membresía activa confiere Pedir ayuda incluso sin roles.
-    private async Task<Guid?> ActivePeriodAsync(CancellationToken ct)
-    {
-        if (user is not { Access: Access.Business, UserId: { } id, IntegrationCredentialId: null }
-            || tenant.TenantKind != TenantKind.Business || tenant.TenantId is not { } organization) return null;
-        var member = await members.FindByUserIdAsync(id, ct);
-        return member is { Status: MemberStatus.Active, UserStatus: UserStatus.Active, PeriodId: { } period }
-            && period != Guid.Empty && member.UserId == id && member.TenantId == organization ? period : null;
-    }
+    private async Task<Guid?> ActivePeriodAsync(CancellationToken ct) => (await members.FindAsync(ct))?.PeriodId;
 
     private static AssistantActionValueView[] ChatFields(CreateHelpdeskRequest request, bool attachments)
     {

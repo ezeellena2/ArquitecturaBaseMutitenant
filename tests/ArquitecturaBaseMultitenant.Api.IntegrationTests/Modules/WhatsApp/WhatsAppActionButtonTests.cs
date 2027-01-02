@@ -35,7 +35,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 /// y Meta son simulados. Todo lo demás es la app instalada: la entrada, la cola, los permisos, el guardado y el envío.
 /// </summary>
 [Collection(ApiTestGroup.Name)]
-public sealed class WhatsAppActionButtonTests(ApiFactory factory)
+public sealed partial class WhatsAppActionButtonTests(ApiFactory factory)
 {
     private const string Ask = "Avisale a soporte que la planilla sale en blanco";
     private const string Problem = "La planilla sale en blanco";
@@ -427,6 +427,7 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
         var scene = await Scene.StartAsync(factory, builder =>
         {
             HelpdeskTestHost.Configure(builder, syncWorker: false);
+            builder.UseSetting("Helpdesk:JoinWritesEnabled", "true");
             builder.UseSetting("Assistant:Channel:PersonActionsEnabled", enabled ? "true" : "false");
             builder.UseSetting("Assistant:Channel:PersonActionsAllowedSinceUtc", allowedSince.ToString("O", CultureInfo.InvariantCulture));
             builder.ConfigureTestServices(services =>
@@ -465,7 +466,8 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
     }
 
     /// <summary>La persona pide y el modelo, que es un doble, prepara esa propuesta con las herramientas reales.</summary>
-    private static async Task AskAsync(Scene scene, Employee employee, string text, string action, Dictionary<string, object> values)
+    private static async Task AskAsync(Scene scene, Employee employee, string text, string action, Dictionary<string, object> values,
+        string? target = null)
     {
         scene.Model.ToolKey = AssistantActionTools.ProposeKey;
         scene.Model.ToolArguments = new()
@@ -473,6 +475,7 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
             ["action"] = action,
             ["values"] = values.Select(value => new { field = value.Key, value = value.Value }).ToArray(),
         };
+        if (target is not null) scene.Model.ToolArguments["target"] = target;
         scene.Model.ReplyText = "Te lo preparé.";
         scene.Model.ToolResults.Clear();
         await scene.WriteAsync(employee, text);

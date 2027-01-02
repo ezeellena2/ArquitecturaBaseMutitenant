@@ -7,6 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Se
 public interface IHelpdeskConversationService
 {
     Task<Result<HelpdeskMessageResponse>> ReplyAsync(Guid id, HelpdeskReplyRequest request, CancellationToken ct);
-    Task<Result> ConfirmAsync(Guid id, HelpdeskConfirmationRequest request, CancellationToken ct);
+    /// <summary>El identificador del mensaje guardado, que es lo que prueba el comprobante.</summary>
+    Task<Result<Guid>> ConfirmAsync(Guid id, HelpdeskConfirmationRequest request, CancellationToken ct);
     Task<Result> RefreshAsync(Guid id, CancellationToken ct);
 }

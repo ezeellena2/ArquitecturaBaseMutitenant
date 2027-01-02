@@ -20,6 +20,7 @@ public static class HelpdeskApiModule
         services.AddSingleton<IHttpContractContributor, HelpdeskContractContributor>();
         services.AddScoped<IMcpActionWriter, HelpdeskMcpWriter>();
         services.AddScoped<IAssistantActionWriter, HelpdeskActionWriter>();
+        services.AddScoped<IAssistantActionWriter, HelpdeskThreadActionWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
         services.AddSingleton<IInstalledModuleRouteAvailability, WebhookAvailability>();
         return services;

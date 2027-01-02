@@ -167,7 +167,7 @@
         {
           "channel": "whatsapp",
           "on": false,
-          "reason": "El resumen por identificador tambi\u00E9n admite pedidos ajenos con lectura general. Internos solo consulta M\u00EDos."
+          "reason": "El resumen por identificador tambi\u00E9n admite pedidos ajenos con lectura general. Internos usa las listas."
         },
         {
           "channel": "mcp",
@@ -1046,8 +1046,7 @@
         },
         {
           "channel": "whatsapp",
-          "on": false,
-          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+          "on": true
         },
         {
           "channel": "mcp",
@@ -1105,8 +1104,7 @@
         },
         {
           "channel": "whatsapp",
-          "on": false,
-          "reason": "La consulta por WhatsApp requiere la vinculaci\u00F3n y la autorizaci\u00F3n del canal de la etapa E2."
+          "on": true
         },
         {
           "channel": "mcp",
@@ -2105,8 +2103,7 @@
         },
         {
           "channel": "whatsapp",
-          "on": false,
-          "reason": "El reporte de soporte requiere validar el acceso de la persona vinculada antes de entregarlo por WhatsApp."
+          "on": true
         },
         {
           "channel": "mcp",
@@ -2942,6 +2939,37 @@
       ]
     },
     {
+      "id": "helpdesk.confirm",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "helpdesk",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "saveRoute": "POST api/organization/helpdesk/requests/{id}/confirmation",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Es la voz de quien participa en el pedido. Una integraci\u00F3n no participa."
+        }
+      ]
+    },
+    {
       "id": "helpdesk.create",
       "version": 1,
       "kind": "create",
@@ -3001,6 +3029,99 @@
           "channel": "mcp",
           "on": false,
           "reason": "La integraci\u00F3n solo puede crear pedidos compartidos con la versi\u00F3n 1."
+        }
+      ]
+    },
+    {
+      "id": "helpdesk.join",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "helpdesk",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "saveRoute": "POST api/organization/helpdesk/requests/{id}/joins",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Es la voz de quien participa en el pedido. Una integraci\u00F3n no participa."
+        }
+      ]
+    },
+    {
+      "id": "helpdesk.remove",
+      "version": 1,
+      "kind": "remove",
+      "access": "business",
+      "module": "helpdesk",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "saveRoute": "DELETE api/organization/helpdesk/requests/{id}",
+      "confirmation": "removeConfirmation",
+      "confirmIn": "screen",
+      "screen": "business.helpdesk.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Borrar un pedido no se puede deshacer y lo confirma una persona en la pantalla."
+        }
+      ]
+    },
+    {
+      "id": "helpdesk.reply",
+      "version": 1,
+      "kind": "create",
+      "access": "business",
+      "module": "helpdesk",
+      "requirement": {
+        "kind": "organization",
+        "permission": "helpdesk.request"
+      },
+      "saveRoute": "POST api/organization/helpdesk/requests/{id}/replies",
+      "confirmation": "page",
+      "confirmIn": "chat",
+      "screen": "business.helpdesk.detail",
+      "exposure": "organization",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Es la voz de quien participa en el pedido. Una integraci\u00F3n no participa."
         }
       ]
     },

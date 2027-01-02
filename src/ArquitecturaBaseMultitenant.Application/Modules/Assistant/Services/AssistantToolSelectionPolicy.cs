@@ -160,7 +160,10 @@ internal static class AssistantToolSelectionPolicy
     }
 
     // «Avisame cuántos hay» y «me avisa cuántos hay» piden un dato; «avisale a soporte» manda algo.
-    private static bool AsksToBeTold(string verb, bool forMe, string? before) => verb is "avisar" or "avisa" or "notify" && (forMe || before == "me");
+    // Lo mismo con «decime cuántos hay» y «decile a soporte que sigue pasando».
+    private static bool AsksToBeTold(string verb, bool forMe, string? before) =>
+        verb is "avisar" or "avisa" or "notify" or "deci" or "tell" or "confirmar" or "confirma" or "confirm" or "responder" or "responde" or "contestar" or "contesta"
+        && (forMe || before == "me");
 
     private static bool GivesAChange(string[] next, bool forMe)
     {
@@ -191,7 +194,7 @@ internal static class AssistantToolSelectionPolicy
         "dar da give dejar deja quedar crear crea editar edita cambiar cambia modificar modifica agregar agrega invitar invita invitas asignar asigna borrar borra " +
         "preparar prepara mandar manda abrir abri reabrir reabri reenviar reenvia pedir pedi solicitar solicita sumar suma sacar saca poner pone cargar carga mover move " +
         "descartar descarta cancelar cancela suspender suspende habilitar habilita open reopen resend request move discard cancel suspend enable disable " +
-        "avisar avisa notify eliminar elimina quitar quita activar activa desactivar desactiva enviar envia guardar guarda actualizar actualiza publicar publica duplicar duplica renombrar renombra " +
+        "avisar avisa notify deci tell responder responde contestar contesta reply confirmar confirma confirm join eliminar elimina quitar quita activar activa desactivar desactiva enviar envia guardar guarda actualizar actualiza publicar publica duplicar duplica renombrar renombra " +
         "create edit change add invite assign delete remove activate deactivate send save update publish duplicate rename");
     private static readonly HashSet<string> Authoring = Words("formulario catalogo excel planilla importar form catalog spreadsheet import");
 

@@ -20,7 +20,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 internal sealed class HelpdeskJoinService(HelpdeskAccessGuard access, IHelpdeskSyncRepository requests,
     IHelpdeskRequestReader reader, IHelpdeskMessageRepository messages, IHelpdeskTurnWriter turns,
     IDurableIdempotencyWriter binding, IRequestValidator validator, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<HelpdeskJoinService> logger, IOptions<HelpdeskOptions> options) : IHelpdeskJoinService
+    TimeProvider clock, ILogger<HelpdeskJoinService> logger, IOptions<HelpdeskOptions> options,
+    HelpdeskChannelWriter channel) : IHelpdeskJoinService
 {
     public Task<Result<HelpdeskMessageResponse>> JoinAsync(Guid id, HelpdeskJoinRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskMessageResponse>(logger, clock, "HelpdeskJoin", async () =>
@@ -52,6 +53,7 @@ internal sealed class HelpdeskJoinService(HelpdeskAccessGuard access, IHelpdeskS
                 messages.AddParticipant(HelpdeskParticipant.ForFollower(row, member.UserId, member.PeriodId));
                 messages.Add(joined.Value);
                 binding.Bind(HelpdeskMessageIdempotencyContributor.ReferenceKind, joined.Value.Id);
+                channel.Record(row);
                 await turns.SendAsync(token);
                 return HelpdeskMessageIdempotencyContributor.Response(joined.Value);
             }, CommitPolicy.OnSuccess, ct);

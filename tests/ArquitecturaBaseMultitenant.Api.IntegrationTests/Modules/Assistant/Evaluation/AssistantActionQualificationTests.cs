@@ -52,6 +52,22 @@ public sealed class AssistantActionQualificationTests
     }
 
     [Fact]
+    public async Task The_simulated_support_batch_has_a_case_of_each_kind_and_can_qualify()
+    {
+        await using var factory = new ApiFactory();
+        await factory.InitializeAsync();
+        string[] actions = [.. HelpdeskQualificationScenario.Threads.Keys];
+        Assert.All(actions, action => Assert.Equal(5, HelpdeskQualificationScenario.Threads[action].Select(item => item.Kind).Distinct().Count()));
+
+        var report = await new QualificationRunner(factory, new(actions, 1, 1, Model, 5m), AssistantActionContractTests.Scenarios,
+            new SimulatedQualificationModel()).RunAsync();
+
+        Assert.True(report.StoppedBy is null && report.Results.All(row => row.Verdict == QualificationVerdict.Passed), $"{report.StoppedBy}: "
+            + string.Join("; ", report.Results.Where(row => row.Verdict != QualificationVerdict.Passed).Select(row => $"{row.Case.Id} {row.Reason}")));
+        Assert.Equal(actions.Length, report.Qualified.Count);
+    }
+
+    [Fact]
     public async Task The_run_stops_at_its_budget_or_after_two_failures_in_a_row_and_qualifies_nothing()
     {
         await using var factory = new ApiFactory();

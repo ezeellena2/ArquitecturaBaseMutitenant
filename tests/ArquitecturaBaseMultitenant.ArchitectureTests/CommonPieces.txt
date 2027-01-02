@@ -32,7 +32,7 @@ hacer | WhatsApp | sí | WhatsAppAgentActionSource, WhatsAppAttentionActionSourc
 hacer | Assistant | no | Ejecuta lo que declaran las demás: que la IA cambie sus propios límites no corresponde
 hacer | Forms | sí | FormDefinitionActionSource, FormFolderActionSource, FormCatalogActionSource, FormRecordActionSource
 hacer | Integrations | no | Crear, renovar o dar de baja una credencial muestra o corta un secreto: lo decide una persona en la pantalla
-hacer | Helpdesk | sí | HelpdeskActionSource
+hacer | Helpdesk | sí | HelpdeskActionSource, HelpdeskThreadActionSource
 
 # reportes: contarlo, agruparlo y bajarlo en una planilla.
 reportes | cuenta | no | Es una sola persona con pocos métodos de ingreso: no hay nada para contar ni agrupar
@@ -109,7 +109,7 @@ whatsapp | WhatsApp | sí | WhatsAppLoginCodeChannel, WhatsAppInvitationChannel,
 whatsapp | Assistant | sí | ConversationAgentService
 whatsapp | Forms | sí | FormStructuredSource
 whatsapp | Integrations | no | Conecta programas y no personas: el vencimiento de una credencial se avisa con semanas de margen en la campana
-whatsapp | Helpdesk | pendiente | B8b permite enviar un pedido desde el número vinculado tras E2 y E3: docs/plans/soporte/plan.md
+whatsapp | Helpdesk | sí | HelpdeskChatWriter, HelpdeskNoticeSender
 
 # resolver: que aparezca en «Para resolver» o en la campana de quien puede hacer algo.
 resolver | cuenta | sí | PersonalLoginMethodNotificationSource

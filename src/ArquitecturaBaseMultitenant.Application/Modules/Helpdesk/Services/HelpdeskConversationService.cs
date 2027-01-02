@@ -19,7 +19,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IHelpdeskSyncRepository requests,
     IHelpdeskRequestReader reader, IHelpdeskMessageRepository messages, IHelpdeskSettingsReader settings,
     IHelpdeskTurnWriter turns, IDurableIdempotencyWriter binding, IRequestValidator validator, IUnitOfWork unitOfWork,
-    TimeProvider clock, ILogger<HelpdeskConversationService> logger) : IHelpdeskConversationService
+    TimeProvider clock, ILogger<HelpdeskConversationService> logger, HelpdeskChannelWriter channel) : IHelpdeskConversationService
 {
     public Task<Result<HelpdeskMessageResponse>> ReplyAsync(Guid id, HelpdeskReplyRequest request, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskMessageResponse>(logger, clock, "HelpdeskReply", async () =>
@@ -28,15 +28,15 @@ internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IH
             return await SaveAsync(id, request.Text!, null, ct);
         });
 
-    public Task<Result> ConfirmAsync(Guid id, HelpdeskConfirmationRequest request, CancellationToken ct) =>
-        OperationLog.RunAsync(logger, clock, "HelpdeskConfirm", async () =>
+    public Task<Result<Guid>> ConfirmAsync(Guid id, HelpdeskConfirmationRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<Guid>(logger, clock, "HelpdeskConfirm", async () =>
         {
             if (await validator.ValidateAsync(request, ct) is { } error) return error;
             var culture = CultureInfo.CurrentUICulture;
             var text = request.Fixed == true ? HelpdeskTexts.Get("Helpdesk.Fixed", culture)
                 : DisplayFormatter.FormatResource(HelpdeskTexts.Get("Helpdesk.StillHappening", culture), culture, request.Text!);
             var result = await SaveAsync(id, text, request, ct);
-            return result.IsFailure ? result.Error : Result.Success();
+            return result.IsFailure ? result.Error : result.Value.Id;
         });
 
     private async Task<Result<HelpdeskMessageResponse>> SaveAsync(Guid id, string text,
@@ -70,6 +70,7 @@ internal sealed class HelpdeskConversationService(HelpdeskAccessGuard access, IH
             var message = created.Value;
             messages.Add(message);
             binding.Bind(HelpdeskMessageIdempotencyContributor.ReferenceKind, message.Id);
+            channel.Record(row);
             await turns.SendAsync(token);
             return HelpdeskMessageIdempotencyContributor.Response(message);
         }, CommitPolicy.OnSuccess, ct);

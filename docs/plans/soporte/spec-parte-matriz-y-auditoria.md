@@ -1,6 +1,6 @@
 # Soporte · Canales y preguntas
 
-**Estado:** pendiente · parte de la [spec](spec.md). Al programar, la matriz vigente pasa a la ficha `docs/features/soporte.md`.
+**Estado:** en curso · parte de la [spec](spec.md). Lo que ya funciona en cada canal está en la [ficha](../../features/soporte.md#canales).
 
 El pedido es el mismo desde donde se mire. La pantalla, el Asistente, WhatsApp y MCP llaman al mismo servicio, con los permisos de quien pregunta. El canal solo puede **sacar** algo, con su motivo.
 
@@ -19,6 +19,8 @@ Todo vive en las carpetas de Soporte, como pide la Base común de IA. No se edit
 | `platform_helpdesk_settings@1` | los topes con su versión, para prepararle un cambio al operador | `platform.settings.manage` | Asistente de Plataforma con E4. Fuera de la app, después de P5 y B8c |
 | reporte `helpdesk_requests@1` | cuántos, por estado, tipo, origen, quién los pidió y fecha de alta | `helpdesk.readall` | todos |
 | `helpdesk.create@1` | prepara un pedido con botón | `helpdesk.request` | Asistente, ícono y WhatsApp; MCP guarda directo, si el rol de la integración trae el permiso |
+| `helpdesk.reply@1`, `helpdesk.confirm@1` y `helpdesk.join@1` | preparan una respuesta, el aviso de si se arregló o sumarse, con botón | `helpdesk.request` y lo que permite la ficha | Asistente, ícono y WhatsApp. Un privado, por WhatsApp, solo con enlace |
+| `helpdesk.remove@1` | abre el borrado de uno cerrado | igual, y `helpdesk.delete` si es ajeno | Asistente e ícono. Por WhatsApp, enlace |
 
 **Qué recibe la IA.** Título, tipo, estado y fechas. **Nunca el detalle,** que se lee en la pantalla, y un privado de otra persona va como «Pedido privado», con su enlace, también en Plataforma. Quién lo pidió va declarado como persona, así una baja borra su nombre de lo guardado. Lo que queda en una conversación no se borra con el pedido ni al perder el permiso.
 

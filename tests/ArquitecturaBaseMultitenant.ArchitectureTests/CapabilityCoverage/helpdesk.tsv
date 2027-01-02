@@ -11,16 +11,16 @@ GET api/platform/helpdesk/settings	mcp	Los topes de la instalación los consulta
 GET api/platform/helpdesk/settings	whatsapp	Los topes de la instalación los consulta el operador con su sesión.
 PUT api/platform/helpdesk/settings	mcp	B8c: exige la conexión personal del operador y su segundo factor reciente.
 PUT api/platform/helpdesk/settings	whatsapp	B8c: el operador confirma en la web con motivo, versión y segundo factor.
-DELETE api/organization/helpdesk/requests/{id}	todos	S2: El borrado de la conversación cerrada exige revisar el pedido y su versión en pantalla.
-POST api/organization/helpdesk/requests/{id}/replies	todos	S2: Responder requiere una persona autorizada en el hilo. Una credencial MCP no es participante. B15 prepara la acción asistida.
-POST api/organization/helpdesk/requests/{id}/confirmation	todos	S2: Solo el autor puede confirmar su resolución. Una credencial MCP no es el autor. B15 prepara la acción asistida.
+DELETE api/organization/helpdesk/requests/{id}	mcp	S2: Borrar no se puede deshacer. Lo confirma una persona en la pantalla y una credencial no es una persona.
+POST api/organization/helpdesk/requests/{id}/replies	mcp	S2: Responder es la voz de quien participa en el pedido. Una credencial no participa.
+POST api/organization/helpdesk/requests/{id}/confirmation	mcp	S2: Solo el autor puede decir si se arregló. Una credencial no es el autor.
 POST api/organization/helpdesk/requests/{id}/refresh	todos	S2: El botón actualiza la conversación abierta. Las consultas del asistente no inician una sincronización externa.
 PUT api/organization/helpdesk/requests/{id}/seen	todos	S2: Solo la vista que mostró los mensajes puede acreditar lectura hasta el último mensaje visible.
 GET api/organization/helpdesk/notice-preferences	todos	S2b: La pantalla consulta el canal y los avisos personales del período vigente. Una credencial MCP no representa a la persona.
 PUT api/organization/helpdesk/notice-preferences	todos	S2b: Solo la persona elige sus motivos de aviso en la pantalla de preferencias. El asistente la orienta sin guardar.
 PUT api/organization/helpdesk/requests/{id}/mute	todos	S2b: Solo el participante decide su silencio en el pedido. Una credencial técnica no participa. El botón del chat requiere la acción asistida.
-POST api/organization/helpdesk/requests/similar/search	todos	S4: La sugerencia usa el título del borrador personal antes del alta. Solo la pantalla actual puede ofrecerla. La tarjeta asistida requiere F7 y F10.
-POST api/organization/helpdesk/requests/{id}/joins	todos	S4: Sumarse requiere revisar el pedido y confirmar la participación personal. Una credencial técnica no participa. La tarjeta asistida requiere F7 y F10.
+POST api/organization/helpdesk/requests/similar/search	todos	S4: La sugerencia usa el título del borrador personal antes del alta. Por el Asistente la misma búsqueda la hace la propuesta, que avisa si hay uno parecido.
+POST api/organization/helpdesk/requests/{id}/joins	mcp	S4: Sumarse es una participación personal. Una credencial no participa.
 GET api/organization/helpdesk/incidents/{id}	todos	S6: La apertura revalida la membresía de la pantalla. La misma referencia, fecha y estado están en la consulta De todos con lectura total.
 GET api/platform/helpdesk/incidents	todos	S6: La bandeja técnica de todas las organizaciones requiere la sesión del operador. Las credenciales de empresa no representan a Plataforma.
 GET api/platform/helpdesk/incidents/{id}	todos	S6: El diagnóstico técnico queda en la pantalla del operador autorizado. H4 impide enviarlo al modelo o a una integración.
