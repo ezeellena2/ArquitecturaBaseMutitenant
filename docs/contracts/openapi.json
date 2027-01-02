@@ -271381,6 +271381,9 @@
                 "$ref": "#/components/schemas/HelpdeskVideoLimitsResponse"
               }
             ]
+          },
+          "classifies": {
+            "type": "boolean"
           }
         },
         "description": "Topes visibles al pedir ayuda, sin exponer la configuración del proveedor."

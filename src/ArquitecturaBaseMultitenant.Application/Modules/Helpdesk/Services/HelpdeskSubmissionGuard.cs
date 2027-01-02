@@ -10,9 +10,12 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 
 /// <summary>El sondeo previo evita abrir archivos sin cupo. El bloqueo y la segunda lectura son los que deciden el alta.</summary>
 internal sealed class HelpdeskSubmissionGuard(ILoginMethodRepository accounts, IUserStatusReader users, IHelpdeskSettingsReader settings,
-    IHelpdeskRequestRepository requests, TimeProvider clock)
+    IHelpdeskRequestRepository requests, TimeProvider clock, HelpdeskClassificationAvailability? classification = null)
 {
     internal Task<HelpdeskSettingsResponse?> SettingsAsync(CancellationToken ct) => settings.FindAsync(ct);
+
+    internal Task<bool> CanClassifyAsync(HelpdeskSettingsResponse? limits, CancellationToken ct) =>
+        classification?.AvailableAsync(limits, ct) ?? Task.FromResult(false);
 
     internal async Task<Error?> LockAccountAsync(Guid userId, CancellationToken ct)
     {

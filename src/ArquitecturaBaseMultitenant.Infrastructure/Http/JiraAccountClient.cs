@@ -18,6 +18,8 @@ internal sealed class JiraAccountClient(IHttpClientFactory clients, IEnumerable<
     internal const string Name = "PlatformJira";
 
     private const string Permissions = "BROWSE_PROJECTS,CREATE_ISSUES,ADD_COMMENTS,TRANSITION_ISSUES";
+    // Los permisos solo informan. Una demora no puede hacer perder una identidad ya confirmada.
+    private static readonly TimeSpan PermissionsDeadline = TimeSpan.FromSeconds(5);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { AllowDuplicateProperties = false };
 
     public async Task<JiraAccountCheck> CheckAsync(JiraAccountProbe probe, CancellationToken ct)
@@ -27,12 +29,14 @@ internal sealed class JiraAccountClient(IHttpClientFactory clients, IEnumerable<
         var api = await JiraApiResolver.ResolveAsync(http, new Uri(origin), probe.Email.Value, ct);
         if (api is null) return JiraAccountCheck.Rejected;
         var credential = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{probe.Email.Value}:{probe.ApiKey}")));
-        var account = await ReadAsync<Account>(http, new Uri(api, "rest/api/3/myself"), credential, ct);
+        var account = await ReadAsync<Account>(http, new Uri(api, "rest/api/3/myself"), credential, ct, ct);
         if (account is not { Active: true } || string.IsNullOrWhiteSpace(account.AccountId)) return JiraAccountCheck.Rejected;
         if (ResolveProject() is not { } project || (probe.ExpectedAccountId is not null && probe.ExpectedAccountId != account.AccountId))
             return new(account.AccountId, null);
         var path = $"rest/api/3/mypermissions?projectKey={Uri.EscapeDataString(project)}&permissions={Permissions}";
-        var own = await ReadAsync<OwnPermissions>(http, new Uri(api, path), credential, ct);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(PermissionsDeadline);
+        var own = await ReadAsync<OwnPermissions>(http, new Uri(api, path), credential, limit.Token, ct);
         return new(account.AccountId, own?.ToResponse() ?? JiraPermissionsResponse.Unknown);
     }
 
@@ -43,14 +47,15 @@ internal sealed class JiraAccountClient(IHttpClientFactory clients, IEnumerable<
         return keys.Length == 1 ? keys[0] : null;
     }
 
-    private static async Task<T?> ReadAsync<T>(HttpClient http, Uri address, AuthenticationHeaderValue credential, CancellationToken ct) where T : class
+    private static async Task<T?> ReadAsync<T>(HttpClient http, Uri address, AuthenticationHeaderValue credential,
+        CancellationToken limit, CancellationToken ct) where T : class
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.Authorization = credential;
         try
         {
-            using var response = await http.SendAsync(request, ct);
-            return response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadFromJsonAsync<T>(Json, ct) : null;
+            using var response = await http.SendAsync(request, limit);
+            return response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadFromJsonAsync<T>(Json, limit) : null;
         }
         catch (Exception error) when (!ct.IsCancellationRequested && error is HttpRequestException or OperationCanceledException or JsonException or NotSupportedException)
         {
