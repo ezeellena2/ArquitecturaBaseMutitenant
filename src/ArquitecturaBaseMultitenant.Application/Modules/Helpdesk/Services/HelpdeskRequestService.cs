@@ -106,22 +106,14 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
                 var created = CreateRequest(request, member, confirmedDraftId, screen, screenPath, nowUtc, origin);
                 if (created.IsFailure) return created.Error;
 
-                Guid? video = null;
-                if (request.VideoGrantId is { } grant)
-                {
-                    if (!uploads.Available) return HelpdeskRequestErrors.FilesUnavailable;
-                    video = await uploads.ConsumeVideoAsync(grant, member, token);
-                    if (await RecheckAsync(member, token) is { } lost) return lost;
-                    if (video is null) return HelpdeskRequestErrors.NotFound;
-                }
+                var video = await ConsumeVideoAsync(request.VideoGrantId, member, token);
+                if (video.IsFailure) return video.Error;
 
                 var row = created.Value;
                 requests.Add(row, HelpdeskParticipant.ForAuthor(row));
-                uploads.Link(row.Id, received, video);
+                uploads.Link(row.Id, received, video.Value);
                 await sync.SendAsync(token);
-                // Por dónde se confirmó solo queda en la auditoría: quien prestó el teléfono tiene que poder verlo.
-                if (origin == HelpdeskRequestOrigin.WhatsApp)
-                    audit.Record(AuditAction.Created, nameof(HelpdeskRequest), row.Id, new Dictionary<string, object?>());
+                RecordChannel(row);
                 idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
                 committed = null;
                 return HelpdeskRequestIdempotencyContributor.Response(row.Id, row.Title);
@@ -136,6 +128,22 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
             // Ante un commit incierto decide el diario del núcleo al reconciliarse con PostgreSQL.
             if (committed.HasValue) await uploads.FinishAsync(received, committed.Value);
         }
+    }
+
+    private async Task<Result<Guid?>> ConsumeVideoAsync(Guid? grant, HelpdeskMemberAccess member, CancellationToken ct)
+    {
+        if (grant is not { } id) return Result.Success<Guid?>(null);
+        if (!uploads.Available) return HelpdeskRequestErrors.FilesUnavailable;
+        var video = await uploads.ConsumeVideoAsync(id, member, ct);
+        if (await RecheckAsync(member, ct) is { } lost) return lost;
+        return video is null ? HelpdeskRequestErrors.NotFound : Result.Success(video);
+    }
+
+    // Por dónde se confirmó solo queda en la auditoría: quien prestó el teléfono tiene que poder verlo.
+    private void RecordChannel(HelpdeskRequest row)
+    {
+        if (row.Origin == HelpdeskRequestOrigin.WhatsApp)
+            audit.Record(AuditAction.Created, nameof(HelpdeskRequest), row.Id, new Dictionary<string, object?>());
     }
 
     public Task<Result<IdempotentReplayResponse>> CreateForIntegrationAsync(CreateHelpdeskRequest request, CancellationToken ct) =>

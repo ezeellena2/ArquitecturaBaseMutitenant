@@ -12,10 +12,15 @@ internal static class WhatsAppGuidancePolicy
 
     /// <summary>Un «sí» suelto, en cualquiera de sus formas. Con otra palabra al lado ya es un pedido.</summary>
     internal static bool IsAffirmation(string text) =>
-        IdentifierNormalizer.FoldDiacritics(text, collapseWhitespace: true).Trim(' ', '¡', '!', '.', '¿', '?', ',') is
-            "si" or "sii" or "sip" or "dale" or "si dale" or "dale si" or "si, dale" or "ok" or "okay" or "oka" or "listo" or "de una" or "perfecto"
-            or "confirmo" or "confirmado" or "confirmar" or "mandalo" or "envialo" or "enviar" or "guardalo" or "hacelo" or "si por favor" or "si, por favor"
-            or "yes" or "yep" or "sure" or "go ahead" or "do it" or "send it" or "confirm" or "yes please" or "yes, please";
+        Affirmations.Contains(IdentifierNormalizer.FoldDiacritics(text, collapseWhitespace: true).Trim(' ', '¡', '!', '.', '¿', '?', ','));
+
+    private static readonly HashSet<string> Affirmations = new(StringComparer.Ordinal)
+    {
+        "si", "sii", "sip", "dale", "si dale", "dale si", "si, dale", "ok", "okay", "oka",
+        "listo", "de una", "perfecto", "confirmo", "confirmado", "confirmar", "mandalo", "envialo", "enviar", "guardalo",
+        "hacelo", "si por favor", "si, por favor", "yes", "yep", "sure", "go ahead", "do it", "send it", "confirm",
+        "yes please", "yes, please",
+    };
 
     internal static bool IsCompound(string text) =>
         text.Contains(" y ", StringComparison.OrdinalIgnoreCase) || text.Contains(" and ", StringComparison.OrdinalIgnoreCase);

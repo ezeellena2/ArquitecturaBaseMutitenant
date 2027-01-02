@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
@@ -24,16 +23,12 @@ internal static class LinkedPersonProposalPolicy
     }
 
     // Quitar una opción o cambiar una fila necesita decir qué se quita o qué cambia: eso lo dibuja la pantalla del área.
+    // Un número sin su nombre también: su formato lo pone la pantalla.
     private static string? TextOf(AssistantProposalValueResponse value)
     {
         if (value.Value.ValueKind == JsonValueKind.Object
             && !(value.Value.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String && op.GetString() == "add")) return null;
         if (!string.IsNullOrWhiteSpace(value.Label)) return value.Label;
-        return value.Value.ValueKind switch
-        {
-            JsonValueKind.String => value.Value.GetString(),
-            JsonValueKind.Number when value.Value.TryGetInt64(out var whole) => whole.ToString("N0", CultureInfo.GetCultureInfo(CultureInfo.CurrentUICulture.Name)),
-            _ => null,
-        };
+        return value.Value.ValueKind == JsonValueKind.String ? value.Value.GetString() : null;
     }
 }

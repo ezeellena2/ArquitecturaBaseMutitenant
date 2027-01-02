@@ -289,6 +289,8 @@ transacción | WhatsAppInboundService.ProcessAsync -> tenant.WhatsAppMemberAssis
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync -> tenant.StoredFiles | aparente
+transacción | WhatsAppPersonActionService.ConsumeAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppPersonActionService.ConsumeAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppPersonQuestionService.ConsumeAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppPersonQuestionService.ConsumeAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppPersonQuestionService.TryTakeBurstAsync -> engagement.WhatsAppConversationLinks | copia-personal
