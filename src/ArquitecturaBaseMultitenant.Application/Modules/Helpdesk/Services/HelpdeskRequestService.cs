@@ -35,13 +35,15 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
             var limits = await submission.SettingsAsync(ct);
             var video = actor.Value.Member is not null && uploads.Available
                 ? await uploads.VideoLimitsAsync(ct) : null;
+            var classifies = actor.Value.Member is not null && await submission.CanClassifyAsync(limits, ct);
             var current = await access.CheckReadAsync(all: false, allowIntegration: true, ct);
             if (current.IsFailure) return current.Error;
             if (!current.Value.SameActor(actor.Value)) return HelpdeskAccessGuard.Forbidden;
             return new HelpdeskLimitsResponse(limits?.RequestsPerHour ?? HelpdeskSettingsLimits.DefaultRequestsPerHour,
                 limits?.MaxCaptures ?? HelpdeskSettingsLimits.DefaultCaptures,
                 limits?.MaxCaptureMegabytes ?? HelpdeskSettingsLimits.DefaultCaptureMegabytes,
-                HelpdeskCapture.Types, uploads.Available, video);
+                HelpdeskCapture.Types, uploads.Available, video)
+            { Classifies = classifies };
         });
 
     public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(CreateHelpdeskRequest request,

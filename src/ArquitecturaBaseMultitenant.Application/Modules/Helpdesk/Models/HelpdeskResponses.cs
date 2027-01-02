@@ -6,7 +6,11 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 
 /// <summary>Topes visibles al pedir ayuda, sin exponer la configuración del proveedor.</summary>
 public sealed record HelpdeskLimitsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
-    IReadOnlyList<string> CaptureTypes, bool StorageAvailable, HelpdeskVideoLimitsResponse? Video = null);
+    IReadOnlyList<string> CaptureTypes, bool StorageAvailable, HelpdeskVideoLimitsResponse? Video = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Classifies { get; init; }
+}
 
 public sealed record HelpdeskSettingsResponse(int RequestsPerHour, int MaxCaptures, int MaxCaptureMegabytes,
     int ClosedRetentionDays, int InactiveRetentionDays, uint Version,

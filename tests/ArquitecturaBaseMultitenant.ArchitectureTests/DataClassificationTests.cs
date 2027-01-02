@@ -59,6 +59,7 @@ public sealed class DataClassificationTests
         typeof(TenantDomain).FullName!, // Verificación de dominios global, administrada desde cada organización.
         typeof(PlatformSettings).FullName!,
         typeof(PlatformJiraConnection).FullName!, // Una cuenta técnica de Plataforma independiente de Soporte.
+        typeof(PlatformOpenRouterCredential).FullName!, // Conexión general protegida y exclusiva de Plataforma.
         typeof(ModuleOffer).FullName!, // Decisión global de Plataforma para todo el catálogo.
         typeof(TenantFeature).FullName!, // Habilitaciones administradas globalmente por Plataforma.
         typeof(PlatformPermissionAssignment).FullName!, // Autorización global de operadores, independiente de una organización.
@@ -80,6 +81,7 @@ public sealed class DataClassificationTests
         typeof(OpenIddictEntityFrameworkCoreToken<Guid>).FullName!,
         "ArquitecturaBaseMultitenant.Infrastructure.Idempotency.IdempotencyKey",
         "ArquitecturaBaseMultitenant.Infrastructure.Caching.CacheTagVersion", // Generación de cada etiqueta de caché (ADR 0052): alcance y versión, sin datos de negocio.
+        "ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationOffer", // Tarifa y comprobante de Plataforma, sin contenido.
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationOperation", // Cargo de Plataforma, sin texto del pedido.
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.PlatformClassificationPeriod", // Acumulados de Plataforma por día y mes UTC.
         "ArquitecturaBaseMultitenant.Infrastructure.Persistence.RateLimitCounter", // Contador durable de una cuota (E9): clave técnica y número, sin IP completa.
