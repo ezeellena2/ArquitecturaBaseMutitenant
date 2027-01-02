@@ -138,6 +138,35 @@ public sealed class PlatformProposalEndpointTests
         Assert.Equal(TenantStatus.PendingApproval, await StatusAsync(stage, organization));
     }
 
+    [Fact]
+    public async Task An_operator_suspended_after_preparing_cannot_open_confirm_or_save_the_proposal()
+    {
+        await using var stage = await Stage.CreateAsync();
+        var suspended = stage.Session.Account.UserId;
+        var (other, otherClient) = await stage.OperatorAsync();
+        using var _ = otherClient;
+        var organization = await stage.OrganizationAsync("Kappa S.A.", TenantStatus.PendingApproval);
+        var (path, shown) = await stage.PreparedAsync(stage.Client, "tenants.approve@1", "Kappa S.A.");
+        var version = shown.GetProperty("target").GetProperty("version").GetUInt32();
+
+        // Otro operador lo suspende con la propuesta abierta y su segundo factor todavía reciente.
+        using (var change = await AccountJourney.PostAsync(otherClient, $"/api/platform/accounts/{suspended:D}/suspend", new { reason = "Dejó el equipo" }, Ct))
+            Assert.True(change.IsSuccessStatusCode, await change.Content.ReadAsStringAsync(Ct));
+
+        using (var read = await stage.Client.GetAsync(path, Ct)) Assert.Equal(HttpStatusCode.Unauthorized, read.StatusCode);
+        using (var attempt = await stage.Client.PostAsJsonAsync(path + "/attempts", new { }, Ct)) Assert.Equal(HttpStatusCode.Unauthorized, attempt.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Stage.SaveAsync(stage.Client, organization, "approve", version, "Papeles en regla")).Status);
+        Assert.Equal(TenantStatus.PendingApproval, await StatusAsync(stage, organization));
+
+        // Lo aprueba el otro: la propuesta del suspendido no queda como aplicada.
+        Assert.Equal(HttpStatusCode.OK, (await Stage.SaveAsync(otherClient, organization, "approve", version, "Papeles en regla")).Status);
+        using (var applied = await stage.Client.PostAsJsonAsync(path + "/applied", new { }, Ct)) Assert.Equal(HttpStatusCode.Unauthorized, applied.StatusCode);
+        Assert.Equal(AssistantProposalStatus.New, await stage.QueryAsync(db => db.Set<PlatformAssistantProposal>().AsNoTracking()
+            .Where(row => row.OwnerUserId == suspended).Select(row => row.State).SingleAsync(Ct)));
+        Assert.Equal(other.UserId, await stage.QueryAsync(db => db.SecurityEvents.AsNoTracking()
+            .Where(row => row.TargetTenantId == organization && row.Type == SecurityEventType.OrganizationApproved).Select(row => row.ActorId).SingleAsync(Ct)));
+    }
+
     internal static bool HasProposal(JsonElement message) =>
         message.TryGetProperty("proposal", out var proposal) && proposal.ValueKind == JsonValueKind.Object;
 

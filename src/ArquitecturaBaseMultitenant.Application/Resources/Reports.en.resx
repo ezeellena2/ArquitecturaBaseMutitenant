@@ -52,5 +52,5 @@
   <data name="Report.organizations@1.Value.status.Suspended" xml:space="preserve"><value>Suspended</value></data>
   <data name="Report.organizations@1.Value.status.Closed" xml:space="preserve"><value>Closed</value></data>
   <data name="Report.organizations@1.Value.source.SelfService" xml:space="preserve"><value>Self service</value></data>
-  <data name="Report.organizations@1.Value.source.Platform" xml:space="preserve"><value>Created from Platform</value></data>
+  <data name="Report.organizations@1.Value.source.Platform" xml:space="preserve"><value>Created by the platform</value></data>
 </root>
