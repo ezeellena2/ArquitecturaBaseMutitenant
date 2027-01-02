@@ -15,6 +15,8 @@ internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvide
     IAssistantChannelLedgerService ledger,
     IAssistantSettingsService settings, IOptions<AssistantOptions> options, TimeProvider clock)
 {
+    private static readonly AssistantCallUsage NothingSent = new(0, 0, 0, 0, 0, 0, 0, true);
+
     internal async Task<Result<T>> ExecuteAsync<T>(Guid id, ExecutionActor actor, AssistantChannelModel model,
         AssistantRequestPlace place, IReadOnlyList<ChatMessage> messages, Func<string?, T?> parse, CancellationToken ct,
         Func<CancellationToken, Task<bool>>? isCurrent = null) where T : class
@@ -35,7 +37,7 @@ internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvide
         try
         {
             response = isCurrent is not null && !await isCurrent(ct)
-                ? new(null, null, AssistantErrors.TurnNotFound.Code)
+                ? new(null, NothingSent, AssistantErrors.TurnNotFound.Code)
                 : await InvokeAsync(client, messages, model.OffersAuthoring, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -46,7 +48,7 @@ internal sealed class AssistantOperatorChannelRequester(IAssistantChannelProvide
         using var finish = new CancellationTokenSource(options.Value.FinalizationTimeout, clock);
         var proposed = response.FailureCode is null ? parse(response.Text) : null;
         var binding = new AssistantFinancialBinding(actor.OwnerUserId, actor.Access, actor.TenantId);
-        var saved = await ledger.FinishPreviewAsync(started.Value, binding, response, proposed is not null, finish.Token);
+        var saved = await ledger.FinishPreviewAsync(started.Value, binding, response, proposed is not null, finish.Token, model.OffersAuthoring);
         if (saved.IsFailure) return saved.Error;
         if (response.FailureCode == AssistantErrors.TurnNotFound.Code) return AssistantErrors.TurnNotFound;
         await settings.RecordProviderOutcomeAsync(model.Binding.Mode, response.FailureCode, model.Version, finish.Token);
