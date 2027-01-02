@@ -79,14 +79,15 @@ test('--instalar copia a .claude las skills versionadas en .agents', async () =>
   assert.equal(await ejecutar(['--instalar', '--back', join(dir, 'nada')], { escribir: c.escribir }), 1);
 });
 
-test('las sesiones de programación se coordinan por reservas y conservan la fila de pruebas', async () => {
+test('las sesiones de programación se coordinan por reservas y no exigen turno para las pruebas', async () => {
   const raiz = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const inicio = await readFile(join(raiz, 'AGENTS.md'), 'utf8');
   const sesiones = inicio.split('\n').find(linea => linea.includes('**Sesiones y cupo.**'));
   assert.ok(sesiones);
   assert.match(sesiones, /sin (?:tope|límite) de chats/i);
   assert.match(sesiones, /reservas compatibles/i);
-  assert.match(sesiones, /fila (?:común )?de pruebas/i);
+  // El dueño sacó los turnos el 02/01/2027. La fila queda optativa.
+  assert.match(inicio, /sin pedir turno/i);
   const plan = await readFile(join(raiz, '.agents/skills/plan-etapa/SKILL.md'), 'utf8');
   assert.match(plan, /Sesiones y cupo.*AGENTS\.md#forma-de-trabajo/);
   for (const texto of [inicio, plan])
