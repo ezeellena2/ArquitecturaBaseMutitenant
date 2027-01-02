@@ -318,7 +318,7 @@
     {
       "clave": "Files:VideoToolDirectory",
       "grupo": "Archivos",
-      "descripcion": "Directorio absoluto de confianza con FFmpeg y FFprobe para procesar videos privados de Soporte. Si falta alguna herramienta no se ofrecen cargas.",
+      "descripcion": "Directorio absoluto de confianza con FFmpeg y FFprobe para procesar videos privados de Soporte. Si falta alguna herramienta no se ofrecen cargas, se avisa al arrancar y se muestra en Configuración de Soporte. Cómo instalarlas: docs/despliegue/archivos.md.",
       "tipo": "string (ruta)",
       "defecto": "",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Infrastructure/Files/LocalFileStore.cs",

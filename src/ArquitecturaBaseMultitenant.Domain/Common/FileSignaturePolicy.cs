@@ -37,5 +37,9 @@ public static class FileMediaTypes
     public const string AudioOgg = "audio/ogg";
     public const string VideoMp4 = "video/mp4";
     public const string Video3Gpp = "video/3gpp";
+    public const string VideoQuickTime = "video/quicktime";
+    public const string VideoWebm = "video/webm";
+    /// <summary>Lo que se puede recibir para convertir. Siempre se guarda como MP4.</summary>
+    public static IReadOnlyList<string> ConvertibleVideos { get; } = Array.AsReadOnly(new[] { VideoMp4, VideoQuickTime, VideoWebm });
     public static IReadOnlyList<string> Images { get; } = Array.AsReadOnly(new[] { Png, Jpeg, Webp });
 }

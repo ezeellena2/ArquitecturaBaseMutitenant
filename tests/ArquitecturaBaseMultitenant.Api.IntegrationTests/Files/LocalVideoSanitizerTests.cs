@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Infrastructure.Files;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Files;
@@ -11,6 +12,15 @@ public sealed partial class LocalVideoSanitizerTests
     private const int Limit = 1024 * 1024;
     private const string Location = "+00.1234-000.4321/";
     private const string Marker = "FICTICIO-B24";
+
+    [Fact]
+    public void Installation_status_tells_an_empty_setting_from_a_folder_without_the_tools()
+    {
+        Assert.Equal(VideoToolStatus.NotConfigured, new LocalVideoSanitizer(" ").Status);
+        Assert.Equal(VideoToolStatus.Missing, new LocalVideoSanitizer("herramientas").Status);
+        Assert.Equal(VideoToolStatus.Missing, new LocalVideoSanitizer(Path.GetTempPath()).Status);
+        Assert.Equal(VideoToolStatus.Ready, new LocalVideoSanitizer(Tools()).Status);
+    }
 
     [Fact]
     public async Task Missing_tools_do_not_fall_back_to_the_original()
@@ -55,6 +65,48 @@ public sealed partial class LocalVideoSanitizerTests
         await DecodeAsync(directory, result);
     }
 
+    [Theory]
+    [InlineData("mov", "video/quicktime", false)]
+    [InlineData("mov", "video/quicktime", true)]
+    [InlineData("mov", "video/mp4", false)]
+    [InlineData("webm", "video/webm", false)]
+    [InlineData("webm", "video/webm", true)]
+    public async Task Quicktime_and_webm_end_as_the_same_clean_mp4(string container, string mediaType, bool audio)
+    {
+        var directory = Tools();
+        var original = await PatternAsync(directory, audio, container);
+        Assert.Contains(Marker, Encoding.UTF8.GetString(original));
+        await using var input = new MemoryStream(original);
+        await using var output = new MemoryStream();
+        var duration = await new LocalVideoSanitizer(directory).SanitizeAsync(input, output, mediaType, Limit, Ct);
+        Assert.NotNull(duration);
+        Assert.InRange(duration.Value.TotalSeconds, 0.9, 1.2);
+        var result = output.ToArray();
+        output.Position = 0;
+        Assert.Equal("video/mp4", FileAudioVideoInspection.Inspect(output, result.AsSpan(0, 32))?.MediaType);
+        var text = Encoding.ASCII.GetString(result);
+        Assert.Contains("avcC", text);
+        Assert.Equal(audio, text.Contains("mp4a", StringComparison.Ordinal));
+        Assert.DoesNotContain(Marker, text);
+        Assert.DoesNotContain("00.1234", text);
+        Assert.DoesNotContain("location", await ReadTagsAsync(directory, result), StringComparison.OrdinalIgnoreCase);
+        await DecodeAsync(directory, result);
+    }
+
+    [Fact]
+    public async Task A_webm_without_image_or_with_another_type_is_rejected()
+    {
+        var directory = Tools();
+        var sanitizer = new LocalVideoSanitizer(directory);
+        await using var output = new MemoryStream();
+        await using var sound = new MemoryStream(await SoundAsync(directory));
+        Assert.Null(await sanitizer.SanitizeAsync(sound, output, "video/webm", Limit, Ct));
+        await using var webm = new MemoryStream(await PatternAsync(directory, audio: false, "webm"));
+        Assert.Null(await sanitizer.SanitizeAsync(webm, output, "video/mp4", Limit, Ct));
+        Assert.Null(await sanitizer.SanitizeAsync(webm, output, "video/x-matroska", Limit, Ct));
+        Assert.Equal(0, output.Length);
+    }
+
     [Fact]
     public async Task Oversized_mislabeled_truncated_or_cancelled_content_never_transfers_bytes()
     {
@@ -97,16 +149,31 @@ public sealed partial class LocalVideoSanitizerTests
         return command;
     }
 
-    internal static async Task<byte[]> PatternAsync(string directory, bool audio)
+    internal static async Task<byte[]> PatternAsync(string directory, bool audio, string container = "mp4")
     {
         var command = Command(directory);
         foreach (var arg in new[] { "-f", "lavfi", "-i", "color=c=blue:s=64x64:r=10:d=1" }) command.ArgumentList.Add(arg);
         if (audio)
             foreach (var arg in new[] { "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=1" }) command.ArgumentList.Add(arg);
-        foreach (var arg in new[] { "-c:v", "libx264", "-bf", "0", "-threads", "1", "-c:a", "aac",
+        string[] codecs = container == "webm" ? ["-c:v", "libvpx", "-c:a", "libopus"] : ["-c:v", "libx264", "-bf", "0", "-c:a", "aac"];
+        foreach (var arg in codecs.Concat(["-threads", "1",
             "-metadata", "location=" + Location, "-metadata", "title=" + Marker, "-metadata:s:v:0", "handler_name=" + Marker,
-            "-movflags", audio ? "frag_keyframe+empty_moov+use_metadata_tags" : "frag_keyframe+empty_moov",
-            "-f", "mp4", "pipe:1" }) command.ArgumentList.Add(arg);
+            .. container == "webm" ? Array.Empty<string>()
+                : ["-movflags", audio ? "frag_keyframe+empty_moov+use_metadata_tags" : "frag_keyframe+empty_moov"],
+            "-f", container, "pipe:1"])) command.ArgumentList.Add(arg);
+        return await OutputAsync(command);
+    }
+
+    private static Task<byte[]> SoundAsync(string directory)
+    {
+        var command = Command(directory);
+        foreach (var arg in new[] { "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=1", "-c:a", "libopus", "-f", "webm", "pipe:1" })
+            command.ArgumentList.Add(arg);
+        return OutputAsync(command);
+    }
+
+    private static async Task<byte[]> OutputAsync(ProcessStartInfo command)
+    {
         using var child = Process.Start(command)!;
         using var result = new MemoryStream();
         await child.StandardOutput.BaseStream.CopyToAsync(result, Ct);

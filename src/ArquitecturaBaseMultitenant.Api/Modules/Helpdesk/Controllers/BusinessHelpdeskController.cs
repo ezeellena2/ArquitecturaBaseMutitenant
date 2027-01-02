@@ -49,7 +49,7 @@ public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests,
         (await queries.ListOwnAsync(new HelpdeskRequestsQuery(query.Search, query.Type, query.Status?.ToString(),
             query.CreatedFromUtc, query.CreatedToUtc, query.After, query.Limit,
             onlyUnseen: query.OnlyUnseen == true)
-        { Statuses = query.Statuses }, ct)).ToActionResult(this);
+        { Statuses = query.Statuses, Sort = query.Sort }, ct)).ToActionResult(this);
 
     [HttpGet("requests")]
     [HasPermission(Permissions.Helpdesk.ReadAll)]
@@ -62,7 +62,7 @@ public sealed class BusinessHelpdeskController(IHelpdeskRequestService requests,
     public async Task<IActionResult> List([FromQuery] HelpdeskRequestsHttpQuery query, CancellationToken ct) =>
         (await queries.ListAsync(new HelpdeskRequestsQuery(query.Search, query.Type, query.Status?.ToString(),
             query.CreatedFromUtc, query.CreatedToUtc, query.After, query.Limit, query.RequestedByUserId)
-        { Statuses = query.Statuses }, ct)).ToActionResult(this);
+        { Statuses = query.Statuses, Sort = query.Sort }, ct)).ToActionResult(this);
 
     [HttpGet("requests/{id:guid}")]
     [HasAnyPermission(Permissions.Helpdesk.Request, Permissions.Helpdesk.ReadAll)]

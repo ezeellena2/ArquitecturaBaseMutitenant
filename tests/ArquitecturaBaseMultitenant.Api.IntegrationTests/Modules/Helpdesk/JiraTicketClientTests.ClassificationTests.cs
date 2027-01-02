@@ -39,7 +39,7 @@ public sealed partial class JiraTicketClientTests
         Assert.Equal("SOP-4", result.JiraKey);
         Assert.Equal(2, posts.Count);
         var fields = posts[0]["fields"]!.AsObject();
-        Assert.Equal(Service, fields["reporter"]!["id"]!.GetValue<string>());
+        Assert.False(fields.ContainsKey("reporter"));
         Assert.Equal("21", fields["priority"]!["id"]!.GetValue<string>());
         Assert.Equal("43", fields["components"]![0]!["id"]!.GetValue<string>());
         fields.Remove("priority");

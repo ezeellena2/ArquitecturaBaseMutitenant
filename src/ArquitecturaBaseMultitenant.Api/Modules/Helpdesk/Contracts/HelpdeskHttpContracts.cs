@@ -9,14 +9,14 @@ public enum HelpdeskStatusFilter { Open, Received, InProgress, Resolved, Deleted
 
 public sealed record OwnHelpdeskRequestsHttpQuery(string? Search, HelpdeskRequestType? Type, HelpdeskStatusFilter? Status,
     DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, bool? OnlyUnseen = null,
-    HelpdeskRequestStatus[]? Statuses = null)
+    HelpdeskRequestStatus[]? Statuses = null, string? Sort = null)
 {
     public override string ToString() => nameof(OwnHelpdeskRequestsHttpQuery);
 }
 
 public sealed record HelpdeskRequestsHttpQuery(string? Search, HelpdeskRequestType? Type, HelpdeskStatusFilter? Status,
     DateTime? CreatedFromUtc, DateTime? CreatedToUtc, string? After, int? Limit, Guid? RequestedByUserId,
-    HelpdeskRequestStatus[]? Statuses = null)
+    HelpdeskRequestStatus[]? Statuses = null, string? Sort = null)
 {
     public override string ToString() => nameof(HelpdeskRequestsHttpQuery);
 }

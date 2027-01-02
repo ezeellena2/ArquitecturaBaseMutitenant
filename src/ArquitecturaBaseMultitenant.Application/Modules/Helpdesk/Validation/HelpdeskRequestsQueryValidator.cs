@@ -23,6 +23,8 @@ internal sealed class HelpdeskRequestsQueryValidator : CursorRequestValidator<He
             .WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(x => x.CreatedToUtc).Must((query, value) => value is null || value.Value.Kind == DateTimeKind.Utc
             && (query.CreatedFromUtc is null || query.CreatedFromUtc < value)).WithMessage(_ => ValidationTexts.FilterInvalid);
+        RuleFor(x => x.Sort).Must(value => value is null || HelpdeskRequestsQuery.SortableFields.Contains(
+            value.StartsWith('-') ? value[1..] : value, StringComparer.Ordinal)).WithMessage(_ => ValidationTexts.FilterInvalid);
         RuleFor(x => x.RequestedByUserId).Must(value => value != Guid.Empty).WithMessage(_ => ValidationTexts.FilterInvalid);
     }
 }

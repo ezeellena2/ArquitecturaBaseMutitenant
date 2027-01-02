@@ -2,6 +2,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Platform;
@@ -49,10 +50,10 @@ public sealed partial class HelpdeskSettingsServiceTests
         var transaction = new FakeUnitOfWork();
         var service = Create(fixture, store, transaction);
         var defaults = await service.GetAsync(Ct);
-        Assert.Equal(new HelpdeskSettingsResponse(10, 5, 5, 90, 365, 0), defaults.Value);
+        Assert.Equal(new HelpdeskSettingsResponse(10, 5, 5, 90, 365, 0) { VideoTools = VideoToolStatus.Missing }, defaults.Value);
         Assert.Equal(0, transaction.Transactions);
         var result = await service.UpdateAsync(Change, Ct);
-        Assert.Equal(new HelpdeskSettingsResponse(25, 0, 6, 120, 400, 0), result.Value);
+        Assert.Equal(new HelpdeskSettingsResponse(25, 0, 6, 120, 400, 0) { VideoTools = VideoToolStatus.Missing }, result.Value);
         Assert.Equal(1, transaction.Commits);
         Assert.Equal(1, transaction.Transactions);
         Assert.Equal(1, store.Reads);
@@ -168,6 +169,8 @@ public sealed partial class HelpdeskSettingsServiceTests
         public uint? Expected { get; private set; }
         public int Reads { get; private set; }
         public bool Edited { get; private set; }
+
+        public VideoToolStatus VideoTools => VideoToolStatus.Missing;
 
         public Task<HelpdeskSettingsResponse?> FindAsync(CancellationToken ct)
         {

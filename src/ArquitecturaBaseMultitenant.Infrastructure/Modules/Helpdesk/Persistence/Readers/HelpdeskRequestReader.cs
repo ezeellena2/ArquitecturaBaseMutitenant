@@ -19,22 +19,48 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
     public async Task<HelpdeskRequestPageRow> ListAsync(HelpdeskRequestsQuery query, HelpdeskReadAccess access,
         bool own, string? privateTitle, CancellationToken ct)
     {
-        var requests = Requests().Where(item => item.TenantId == access.TenantId);
-        var inbox = requests.Select(item => new { Request = item, Unseen = false });
         var unseen = 0;
         if (own)
         {
             if (access is not { Member: { CanRequest: true } member, CredentialId: null }
                 || access.TenantId != member.TenantId || member.TenantId != tenant.RequiredTenantId)
                 return new(new([], null, false), 0);
-            var (mine, pending) = OwnInbox(member);
-            inbox = mine.Select(item => new { Request = item, Unseen = (privateTitle == null || query.OnlyUnseen) && pending.Contains(item.Id) });
             // El contador web precede incluso a la búsqueda y al filtro de novedades.
             if (privateTitle is null)
-                unseen = await pending.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
+                unseen = await OwnInbox(member).Pending.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
         }
         else if (!CanListAll(access))
             return new(new([], null, false), 0);
+
+        var visible = Visible(query, access, own, privateTitle);
+        var count = await visible.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
+        // La tanda siguiente parte de una fila que la persona ve, aunque ya no cumpla los filtros.
+        var page = query.Sort is null or HelpdeskRequestsQuery.DefaultSort
+            ? await visible.ToCursorResultAsync(query, item => item.CreatedAtUtc, item => item.Id, ct)
+            : await visible.ToSortedCursorResultAsync(Visible(query.WithoutFilters(), access, own, privateTitle), query,
+                SortDescriptor.Parse(query.Sort), Sort, DefaultSort, (item => item.CreatedAtUtc, item => item.Id), ct);
+        return Page(page, own, count, unseen);
+    }
+
+    private static readonly SortDescriptor DefaultSort = SortDescriptor.Parse(HelpdeskRequestsQuery.DefaultSort)!;
+    private static readonly SortMap<ListRow> Sort = new()
+    {
+        ["createdAt"] = row => row.CreatedAtUtc,
+        ["title"] = row => row.Title,
+        ["type"] = row => row.Improvement,
+        ["status"] = row => row.Status,
+        // SOP-9 va antes que SOP-10.
+        ["number"] = row => new { Length = row.Number == null ? 0 : row.Number.Length, row.Number },
+    };
+
+    private IQueryable<ListRow> Visible(HelpdeskRequestsQuery query, HelpdeskReadAccess access, bool own, string? privateTitle)
+    {
+        var inbox = Requests().Where(item => item.TenantId == access.TenantId).Select(item => new { Request = item, Unseen = false });
+        if (own)
+        {
+            var (mine, pending) = OwnInbox(access.Member!);
+            inbox = mine.Select(item => new { Request = item, Unseen = (privateTitle == null || query.OnlyUnseen) && pending.Contains(item.Id) });
+        }
 
         if (!own && query.RequestedByUserId is { } authorId)
             inbox = inbox.Where(row => row.Request.AuthorId == authorId);
@@ -75,8 +101,9 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
         });
         if (!own && query is { RequestedByUserId: null, OnlyUnseen: false, Type: null or HelpdeskRequestType.Problem })
             visible = visible.Concat(Incidents(access.TenantId).ApplySearch(query.Search, item => item.Title, item => item.Number));
-
-        return await PageAsync(visible, query, own, unseen, ct);
+        if (query.CreatedFromUtc is { } from) visible = visible.Where(row => row.CreatedAtUtc >= from);
+        if (query.CreatedToUtc is { } to) visible = visible.Where(row => row.CreatedAtUtc < to);
+        return query.SelectedStatuses() is { } statuses ? visible.Where(row => statuses.Contains(row.Status)) : visible;
     }
 
     private bool CanListAll(HelpdeskReadAccess access) =>
@@ -109,14 +136,8 @@ internal sealed class HelpdeskRequestReader(ApplicationDbContext context, ITenan
             });
     }
 
-    private static async Task<HelpdeskRequestPageRow> PageAsync(IQueryable<ListRow> visible,
-        HelpdeskRequestsQuery query, bool own, int unseen, CancellationToken ct)
+    private static HelpdeskRequestPageRow Page(CursorResult<ListRow> page, bool own, int count, int unseen)
     {
-        if (query.CreatedFromUtc is { } from) visible = visible.Where(row => row.CreatedAtUtc >= from);
-        if (query.CreatedToUtc is { } to) visible = visible.Where(row => row.CreatedAtUtc < to);
-        if (query.SelectedStatuses() is { } statuses) visible = visible.Where(row => statuses.Contains(row.Status));
-        var count = await visible.Take(HelpdeskRequestPageResponse.CountLimit + 1).CountAsync(ct);
-        var page = await visible.ToCursorResultAsync(query, item => item.CreatedAtUtc, item => item.Id, ct);
         var rows = page.Items.Select(item => new HelpdeskRequestRow(
             new HelpdeskRequestListItemResponse(item.Id, item.Number,
                 item.Improvement ? HelpdeskRequestType.Improvement : HelpdeskRequestType.Problem, item.Title,

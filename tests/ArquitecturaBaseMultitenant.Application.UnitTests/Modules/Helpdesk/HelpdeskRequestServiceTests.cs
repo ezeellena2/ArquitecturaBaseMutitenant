@@ -47,7 +47,7 @@ public sealed partial class HelpdeskRequestServiceTests
         Assert.Equal(9_000_000L, video.MaxBytes);
         Assert.Equal(75, video.MaxDurationSeconds);
         Assert.Equal(FileUploadGrant.BlockSize, video.BlockBytes);
-        Assert.Equal(["video/mp4"], video.MediaTypes);
+        Assert.Equal(["video/mp4", "video/quicktime", "video/webm"], video.MediaTypes);
         fixture.Storage = false;
 
         fixture.Settings = new(2, 0, 3, 180, 365, 1);
@@ -520,6 +520,8 @@ public sealed partial class HelpdeskRequestServiceTests
             if (ExpectedDigest is not null) LinkedPhotos++;
             Links.Add(link);
         }
+
+        public VideoToolStatus VideoTools => VideoToolStatus.Ready;
 
         public Task<HelpdeskSettingsResponse?> FindAsync(CancellationToken ct)
         {

@@ -4,7 +4,7 @@ using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
-/// <summary>Lee una parte por vez. La entrada común de archivos solo recibe la salida del saneador, jamás el original.</summary>
+/// <summary>Lee una parte por vez. La entrada común de archivos solo recibe la salida del saneador, siempre MP4, jamás el original.</summary>
 internal sealed class LocalVideoAssembler(IFileStore store, IVideoSanitizer sanitizer, IFileIntake intake, TimeProvider clock) : IVideoAssembler
 {
     public async Task<VerifiedFile?> PrepareAsync(VideoUploadParts input, Func<CancellationToken, Task<FileUploadGrant?>> authorizedGrant,
@@ -13,7 +13,7 @@ internal sealed class LocalVideoAssembler(IFileStore store, IVideoSanitizer sani
         var grant = input.Grant;
         async Task<bool> AllowedAsync() => await authorizedGrant(ct) == grant && clock.GetUtcNow().UtcDateTime < grant.ExpiresAtUtc;
 
-        if (grant.CompletedFileId.HasValue || grant.GrantId == Guid.Empty || grant.MediaType != FileMediaTypes.VideoMp4
+        if (grant.CompletedFileId.HasValue || grant.GrantId == Guid.Empty || !FileMediaTypes.ConvertibleVideos.Contains(grant.MediaType)
             || grant.ByteLength <= 0 || grant.ByteLength > input.MaxBytes || input.MaxDuration <= TimeSpan.Zero
             || grant.BlockLength(input.Blocks.Count).HasValue || !await AllowedAsync()) return null;
 
@@ -26,14 +26,14 @@ internal sealed class LocalVideoAssembler(IFileStore store, IVideoSanitizer sani
             || clean.Length == 0 || clean.Length > input.MaxBytes || !await AllowedAsync()) return null;
 
         clean.Position = 0;
-        var declared = new DeclaredFile("video.mp4", grant.MediaType, clean.Length);
+        var declared = new DeclaredFile("video.mp4", FileMediaTypes.VideoMp4, clean.Length);
         var result = await intake.IntakeAsync(grant.Owner.Use, clean, declared, input.MaxBytes, ct);
         if (result.File is not { } file) return null;
 
         var transferred = false;
         try
         {
-            if (file.OrganizationId != grant.Owner.TenantId || file.Use != grant.Owner.Use || file.MediaType != grant.MediaType
+            if (file.OrganizationId != grant.Owner.TenantId || file.Use != grant.Owner.Use || file.MediaType != FileMediaTypes.VideoMp4
                 || file.ByteLength != clean.Length || !await AllowedAsync()) return null;
             ct.ThrowIfCancellationRequested();
             transferred = true;

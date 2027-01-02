@@ -7,7 +7,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 public sealed record HelpdeskVideoLimits(long MaxBytes, TimeSpan MaxDuration, int GrantsPerHour, TimeSpan Lifetime)
 {
     public bool Allows(long byteLength, string mediaType) => byteLength > 0 && byteLength <= MaxBytes
-        && mediaType == FileMediaTypes.VideoMp4 && MaxDuration > TimeSpan.Zero && GrantsPerHour > 0 && Lifetime > TimeSpan.Zero;
+        && FileMediaTypes.ConvertibleVideos.Contains(mediaType) && MaxDuration > TimeSpan.Zero && GrantsPerHour > 0 && Lifetime > TimeSpan.Zero;
 }
 
 /// <summary>Destino de la Api por identificador. Nunca entrega la clave privada de almacenamiento.</summary>

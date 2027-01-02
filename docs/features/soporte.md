@@ -50,7 +50,7 @@ En `/api/organization/helpdesk`, `GET notice-preferences` devuelve la configurac
 
 ## Buscar y continuar
 
-La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acceso. Con 1.000 coincidencias el total es exacto. A partir de 1.001 dice **más de 1.000**. **Ver más** sigue después de la última fila del orden elegido, incluso cuando varios pedidos tienen la misma fecha. Al cambiar los filtros se empieza de nuevo.
+La búsqueda se hace en el servidor, sobre todos los pedidos que permite el acceso. Con 1.000 coincidencias el total es exacto. A partir de 1.001 dice **más de 1.000**. **Ver más** sigue después de la última fila del orden elegido, incluso cuando varios pedidos tienen la misma fecha. La organización puede ordenar por asunto, estado, fecha, tipo o número. La posición se relee en cada tanda: si cambia el valor por el que se ordena, como el estado del último pedido visible, la lista sigue desde su lugar nuevo y hay que recargarla para ver los que quedaron en el medio. Si la última fila mostrada cambia de estado y sale del filtro, la tanda siguiente parte igual de su lugar. Lo comprueba `HelpdeskRequestSearchTests`. Al cambiar los filtros o el orden se empieza de nuevo.
 
 ## Canales
 
@@ -92,13 +92,13 @@ Llamada `{"name":"helpdesk_requests_v1","arguments":{"metrics":[{"key":"count"}]
 
 1. La API comprueba permisos, disponibilidad, formato de las capturas y cupo. Guarda el pedido y el turno de envío en la misma transacción. La clave de idempotencia evita duplicar el alta si se pierde la respuesta.
 2. El turno `helpdesk.sync-requests` actualiza la fila de Plataforma por revisión. El detalle se consulta en la organización de origen. Las capturas se referencian desde el registro común de archivos.
-3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md) como informante. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse o se reanuda una entrega sin vínculo, antes de repetir el alta hacen falta dos búsquedas vacías fiables separadas por al menos cinco minutos. La bandeja y la cola aplican el mismo control de página completa. Una advertencia, un error, una página parcial o datos de paginación incompatibles no cuentan como ausencia. Lo comprueba `JiraTicketClientTests` con respuestas simuladas. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
+3. El envío usa la [cuenta técnica compartida de Plataforma](../despliegue/jira.md). Jira la pone como informante al crear y el alta no envía ese dato, que exigiría otro permiso. Soporte conserva el proyecto SOP, los tipos y la etiqueta de instalación. Si se pierde el acuse o se reanuda una entrega sin vínculo, antes de repetir el alta hacen falta dos búsquedas vacías fiables separadas por al menos cinco minutos. La bandeja y la cola aplican el mismo control de página completa. Una advertencia, un error, una página parcial o datos de paginación incompatibles no cuentan como ausencia. Lo comprueba `JiraTicketClientTests` con respuestas simuladas. La campana puede avisar al operador de entregas demoradas sin mostrar el título.
 4. Una señal firmada inicia la relectura. Un borrado confirmado se registra directamente. Los avisos en vivo hacen que el navegador consulte con los permisos actuales.
 5. El trabajo diario contrasta cambios y retira pedidos vencidos. Durante el mantenimiento de una organización espera al siguiente recorrido. Apagar el módulo mantiene la conservación de los datos.
 
 ## Video de un pedido
 
-La persona puede [revisar y subir un MP4](../manual/organizacion/soporte.mdx#revisar-y-subir-el-video) además de las capturas. La reserva pertenece a una organización, una cuenta y un período de acceso. La versión saneada se vincula una sola vez al confirmar el pedido. Las partes y las cargas abandonadas se limpian por separado. El archivo vinculado se retira con el pedido.
+La persona puede [revisar y subir un MP4, un MOV o un WebM](../manual/organizacion/soporte.mdx#revisar-y-subir-el-video) además de las capturas. Los tres pasan por `LocalVideoSanitizer`, aislado y con los mismos topes, y se guardan como MP4. La reserva conserva el formato que se va a subir. Durante un despliegue, una copia anterior puede rechazar un MOV o un WebM al terminar la carga, sin guardar nada, y se puede volver a intentar. La reserva pertenece a una organización, una cuenta y un período de acceso. La versión saneada se vincula una sola vez al confirmar el pedido. Las partes y las cargas abandonadas se limpian por separado. El archivo vinculado se retira con el pedido.
 
 La reproducción exige una sesión vigente y un permiso breve para ese archivo. Cada tramo vuelve a consultar el acceso al pedido, también en la [bandeja de Plataforma](../manual/plataforma/soporte.mdx). El aviso de un pedido no habilita la reproducción.
 

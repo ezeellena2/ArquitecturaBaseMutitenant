@@ -57,7 +57,7 @@ public sealed partial class JiraTicketClientTests
     [InlineData(CloudSite, true)]
     [InlineData("https://otro.atlassian.net", false)]
     [InlineData("https://api.atlassian.com/ex/jira/88bed66d-4409-4b37-9699-f38d953beb59", false)]
-    public async Task Native_creation_checks_the_issue_origin_and_reporter(string origin, bool linked)
+    public async Task Native_creation_checks_the_issue_origin_and_leaves_the_reporter_to_Jira(string origin, bool linked)
     {
         using var transport = new CloudTransport { ResponseOrigin = origin };
         using var http = transport.CreateClient("");
@@ -109,7 +109,7 @@ public sealed partial class JiraTicketClientTests
             if (request.Method == HttpMethod.Get) return Json(new { active = Active, accountId = "cuenta" });
             Assert.Equal(HttpMethod.Post, request.Method);
             var fields = (await request.Content!.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("fields");
-            Assert.Equal("cuenta", fields.GetProperty("reporter").GetProperty("id").GetString());
+            Assert.False(fields.TryGetProperty("reporter", out _));
             Assert.Equal("SOP", fields.GetProperty("project").GetProperty("key").GetString());
             return Json(new { id = "123", key = "SOP-4", self = ResponseOrigin + "/rest/api/3/issue/123" }, HttpStatusCode.Created);
         }
