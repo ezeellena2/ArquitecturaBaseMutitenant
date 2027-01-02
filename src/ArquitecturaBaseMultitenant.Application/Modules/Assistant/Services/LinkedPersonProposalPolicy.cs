@@ -7,8 +7,9 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// <summary>Muestra una propuesta en un canal de texto. Un dato que no se puede nombrar entero la manda a la pantalla.</summary>
 internal static class LinkedPersonProposalPolicy
 {
-    internal static LinkedPersonProposal From(AssistantProposalResponse shown)
+    internal static LinkedPersonProposal From(AssistantProposalView view)
     {
+        var shown = view.Response;
         var lines = shown.Values.Select(value => (value.FieldName, Text: TextOf(value), value.Before)).ToArray();
         var complete = lines.All(line => !string.IsNullOrWhiteSpace(line.FieldName) && line.Text is not null);
         var state = shown.State != AssistantProposalState.New ? LinkedPersonProposalState.Closed
@@ -19,6 +20,7 @@ internal static class LinkedPersonProposalPolicy
             Lines = [.. lines.Where(line => !string.IsNullOrWhiteSpace(line.FieldName) && line.Text is not null)
                 .Select(line => new LinkedPersonProposalLine(line.FieldName!, line.Text!, line.Before))],
             Effect = shown.Effect,
+            IsPrivate = view.Review?.IsPrivate ?? false,
         };
     }
 

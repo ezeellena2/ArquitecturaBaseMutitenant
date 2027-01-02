@@ -376,9 +376,24 @@
       "tarea": null
     },
     {
+      "clave": "Assistant:Channel:PersonActionsAllowedSinceUtc",
+      "grupo": "Asistente",
+      "descripcion": "Hora UTC, como 2027-01-10T12:00:00Z, desde la que la pantalla del permiso avisa que por WhatsApp también se confirman cambios: cuando terminó de publicarse ese front. Quien permitió su WhatsApp antes solo consulta, hasta que lo corte y lo vuelva a permitir. Es obligatoria para prender Assistant:Channel:PersonActionsEnabled: sin ella la API no arranca.",
+      "tipo": "DateTimeOffset (UTC)",
+      "defecto": null,
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Assistant:Channel:PersonActionsEnabled",
       "grupo": "Asistente",
-      "descripcion": "Habilita que un empleado confirme con un botón de WhatsApp un cambio simple que le preparó su Asistente, como mandar un pedido a Soporte. Se prende un despliegue después, cuando todas las copias atienden whatsapp.save-assistant-action (ADR 0060), y necesita Assistant:Channel:PersonQuestionsEnabled. Aun prendido, solo ofrece las acciones calificadas con el modelo de la organización. Apagado, el Asistente explica en qué pantalla se hace.",
+      "descripcion": "Habilita que un empleado confirme con un botón de WhatsApp un cambio simple que le preparó su Asistente, como mandar un pedido a Soporte. Se prende un despliegue después, cuando todas las copias atienden whatsapp.save-assistant-action (ADR 0060), y necesita Assistant:Channel:PersonQuestionsEnabled y Assistant:Channel:PersonActionsAllowedSinceUtc. Aun prendido, solo ofrece las acciones calificadas con el modelo de la organización. Apagado, el Asistente explica en qué pantalla se hace.",
       "tipo": "bool",
       "defecto": "false",
       "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",

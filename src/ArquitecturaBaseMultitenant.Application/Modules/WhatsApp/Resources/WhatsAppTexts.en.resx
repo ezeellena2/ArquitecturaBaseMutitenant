@@ -1225,7 +1225,7 @@ View: {1}</value>
 View: {0}</value>
   </data>
   <data name="Person.Action.OnScreen" xml:space="preserve">
-    <value>I saved nothing: this is finished in the app. {0}</value>
+    <value>This is finished in the app. Check there whether it was already done: {0}</value>
   </data>
   <data name="Person.Action.Replaced" xml:space="preserve">
     <value>That proposal has changed. Use the latest one.</value>
@@ -1240,7 +1240,7 @@ View: {0}</value>
     <value>You no longer have permission for "{0}". I saved nothing.</value>
   </data>
   <data name="Person.Action.Off" xml:space="preserve">
-    <value>That feature is no longer on. I saved nothing.</value>
+    <value>That feature is no longer on. Check in the app whether it was already done.</value>
   </data>
   <data name="Person.Action.Rejected" xml:space="preserve">
     <value>{0}
@@ -1260,9 +1260,9 @@ I saved nothing.</value>
     <value>Tap "{0}" to confirm it.</value>
   </data>
   <data name="Person.Action.NotAllowed" xml:space="preserve">
-    <value>I saved nothing: this chat is no longer allowed in your account.</value>
+    <value>I can no longer make changes from this chat: it isn't allowed in your account. Check in the app whether it was already done.</value>
   </data>
   <data name="Person.Action.Taken" xml:space="preserve">
-    <value>I saved nothing: a person is attending this chat. To do it, go to the app: {0}</value>
+    <value>I can't make changes from this chat right now: a person is attending it. Check in the app whether it was already done: {0}</value>
   </data>
 </root>

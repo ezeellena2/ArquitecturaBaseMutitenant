@@ -130,13 +130,14 @@ public sealed partial class WhatsAppPersonQuestionTests
         await SignalQueue.ConsumeAsync(scene.Host, ask, Ct);
         Assert.Contains(scene.Queue.Pending, signal => signal.Message is ExecuteAssistantTurn);
         await DeleteConversationAsync(ana);
-        await scene.AnswerAsync();
+        var removed = Assert.Single(scene.Queue.Pending, signal => signal.Message is DeliverWhatsAppPersonAnswer { Removed: true }).Message;
         await scene.AnswerAsync();
 
         var chat = await scene.ChatAsync(ana);
         Assert.Equal((WhatsAppAttentionMode.Person, WhatsAppNeedsPersonReason.RequestedPerson), (chat.AttentionMode, chat.NeedsPersonReason));
         Assert.NotNull(chat.WaitingSinceUtc);
         // La cola lo repite: el pase va una sola vez y no llega nada de lo que se había consultado.
+        await SignalQueue.ConsumeAsync(scene.Host, removed, Ct);
         await scene.AnswerAsync();
         Assert.Contains("Te paso con una persona", Assert.Single(scene.Received(ana)), StringComparison.Ordinal);
     }

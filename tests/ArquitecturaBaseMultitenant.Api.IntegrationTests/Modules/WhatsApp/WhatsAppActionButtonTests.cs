@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,6 +14,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Features;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Idempotency;
@@ -126,6 +128,9 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
         Assert.Contains("Todavía no guardé nada", summary, StringComparison.Ordinal);
         Assert.Contains("/org/asistente?tenant=" + scene.Journey.Tenant + "&conversation=", summary, StringComparison.Ordinal);
         Assert.Empty(scene.Meta.Buttons(ana.Phone));
+        // De un pedido privado no sale nada de lo que se contó, ni lo que escribió el modelo. Los otros van resumidos.
+        foreach (var value in new[] { Problem, Detail[..20], "Te lo preparé." })
+            Assert.Equal(reason != "private" && (reason != "long" || value != Detail[..20]), summary.Contains(value, StringComparison.Ordinal));
         // Sin botón no hay nada que recordarle: «sí» sigue como cualquier respuesta.
         await scene.WriteAsync(ana, "sí");
         Assert.DoesNotContain(scene.Received(ana), text => text.Contains("Tocá «", StringComparison.Ordinal));
@@ -138,11 +143,11 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
     [InlineData("deleted", "Esta propuesta venció.")]
     [InlineData("role", "Cambió desde que te lo mostré. No guardé nada.")]
     [InlineData("permission", "Ya no tenés permiso para «Invitar usuario». No guardé nada.")]
-    [InlineData("consent", "No guardé nada: este chat ya no está permitido en tu cuenta.")]
-    [InlineData("member", "No guardé nada: este chat ya no está permitido en tu cuenta.")]
-    [InlineData("taken", "No guardé nada: este chat lo está atendiendo una persona.")]
-    [InlineData("module", "Esa función ya no está prendida. No guardé nada.")]
-    [InlineData("organization", "Esa función ya no está prendida. No guardé nada.")]
+    [InlineData("consent", "Desde este chat ya no puedo hacer cambios: no está permitido en tu cuenta.")]
+    [InlineData("member", "Desde este chat ya no puedo hacer cambios: no está permitido en tu cuenta.")]
+    [InlineData("taken", "Ahora no puedo hacer cambios desde este chat: lo está atendiendo una persona.")]
+    [InlineData("module", "Esa función ya no está prendida. Fijate en la app si ya había quedado.")]
+    [InlineData("organization", "Esa función ya no está prendida. Fijate en la app si ya había quedado.")]
     [InlineData("coexistence", "Te contesté en la app")]
     [InlineData("application", "Eso ya está hecho.")]
     public async Task Whatever_changed_between_the_card_and_the_button_is_explained_and_nothing_is_saved(string change, string expected)
@@ -177,7 +182,7 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
         gate.AfterAttempt = async () => { using var cut = await AllowAsync(ana, allowed: false); Assert.Equal(HttpStatusCode.OK, cut.StatusCode); };
         await TapAsync(scene, ana);
         await scene.AnswerAsync();
-        Assert.Contains("este chat ya no está permitido", scene.Received(ana)[^1], StringComparison.Ordinal);
+        Assert.Contains("Desde este chat ya no puedo hacer cambios", scene.Received(ana)[^1], StringComparison.Ordinal);
         Assert.Empty(await RequestsAsync(scene));
     }
 
@@ -228,7 +233,7 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.OK, attempt.StatusCode);
             var key = (await WhatsAppAttentionJourney.JsonAsync(attempt, Ct)).GetProperty("idempotencyKey").GetString();
             using var application = await SendFromApplicationAsync(ana, key!);
-            Assert.False(application.IsSuccessStatusCode);
+            Assert.Equal(RequestErrors.IdempotencyKeyReusedCode, (await WhatsAppAttentionJourney.JsonAsync(application, Ct)).GetProperty("code").GetString());
         }
         resume.SetResult();
         await first;
@@ -253,6 +258,74 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
             Assert.Equal(HttpStatusCode.Accepted, sent.StatusCode);
         await scene.AnswerAsync();
         Assert.Contains("Eso ya está hecho.", scene.Received(ana)[^1], StringComparison.Ordinal);
+        Assert.Single(await RequestsAsync(scene));
+    }
+
+    [Fact]
+    public async Task Deleting_the_conversation_between_the_save_and_its_mark_still_says_it_was_sent()
+    {
+        var gate = new Gate();
+        await using var scene = await StartAsync(gate);
+        var ana = await PreparedAsync(scene, [Permissions.Assistant.Use], "helpdesk.create@2", Request());
+        gate.BeforeMark = () => DeleteConversationAsync(ana);
+        await TapAsync(scene, ana);
+        await scene.AnswerAsync();
+        Assert.Contains("Soporte ya tiene tu pedido", scene.Received(ana)[^1], StringComparison.Ordinal);
+        Assert.Single(await RequestsAsync(scene));
+    }
+
+    [Fact]
+    public async Task Another_copy_that_marks_it_first_does_not_break_the_one_that_saved()
+    {
+        var (gate, reached, resume) = (new Gate(), new TaskCompletionSource(), new TaskCompletionSource());
+        await using var scene = await StartAsync(gate);
+        var ana = await PreparedAsync(scene, [Permissions.Assistant.Use], "helpdesk.create@2", Request());
+        // La que guardó se queda justo antes de marcar, con la propuesta que leyó. La otra encuentra el comprobante y la marca.
+        gate.BeforeMark = () => { gate.BeforeMark = null; reached.SetResult(); return resume.Task; };
+        await TapAsync(scene, ana);
+        var save = Assert.Single(scene.Queue.Pending, signal => signal.Message is SaveWhatsAppAssistantAction).Message;
+        scene.Queue.Lose();
+        var first = SignalQueue.ConsumeAsync(scene.Host, save, Ct);
+        await reached.Task.WaitAsync(TimeSpan.FromMinutes(1), Ct);
+        await SignalQueue.ConsumeAsync(scene.Host, save, Ct);
+        resume.SetResult();
+        await first;
+        await scene.AnswerAsync();
+        Assert.Contains("Eso ya está hecho.", scene.Received(ana)[^1], StringComparison.Ordinal);
+        Assert.Equal(2, scene.Received(ana).Count);
+        Assert.Single(await RequestsAsync(scene));
+    }
+
+    [Theory]
+    [InlineData("taken", false)]
+    [InlineData("consent", false)]
+    [InlineData("organization", false)]
+    [InlineData("taken", true)]
+    public async Task What_was_already_saved_is_never_denied_when_the_chat_can_no_longer_be_used(string change, bool stopped)
+    {
+        var gate = new Gate();
+        await using var scene = await StartAsync(gate);
+        var ana = await PreparedAsync(scene, [Permissions.Assistant.Use], "helpdesk.create@2", Request());
+        await TapAsync(scene, ana);
+        if (stopped)
+        {
+            // La copia se cae con el pedido guardado y la cola repite el mismo toque.
+            var save = Assert.Single(scene.Queue.Pending, signal => signal.Message is SaveWhatsAppAssistantAction).Message;
+            gate.BeforeMark = () => throw new InvalidOperationException("The copy stopped after saving.");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SignalQueue.ConsumeAsync(scene.Host, save, Ct));
+            gate.BeforeMark = null;
+        }
+        else
+        {
+            await scene.AnswerAsync();
+            await TapAsync(scene, ana);
+        }
+        await WhatsAppPersonQuestionTests.ChangeAsync(scene, ana, default, change);
+        await scene.AnswerAsync();
+
+        var answer = scene.Received(ana)[^1];
+        Assert.Contains("si ya había quedado", answer, StringComparison.Ordinal);
+        foreach (var hidden in new[] { "guardé", "no hice", Problem, Detail }) Assert.DoesNotContain(hidden, answer, StringComparison.OrdinalIgnoreCase);
         Assert.Single(await RequestsAsync(scene));
     }
 
@@ -329,9 +402,11 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
     [Theory]
     [InlineData("off")]
     [InlineData("unqualified")]
+    [InlineData("older")]
     public async Task Without_its_switch_or_its_exam_no_change_is_offered(string missing)
     {
-        await using var scene = await StartAsync(enabled: missing != "off", qualified: missing != "unqualified");
+        await using var scene = await StartAsync(enabled: missing != "off", qualified: missing != "unqualified",
+            allowedSince: missing == "older" ? TimeProvider.System.GetUtcNow().AddHours(1) : default);
         var ana = await scene.Journey.EmployeeAsync([Permissions.Assistant.Use]);
         await scene.AllowAsync(ana);
         scene.Model.ReplyText = "Se hace en Soporte.";
@@ -342,14 +417,16 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
         Assert.Empty(scene.Meta.Buttons(ana.Phone));
     }
 
-    private Task<Scene> StartAsync(Gate? gate = null, bool enabled = true, bool qualified = true) => StartedAsync(factory, gate, enabled, qualified);
+    private Task<Scene> StartAsync(Gate? gate = null, bool enabled = true, bool qualified = true, DateTimeOffset allowedSince = default) =>
+        StartedAsync(factory, gate, enabled, qualified, allowedSince);
 
-    private static async Task<Scene> StartedAsync(ApiFactory factory, Gate? gate, bool enabled, bool qualified)
+    private static async Task<Scene> StartedAsync(ApiFactory factory, Gate? gate, bool enabled, bool qualified, DateTimeOffset allowedSince)
     {
         var scene = await Scene.StartAsync(factory, builder =>
         {
             HelpdeskTestHost.Configure(builder, syncWorker: false);
             builder.UseSetting("Assistant:Channel:PersonActionsEnabled", enabled ? "true" : "false");
+            builder.UseSetting("Assistant:Channel:PersonActionsAllowedSinceUtc", allowedSince.ToString("O", CultureInfo.InvariantCulture));
             builder.ConfigureTestServices(services =>
             {
                 if (qualified) services.Replace(ServiceDescriptor.Singleton(provider => AssistantTurnRoomTests.Stage.QualifyEveryAction(provider)));
@@ -542,6 +619,7 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
     {
         internal Func<Task>? AfterAttempt { get; set; }
         internal Func<Task>? BeforeWrite { get; set; }
+        internal Func<Task>? BeforeMark { get; set; }
     }
 
     private sealed class GatedWriter(IAssistantActionWriter inner, Gate gate) : IAssistantActionWriter
@@ -569,6 +647,10 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
         public Task<Result<AssistantProposalResponse>> AppliedAsync(Guid proposalId, AssistantProposalAppliedRequest request, CancellationToken ct) =>
             inner.AppliedAsync(proposalId, request, ct);
 
-        public Task<Result> AcknowledgeAsync(Guid proposalId, CancellationToken ct) => inner.AcknowledgeAsync(proposalId, ct);
+        public async Task<Result> AcknowledgeAsync(Guid proposalId, CancellationToken ct)
+        {
+            if (gate.BeforeMark is { } before) await before();
+            return await inner.AcknowledgeAsync(proposalId, ct);
+        }
     }
 }

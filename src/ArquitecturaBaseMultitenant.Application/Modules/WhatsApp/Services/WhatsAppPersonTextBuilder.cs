@@ -45,6 +45,9 @@ internal sealed partial class WhatsAppPersonTextBuilder(WhatsAppRecipientCulture
         var profile = await ProfileAsync(chat, ct);
         // WhatsApp marca la negrita con un asterisco y no tiene títulos.
         var text = Heading().Replace(Bold().Replace(answer.Text!.Trim(), "*$1*"), string.Empty);
+        if (answer.Proposal is { IsPrivate: true } hidden)
+            return new(hidden.State == LinkedPersonProposalState.Closed ? WhatsAppTexts.Format("Person.InApp", profile, Assistant(conversationId))
+                : WhatsAppTexts.Format("Person.Card.Review", profile, hidden.Effect ?? string.Empty, Assistant(conversationId)));
         if (answer.Proposal is { State: not LinkedPersonProposalState.Closed } proposal) return Propose(text, proposal, conversationId, profile);
         if (answer.Choices.Count > 0) return Offer(Cut(text), answer.Choices);
         return new(WhatsAppTexts.Format("Person.AnswerLink", profile, Cut(text), Assistant(conversationId)));

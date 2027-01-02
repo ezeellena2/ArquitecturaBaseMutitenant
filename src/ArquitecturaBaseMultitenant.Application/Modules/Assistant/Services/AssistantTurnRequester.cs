@@ -18,7 +18,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
     AssistantTurnPreparationBuilder preparation, AssistantTurnAdmissionGuard admission, AssistantTurnSignalIssuer signals, TimeProvider clock)
 {
     internal Task<Result<AssistantTurnPreparation>> PrepareAsync(Guid? conversationId, CancellationToken ct,
-        AssistantMessageContextInput? context = null, bool channel = false) => preparation.BuildAsync(conversationId, ct, context, channel);
+        AssistantMessageContextInput? context = null, DateTime? channelAllowedAtUtc = null) =>
+        preparation.BuildAsync(conversationId, ct, context, channelAllowedAtUtc);
 
     internal async Task<Result<AssistantTurnAdmission>> AdmitAsync(Guid conversationId, SendAssistantMessageRequest input,
         AssistantTurnPreparation prepared, CancellationToken ct, AssistantPersonAdmission? person = null)

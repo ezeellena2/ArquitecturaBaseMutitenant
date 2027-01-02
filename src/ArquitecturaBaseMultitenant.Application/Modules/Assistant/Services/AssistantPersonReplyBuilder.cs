@@ -39,7 +39,7 @@ internal sealed class AssistantPersonReplyBuilder(IAssistantTurnRepository turns
             MessageId = message.Id,
             Proposal = message.Proposal is { Kind: AssistantProposalKind.Action, Id: var proposalId }
                 && await proposals.FindAsync(actor.OwnerUserId, actor.Access, proposalId, ct) is { } proposal
-                    ? LinkedPersonProposalPolicy.From((await views.BuildAsync(proposal, ct)).Response) : null,
+                    ? LinkedPersonProposalPolicy.From(await views.BuildAsync(proposal, ct)) : null,
             Choices = [.. (message.Choices ?? []).Select(choice => new LinkedPersonChoice(Guid.Parse(choice.Id), choice.Label))],
         }, reads.Restore(turn.ChannelReads));
     }

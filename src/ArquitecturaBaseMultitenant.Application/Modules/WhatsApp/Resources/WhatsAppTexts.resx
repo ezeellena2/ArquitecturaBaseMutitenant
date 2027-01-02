@@ -1225,7 +1225,7 @@ Ver: {1}</value>
 Ver: {0}</value>
   </data>
   <data name="Person.Action.OnScreen" xml:space="preserve">
-    <value>No guardé nada: esto se termina en la app. {0}</value>
+    <value>Esto se termina en la app. Fijate ahí si ya había quedado: {0}</value>
   </data>
   <data name="Person.Action.Replaced" xml:space="preserve">
     <value>Esa propuesta ya cambió. Usá la última.</value>
@@ -1240,7 +1240,7 @@ Ver: {0}</value>
     <value>Ya no tenés permiso para «{0}». No guardé nada.</value>
   </data>
   <data name="Person.Action.Off" xml:space="preserve">
-    <value>Esa función ya no está prendida. No guardé nada.</value>
+    <value>Esa función ya no está prendida. Fijate en la app si ya había quedado.</value>
   </data>
   <data name="Person.Action.Rejected" xml:space="preserve">
     <value>{0}
@@ -1260,9 +1260,9 @@ No guardé nada.</value>
     <value>Tocá «{0}» para confirmarlo.</value>
   </data>
   <data name="Person.Action.NotAllowed" xml:space="preserve">
-    <value>No guardé nada: este chat ya no está permitido en tu cuenta.</value>
+    <value>Desde este chat ya no puedo hacer cambios: no está permitido en tu cuenta. Fijate en la app si ya había quedado.</value>
   </data>
   <data name="Person.Action.Taken" xml:space="preserve">
-    <value>No guardé nada: este chat lo está atendiendo una persona. Para hacerlo, entrá a la app: {0}</value>
+    <value>Ahora no puedo hacer cambios desde este chat: lo está atendiendo una persona. Fijate en la app si ya había quedado: {0}</value>
   </data>
 </root>

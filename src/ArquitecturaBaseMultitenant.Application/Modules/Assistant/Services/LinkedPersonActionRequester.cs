@@ -79,8 +79,8 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
         if (!await channelAllowed(ct)) return AccessErrors.Wrong;
         var saved = await invoker.SaveAsync(confirmed, RequestOf(proposal, action, Guid.Parse(attempt.Value.IdempotencyKey)), ct);
         if (saved.IsFailure) return await ExplainAsync(proposal, saved.Error, ct);
-        var outcome = await AcknowledgeAsync(proposal, saved.Value.AlreadySaved ? LinkedPersonActionOutcome.AlreadyDone : LinkedPersonActionOutcome.Saved, ct);
-        return outcome.IsFailure ? outcome : outcome.Value with { Path = saved.Value.Path };
+        var outcome = saved.Value.AlreadySaved ? LinkedPersonActionOutcome.AlreadyDone : LinkedPersonActionOutcome.Saved;
+        return await AcknowledgeAsync(proposal, outcome, ct) with { Path = saved.Value.Path };
     }
 
     // El comprobante va antes que la versión: lo guardado pudo cambiar el destino o dejarlo sin efecto. Null si el intento no dejó uno.
@@ -124,13 +124,13 @@ internal sealed class LinkedPersonActionRequester(IExecutionActorContext actors,
         return error == AccessErrors.Wrong ? error : results.Rejected(proposal, error);
     }
 
-    private async Task<Result<LinkedPersonActionResult>> AcknowledgeAsync(AssistantProposalBase proposal, LinkedPersonActionOutcome outcome,
+    private async Task<LinkedPersonActionResult> AcknowledgeAsync(AssistantProposalBase proposal, LinkedPersonActionOutcome outcome,
         CancellationToken ct)
     {
-        // El efecto ya quedó y tiene su comprobante: cortar acá solo dejaría la tarjeta sin marcar.
+        // El efecto ya quedó y tiene su comprobante: si no se pudo marcar, como al borrar la conversación en el medio, se contesta igual.
         ct.ThrowIfCancellationRequested();
-        var marked = await service.AcknowledgeAsync(proposal.Id, ct);
-        return marked.IsFailure ? marked.Error : results.Of(proposal, outcome);
+        await service.AcknowledgeAsync(proposal.Id, ct);
+        return results.Of(proposal, outcome);
     }
 
     private static AssistantActionResolution ConfirmedOf(AssistantProposalBase proposal, AssistantActionDefinition action)

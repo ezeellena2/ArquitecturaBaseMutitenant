@@ -22,6 +22,21 @@ public sealed class AssistantStartupTests
         Assert.True(validator.Validate(null, options).Failed);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("2027-01-10T12:00:00Z", false)]
+    public void The_change_button_cannot_be_turned_on_without_the_date_its_notice_was_shown(string? since, bool rejected)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Assistant:Channel:PersonActionsEnabled"] = "true",
+            ["Assistant:Channel:PersonActionsAllowedSinceUtc"] = since,
+        }).Build();
+        var options = new AssistantOptions();
+        configuration.GetSection(AssistantOptions.SectionName).Bind(options);
+        Assert.Equal(rejected, new AssistantOptionsValidator(new EnvironmentStub()).Validate(null, options).Failed);
+    }
+
     [Fact]
     public void Technical_timings_are_internal_and_external_configuration_cannot_override_them()
     {

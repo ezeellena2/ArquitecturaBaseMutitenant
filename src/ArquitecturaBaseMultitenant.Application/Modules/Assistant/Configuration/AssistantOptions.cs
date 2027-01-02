@@ -62,6 +62,14 @@ public sealed class AssistantChannelOptions
     /// <c>whatsapp.save-assistant-action</c> (ADR 0060). Sin <see cref="PersonQuestionsEnabled"/> no hace nada.
     /// </summary>
     public bool PersonActionsEnabled { get; set; }
+    /// <summary>
+    /// Desde cuándo la pantalla del permiso avisa que también se confirman cambios. Quien permitió su WhatsApp antes solo consulta, hasta que
+    /// lo corte y lo vuelva a permitir. Es obligatoria con <see cref="PersonActionsEnabled"/>.
+    /// </summary>
+    public DateTimeOffset? PersonActionsAllowedSinceUtc { get; set; }
+
+    internal bool OffersActions(DateTime allowedAtUtc) =>
+        PersonActionsEnabled && PersonActionsAllowedSinceUtc is { } since && allowedAtUtc >= since.UtcDateTime;
 }
 
 /// <summary>Modelo de proveedor configurado para extraer información de documentos en el módulo Asistente.</summary>

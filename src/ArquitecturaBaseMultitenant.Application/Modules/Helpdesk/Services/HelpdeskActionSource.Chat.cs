@@ -47,6 +47,7 @@ internal sealed partial class HelpdeskActionSource
         return new AssistantActionReview(null, ChatFields(request, attachments))
         {
             NeedsScreen = screen,
+            IsPrivate = !shared,
             References = [new("membership", period, 1)],
             Effect = EffectKey(shared, matches, attachments) is { } key ? HelpdeskTexts.Get(key, CultureInfo.CurrentUICulture) : null,
         };

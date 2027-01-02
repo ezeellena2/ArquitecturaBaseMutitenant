@@ -13,6 +13,9 @@ public sealed record LinkedPersonProposal(Guid Id, string Title, LinkedPersonPro
     /// <summary>Lo que pasa afuera al confirmarla, o por qué se termina en la aplicación.</summary>
     public string? Effect { get; init; }
 
+    /// <summary>La persona lo pidió privado: el canal muestra solo <see cref="Effect"/> y el enlace, sin lo que contó.</summary>
+    public bool IsPrivate { get; init; }
+
     public override string ToString() => nameof(LinkedPersonProposal);
 }
 
