@@ -45,9 +45,9 @@ internal sealed class AssistantPersonTurnService(AssistantTurnRequester turns, I
             if (Repeated(actor, question, seen) is { } repeated) return repeated;
             // Con una cuenta citada que empezó la baja, la del día no recibe otra pregunta: sigue en una nueva.
             var conversation = seen.ConversationId;
-            var prepared = await turns.PrepareAsync(conversation, ct);
+            var prepared = await turns.PrepareAsync(conversation, ct, channel: true);
             if (prepared.IsFailure && conversation is not null)
-                (conversation, prepared) = (null, await turns.PrepareAsync(null, ct));
+                (conversation, prepared) = (null, await turns.PrepareAsync(null, ct, channel: true));
             if (prepared.IsFailure) return Translate(prepared.Error);
             var admitted = await TryAdmitAsync(new(actor, question, seen, conversation, prepared.Value, sinceUtc, title, isCurrent), ct);
             return admitted.IsSuccess ? admitted : Translate(admitted.Error);

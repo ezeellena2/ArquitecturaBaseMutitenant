@@ -2936,8 +2936,7 @@
         },
         {
           "channel": "whatsapp",
-          "on": false,
-          "reason": "La propuesta personal se confirma en la aplicaci\u00F3n."
+          "on": true
         },
         {
           "channel": "mcp",

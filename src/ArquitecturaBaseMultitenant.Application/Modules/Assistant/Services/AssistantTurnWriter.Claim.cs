@@ -123,7 +123,8 @@ internal sealed partial class AssistantTurnWriter
                 culture, CapabilityLimits.MaxInteger, CapabilityLimits.MaxTextLength);
         }
         if (work.Channel is not null)
-            system += "\n\n" + Resources.AssistantTexts.GetIn("Runtime.PersonChannel", System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
+            system += "\n\n" + Resources.AssistantTexts.GetIn(turn is AssistantTurn local && AssistantAuthoringTools.WithoutAuthoring(local.ReadOfferedActions()).Count > 0
+                ? "Runtime.PersonChannelActions" : "Runtime.PersonChannel", System.Globalization.CultureInfo.GetCultureInfo(work.Culture));
         if (handoff)
         {
             var qualified = Resources.AssistantTexts.ResourceManager.GetString("Runtime.HomeQualifiedAuthoring",

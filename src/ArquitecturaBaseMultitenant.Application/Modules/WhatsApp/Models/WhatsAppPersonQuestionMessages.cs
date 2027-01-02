@@ -21,6 +21,12 @@ public sealed record DeliverWhatsAppPersonAnswer(Guid? TenantId, Guid AccountId,
 }
 
 /// <summary>
+/// Un empleado tocó un botón de lo que le preparó su Asistente. Señala el mensaje del toque: qué propuesta y qué botón quedaron sellados
+/// en el chat. Repetirlo no guarda ni contesta otra vez.
+/// </summary>
+public sealed record SaveWhatsAppAssistantAction(Guid? TenantId, Guid ChatId, Guid MessageId) : IQueuedMessage;
+
+/// <summary>
 /// La persona acaba de permitirlo. Es de Plataforma porque también se permite desde el espacio Personal, que no puede encolar en la
 /// organización. Solo le deja a esa organización su propia señal.
 /// </summary>

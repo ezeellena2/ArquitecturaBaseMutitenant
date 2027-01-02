@@ -2,10 +2,12 @@ using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Assistant;
 using ArquitecturaBaseMultitenant.Domain.Results;
+using Microsoft.Extensions.Options;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
@@ -22,10 +24,10 @@ internal sealed record AssistantTurnPreparation(ExecutionActor Actor, string Org
 }
 internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory actors, AssistantQuotaDayResolver days,
     IAssistantTurnRepository turns, AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy,
-    AssistantActionCatalog actions, AssistantRuntimePolicy runtime, AssistantAuthoringAdmissionPolicy authoring)
+    AssistantActionCatalog actions, AssistantRuntimePolicy runtime, AssistantAuthoringAdmissionPolicy authoring, IOptions<AssistantOptions> options)
 {
     internal async Task<Result<AssistantTurnPreparation>> BuildAsync(Guid? conversationId, CancellationToken ct,
-        AssistantMessageContextInput? context = null)
+        AssistantMessageContextInput? context = null, bool channel = false)
     {
         var actor = await actors.CaptureAsync(ct);
         if (actor.IsFailure) return actor.Error;
@@ -50,8 +52,10 @@ internal sealed class AssistantTurnPreparationBuilder(IExecutionActorFactory act
         if (safe.IsFailure) return safe.Error;
         var membersSafe = await policy.CheckMemberSubjectsAsync(actor.Value.Access, memberSubjects, ct);
         if (membersSafe.IsFailure) return membersSafe.Error;
-        // Solo un turno nuevo (con su conversación) ofrece acciones; detener o subir un adjunto no las lee.
-        IReadOnlyList<AssistantActionDefinition> offered = conversationId is null ? [] : await actions.ListAsync(null, ct);
+        // Solo un turno nuevo (con su conversación) ofrece acciones; detener o subir un adjunto no las lee. La primera pregunta del día por un
+        // canal todavía no tiene la suya, y el canal las ofrece recién cuando todas las copias saben guardar con su botón (ADR 0060).
+        var offers = channel ? options.Value.Channel.PersonActionsEnabled : conversationId is not null;
+        IReadOnlyList<AssistantActionDefinition> offered = offers ? await actions.ListAsync(null, ct) : [];
         var timeout = await runtime.TurnTimeoutAsync(ct);
         return new AssistantTurnPreparation(actor.Value, zone, history, subjects, timeout)
         {

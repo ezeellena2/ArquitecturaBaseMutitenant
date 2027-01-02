@@ -110,7 +110,8 @@ internal sealed class WhatsAppPersonQuestionService(WhatsAppPersonContextResolve
         }
         if (context.Access.Attended)
             return (!context.AttendedNoticed && await AsksAsync(context, ct) ? WhatsAppPersonStep.Attended : WhatsAppPersonStep.None, false);
-        if (context is { Selection: not null, Burst.Count: 1 }) return (WhatsAppPersonStep.Ask, false);
+        if (context.Reminder is not null) return (WhatsAppPersonStep.Remind, false);
+        if (context.ExpectsChange || context is { Selection: not null, Burst.Count: 1 }) return (WhatsAppPersonStep.Ask, false);
         return await ClassifyAsync(context, ct) switch
         {
             LinkedPersonIntent.Question => (WhatsAppPersonStep.Ask, false),

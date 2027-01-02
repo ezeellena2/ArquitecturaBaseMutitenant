@@ -256,7 +256,7 @@ public sealed partial class WhatsAppPersonQuestionTests
         int Links() => scene.Received(ana).Count(text => text.Contains(Link, StringComparison.Ordinal));
     }
 
-    private static async Task DeleteConversationAsync(Employee employee)
+    internal static async Task DeleteConversationAsync(Employee employee)
     {
         using var mine = await employee.Client.GetAsync("/api/organization/assistant/conversations", Ct);
         var conversation = Assert.Single((await WhatsAppAttentionJourney.JsonAsync(mine, Ct)).GetProperty("items").EnumerateArray());

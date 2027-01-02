@@ -391,6 +391,21 @@
       "tarea": null
     },
     {
+      "clave": "Assistant:Channel:PersonActionsEnabled",
+      "grupo": "Asistente",
+      "descripcion": "Habilita que un empleado confirme con un botón de WhatsApp un cambio simple que le preparó su Asistente, como mandar un pedido a Soporte. Se prende un despliegue después, cuando todas las copias atienden whatsapp.save-assistant-action (ADR 0060), y necesita Assistant:Channel:PersonQuestionsEnabled. Aun prendido, solo ofrece las acciones calificadas con el modelo de la organización. Apagado, el Asistente explica en qué pantalla se hace.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Assistant:Channel:ProviderModelId",
       "grupo": "Asistente",
       "descripcion": "Respaldo de compatibilidad antes del primer guardado de Funcionamiento en Plataforma. Después manda la política guardada en la base. Modelo del proveedor que usa el asistente en el canal de WhatsApp.",

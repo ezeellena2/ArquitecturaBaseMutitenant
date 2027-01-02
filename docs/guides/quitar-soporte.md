@@ -32,6 +32,7 @@ Retirá estas pruebas de consultas de Soporte que dependen del módulo. Conserv�
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskMcpReadTests.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskLinkedQuestionTests.cs`
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/ChannelQuestions/helpdesk/HelpdeskReportRevocationTests.cs`
+- `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/WhatsApp/WhatsAppActionButtonTests.cs`: si siguen WhatsApp y el Asistente, quitá el módulo de Soporte del montaje y los casos de `helpdesk.create@2`. Los de `users.invite@1` prueban el mismo botón sin Soporte.
 - `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/TestFeatures/AssistantQualification/QualificationRunner.cs`: si sigue el Asistente, quitá `HelpdeskAsync`, su llamada y la configuración de `HelpdeskTestHost`. Borrá `HelpdeskQualificationScenario.cs`, su mención en `QualificationPrompts.cs` y `helpdesk.create@2` de la primera tanda en `AssistantActionQualificationTests.cs` y `scripts/calificacion/calificar-acciones.mjs`.
 
 - En `tests/ArquitecturaBaseMultitenant.Api.IntegrationTests/Modules/Integrations/McpActionWriterRegistrationTests.cs`, si sigue instalado Integraciones, quitá el `using` de Helpdesk y la llamada a `AddHelpdeskApiModule()`. Conservá el control de escritor único de Roles y Usuarios con los módulos restantes.

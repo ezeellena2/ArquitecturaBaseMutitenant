@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabiliti
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Files;
+using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
@@ -51,6 +52,16 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
         OperationLog.RunAsync(logger, clock, "HelpdeskRequestCreate", () =>
             CreateAsync(request, screen, screenPath, captures, null, null, ct));
 
+    public Task<Result<AssistantActionWriteResult>> CreateFromLinkedChannelAsync(CreateHelpdeskRequest request, CancellationToken ct) =>
+        OperationLog.RunAsync<AssistantActionWriteResult>(logger, clock, "HelpdeskLinkedChannelCreate", async () =>
+        {
+            if (request.Visibility != HelpdeskVisibility.Shared || request.LastTraceId is not null || request.VideoGrantId is not null)
+                return RequestErrors.InvalidRequest;
+            var saved = await CreateAsync(request, null, null, [], null, null, ct, HelpdeskRequestOrigin.WhatsApp);
+            return saved.IsFailure ? saved.Error
+                : AssistantActionWriteResult.FromReceipt(saved.Value) with { Path = ReturnUrls.Request(saved.Value.Value.Id) };
+        });
+
     public Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateFromChatAsync(HelpdeskChatSubmission order,
         IReadOnlyList<HelpdeskCapture> captures,
         Func<CancellationToken, Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>?>>> recover, CancellationToken ct) =>
@@ -60,7 +71,7 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
     private async Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>>> CreateAsync(
         CreateHelpdeskRequest request, string? screen, string? screenPath, IReadOnlyList<HelpdeskCapture> captures,
         Guid? confirmedDraftId, Func<CancellationToken, Task<Result<IdempotentReplayResponse<HelpdeskCreatedResponse>?>>>? recover,
-        CancellationToken ct)
+        CancellationToken ct, HelpdeskRequestOrigin origin = HelpdeskRequestOrigin.Web)
     {
         if (await validator.ValidateAsync(request, ct) is { } invalid) return invalid;
         var actor = await access.CheckRequesterAsync(ct);
@@ -92,7 +103,7 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
                 if (exceeded is not null) return exceeded;
                 if (uploads.Check(captures, limits) is { } changed) return changed;
 
-                var created = CreateRequest(request, member, confirmedDraftId, screen, screenPath, nowUtc);
+                var created = CreateRequest(request, member, confirmedDraftId, screen, screenPath, nowUtc, origin);
                 if (created.IsFailure) return created.Error;
 
                 Guid? video = null;
@@ -108,6 +119,9 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
                 requests.Add(row, HelpdeskParticipant.ForAuthor(row));
                 uploads.Link(row.Id, received, video);
                 await sync.SendAsync(token);
+                // Por dónde se confirmó solo queda en la auditoría: quien prestó el teléfono tiene que poder verlo.
+                if (origin == HelpdeskRequestOrigin.WhatsApp)
+                    audit.Record(AuditAction.Created, nameof(HelpdeskRequest), row.Id, new Dictionary<string, object?>());
                 idempotency.Bind(HelpdeskRequestIdempotencyContributor.ReferenceKind, row.Id);
                 committed = null;
                 return HelpdeskRequestIdempotencyContributor.Response(row.Id, row.Title);
@@ -159,13 +173,13 @@ internal sealed class HelpdeskRequestService(HelpdeskAccessGuard access, Helpdes
         });
 
     private Result<HelpdeskRequest> CreateRequest(CreateHelpdeskRequest request, HelpdeskMemberAccess member,
-        Guid? confirmedDraftId, string? screen, string? screenPath, DateTime nowUtc)
+        Guid? confirmedDraftId, string? screen, string? screenPath, DateTime nowUtc, HelpdeskRequestOrigin origin)
     {
         var context = RegisteredScreen(screen, screenPath);
         return confirmedDraftId is { } draftId
             ? HelpdeskRequest.CreateFromPlatformChat(member.UserId, member.PeriodId, draftId, request.Type!.Value,
                 request.Title!, request.Description!, request.Visibility!.Value, nowUtc, ApiVersion)
-            : HelpdeskRequest.Create(member.UserId, member.PeriodId, HelpdeskRequestOrigin.Web,
+            : HelpdeskRequest.Create(member.UserId, member.PeriodId, origin,
                 request.Type!.Value, request.Title!, request.Description!, request.Visibility!.Value, nowUtc,
                 context.Name, context.Path, request.LastTraceId, ApiVersion);
     }

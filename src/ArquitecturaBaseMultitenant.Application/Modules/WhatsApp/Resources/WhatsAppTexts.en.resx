@@ -1194,4 +1194,75 @@ See it in the app: {1}</value>
 Then ask me again.</value>
   </data>
   <data name="Channel.WhatsApp" xml:space="preserve"><value>via WhatsApp</value></data>
+  <data name="Person.Card.Line" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Person.Card.Changed" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+  </data>
+  <data name="Person.Card.Change" xml:space="preserve">
+    <value>Change something</value>
+  </data>
+  <data name="Person.Card.Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Person.Card.Review" xml:space="preserve">
+    <value>{0}
+
+Nothing is saved yet. Review and confirm it in the app: {1}</value>
+  </data>
+  <data name="Person.Action.Saved" xml:space="preserve">
+    <value>{0}
+
+View: {1}</value>
+  </data>
+  <data name="Person.Action.Done" xml:space="preserve">
+    <value>Done: {0}.</value>
+  </data>
+  <data name="Person.Action.AlreadyDone" xml:space="preserve">
+    <value>That's already done.
+
+View: {0}</value>
+  </data>
+  <data name="Person.Action.OnScreen" xml:space="preserve">
+    <value>I saved nothing: this is finished in the app. {0}</value>
+  </data>
+  <data name="Person.Action.Replaced" xml:space="preserve">
+    <value>That proposal has changed. Use the latest one.</value>
+  </data>
+  <data name="Person.Action.Expired" xml:space="preserve">
+    <value>This proposal expired. If you still want to do it, ask me again.</value>
+  </data>
+  <data name="Person.Action.Changed" xml:space="preserve">
+    <value>It changed since I showed it to you. I saved nothing. Do you want me to show it as it is now?</value>
+  </data>
+  <data name="Person.Action.Forbidden" xml:space="preserve">
+    <value>You no longer have permission for "{0}". I saved nothing.</value>
+  </data>
+  <data name="Person.Action.Off" xml:space="preserve">
+    <value>That feature is no longer on. I saved nothing.</value>
+  </data>
+  <data name="Person.Action.Rejected" xml:space="preserve">
+    <value>{0}
+
+I saved nothing.</value>
+  </data>
+  <data name="Person.Action.Unconfirmed" xml:space="preserve">
+    <value>I couldn't confirm whether it was saved. Check in the app before asking again: {0}</value>
+  </data>
+  <data name="Person.Action.Late" xml:space="preserve">
+    <value>It took longer than usual and I saved nothing. Shall I do it now?</value>
+  </data>
+  <data name="Person.Action.Change" xml:space="preserve">
+    <value>Tell me what you want to change.</value>
+  </data>
+  <data name="Person.Action.Remind" xml:space="preserve">
+    <value>Tap "{0}" to confirm it.</value>
+  </data>
+  <data name="Person.Action.NotAllowed" xml:space="preserve">
+    <value>I saved nothing: this chat is no longer allowed in your account.</value>
+  </data>
+  <data name="Person.Action.Taken" xml:space="preserve">
+    <value>I saved nothing: a person is attending this chat. To do it, go to the app: {0}</value>
+  </data>
 </root>

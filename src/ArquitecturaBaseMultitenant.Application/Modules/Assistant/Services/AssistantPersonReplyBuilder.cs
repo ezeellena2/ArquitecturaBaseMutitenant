@@ -12,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// Si la respuesta nombra a alguien que empezó su baja, no se entrega.
 /// </summary>
 internal sealed class AssistantPersonReplyBuilder(IAssistantTurnRepository turns, IAssistantDurableRepository durable,
-    AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy, AssistantChannelReadsBuilder reads, TimeProvider clock)
+    AssistantSnapshotPrivacyGuard privacy, AssistantConversationPolicy policy, AssistantChannelReadsBuilder reads,
+    IAssistantProposalRepository proposals, AssistantProposalBuilder views, TimeProvider clock)
 {
     internal async Task<LinkedPersonReply?> BuildAsync(ExecutionActor actor, Guid turnId, CancellationToken ct)
     {
@@ -36,6 +37,9 @@ internal sealed class AssistantPersonReplyBuilder(IAssistantTurnRepository turns
         return new(receipt, new(LinkedPersonAnswerState.Complete, message.Text)
         {
             MessageId = message.Id,
+            Proposal = message.Proposal is { Kind: AssistantProposalKind.Action, Id: var proposalId }
+                && await proposals.FindAsync(actor.OwnerUserId, actor.Access, proposalId, ct) is { } proposal
+                    ? LinkedPersonProposalPolicy.From((await views.BuildAsync(proposal, ct)).Response) : null,
             Choices = [.. (message.Choices ?? []).Select(choice => new LinkedPersonChoice(Guid.Parse(choice.Id), choice.Label))],
         }, reads.Restore(turn.ChannelReads));
     }

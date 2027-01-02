@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Common;
@@ -47,8 +48,18 @@ internal sealed partial class HelpdeskActionSource
         {
             NeedsScreen = screen,
             References = [new("membership", period, 1)],
-            Effect = matches ? HelpdeskTexts.Get("Proposal.Similar", CultureInfo.CurrentUICulture) : null,
+            Effect = EffectKey(shared, matches, attachments) is { } key ? HelpdeskTexts.Get(key, CultureInfo.CurrentUICulture) : null,
         };
+    }
+
+    // La pantalla ya explica quién lo recibe y deja elegir los archivos. En WhatsApp lo dice el texto que va con la propuesta.
+    private string? EffectKey(bool shared, bool matches, bool attachments)
+    {
+        var chat = actors.Actor?.Channel == CapabilityChannel.WhatsApp;
+        if (chat && !shared) return "Proposal.ChatPrivate";
+        if (matches) return "Proposal.Similar";
+        if (!chat) return null;
+        return attachments ? "Proposal.ChatAttachments" : "Proposal.ChatReceivers";
     }
 
     // El catálogo exige el módulo y el permiso. La membresía activa confiere Pedir ayuda incluso sin roles.
@@ -66,14 +77,15 @@ internal sealed partial class HelpdeskActionSource
         var culture = CultureInfo.CurrentUICulture;
         var type = request.Type!.Value.ToString();
         var visibility = request.Visibility!.Value.ToString();
+        string Name(string field) => HelpdeskTexts.Get("Proposal.Field." + field, culture);
         return
         [
-            new("type", JsonSerializer.SerializeToElement(type), HelpdeskTexts.Get("Chat." + type, culture), null),
-            new("title", JsonSerializer.SerializeToElement(request.Title), null, null),
-            new("description", JsonSerializer.SerializeToElement(request.Description), null, null),
-            new("visibility", JsonSerializer.SerializeToElement(visibility), HelpdeskTexts.Get("Chat." + visibility, culture), null),
+            new("type", JsonSerializer.SerializeToElement(type), HelpdeskTexts.Get("Chat." + type, culture), null) { FieldName = Name("type") },
+            new("title", JsonSerializer.SerializeToElement(request.Title), null, null) { FieldName = Name("title") },
+            new("description", JsonSerializer.SerializeToElement(request.Description), null, null) { FieldName = Name("description") },
+            new("visibility", JsonSerializer.SerializeToElement(visibility), HelpdeskTexts.Get("Chat." + visibility, culture), null) { FieldName = Name("visibility") },
             new("attachments", JsonSerializer.SerializeToElement(attachments),
-                HelpdeskTexts.Get(attachments ? "Proposal.Yes" : "Proposal.No", culture), null),
+                HelpdeskTexts.Get(attachments ? "Proposal.Yes" : "Proposal.No", culture), null) { FieldName = Name("attachments") },
         ];
     }
 }

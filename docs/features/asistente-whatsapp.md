@@ -71,9 +71,52 @@ Un integrante le escribe al WhatsApp interno de su organización y la respuesta 
 - **La respuesta es privada.** El texto va solo en el envío cifrado. El chat, «Mensajes», la búsqueda y los avisos dicen «El Asistente le respondió en privado». La conversación queda en su Asistente, una por día y por chat, con el mismo cupo y el mismo presupuesto.
 - **Qué se vuelve a mirar.** El chat, la cuenta, el teléfono, el permiso, el módulo y quién atiende se comprueban al recibir, antes y después de cada consulta y justo antes de mandar. También lo que usó la respuesta, con su empresa. Si cambió el permiso de un dato sale «Ya no puedo mostrarte eso.». Si conserva el permiso y cambió lo consultado, «Eso cambió desde que lo consulté…». Si cortó el permiso o alguien tomó el chat, no sale nada.
 - **Número que también está en un celular.** Solo sale «Te contesté en la app» con el enlace, porque el texto quedaría en ese celular.
-- **Por este canal no se cambia nada.** El Asistente explica en qué pantalla se hace. Las acciones con botón son de la E3.
+- **Lo que se puede cambiar** son las acciones simples, con [un botón](#confirmar-con-un-botón) y con su propio interruptor. Para lo demás, el Asistente explica en qué pantalla se hace.
 - **Dos versiones.** El turno lleva su canal y el motor 8 (`AssistantTurnWork.PersonChannelEngineVersion`), que una copia anterior no toma. El interruptor se prende un despliegue después.
 - **Cola.** `whatsapp.ask-person-question`, `whatsapp.deliver-person-answer` y `whatsapp.resume-person-question` ([trabajos de fondo](../architecture/trabajos-de-fondo.md)). Repetir un mensaje no repite el turno ni la respuesta.
+
+## Confirmar con un botón
+
+El mismo empleado puede pedirle un cambio a su Asistente y confirmarlo en el chat, por ejemplo mandar un pedido a Soporte. Vale para toda acción que se confirma en el chat de la app, sale por WhatsApp y tiene su `IAssistantActionWriter` ([contrato](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-whatsapp.md#confirmar-con-el-botón)).
+
+**Cuándo se ofrece.** Hacen falta cuatro cosas: `Assistant:Channel:PersonActionsEnabled` en toda la instalación, todo lo que pide [preguntar](#un-empleado-le-pregunta-a-su-asistente), la acción calificada con el modelo del turno (`qualified-actions.json`, hoy vacía) y el permiso de la persona. Sin alguna, el Asistente explica cómo se hace.
+
+```mermaid
+flowchart TD
+  A["La persona pide un cambio"] --> B["Su Asistente prepara la propuesta, sin guardar"]
+  B -->|"Simple y entra en un mensaje"| C["Tarjeta con dos botones"]
+  B -->|"Delicada, privada, con adjuntos o larga"| D["Resumen con el enlace a la app"]
+  C --> E["Toca el botón: la entrada lo sella y lo encola"]
+  E --> F["La cola entra como esa persona y vuelve a comprobar todo"]
+  F -->|"Sigue valiendo"| G["Guarda por el servicio de siempre y contesta"]
+  F -->|"Algo cambió"| H["No guarda y dice por qué"]
+```
+
+- **La tarjeta** muestra todo lo que se va a guardar, con los nombres y los textos del servidor (`LinkedPersonProposalPolicy` y `WhatsAppPersonTextBuilder.Actions.cs`). Un dato que no se puede nombrar entero la manda a la app. WhatsApp admite veinte letras por botón: con un nombre más largo dice «Confirmar».
+- **Un pedido privado, con adjuntos o largo** va resumido, sin botón y con el enlace a la conversación, donde está la misma propuesta. El privado avisa que lo escrito en el chat lo puede leer quien atiende el número.
+- **Solo guarda el botón.** Un «sí» o un audio que dice «dale» reciben «Tocá «Enviar a soporte» para confirmarlo», sin consultar a la IA (`WhatsAppGuidancePolicy.IsAffirmation`). «Cambiar algo» manda a su Asistente lo próximo que escriba.
+- **Cómo se guarda.** La entrada anota el botón en `WhatsAppAssistantActions` (`PersonConfirm`) y encola `whatsapp.save-assistant-action`. `WhatsAppPersonActionService` entra como esa persona (`ILinkedAccountScope`) y llama a [`ILinkedPersonActions`](asistente-acciones.md#acciones-crear-editar-y-eliminar), con la clave que usaría la app. El permiso del chat se mira otra vez justo antes de guardar. La auditoría dice «por WhatsApp».
+- **Una sola vez.** Dos toques, la cola repetida, dos copias o la app a la vez dejan un guardado y un comprobante. El que llega segundo recibe «Eso ya está hecho». Si otro lo está guardando, espera cinco segundos y vuelve a mirar.
+- **El permiso que vale** es el que tenía el chat cuando se mostró la tarjeta. Si lo cortó y volvió a darlo, ese botón ya no sirve.
+
+| Si al tocarlo… | Contesta |
+|---|---|
+| la corrigió después | «Esa propuesta ya cambió. Usá la última.» |
+| pasaron 24 horas o borró la conversación | «Esta propuesta venció…» |
+| la cola se atrasó más de diez minutos | «Tardé más de lo normal y no guardé nada. ¿Lo hago ahora?», con el botón |
+| perdió el permiso de la acción | «Ya no tenés permiso para «…». No guardé nada.» |
+| cambió lo que nombra | «Cambió desde que te lo mostré. No guardé nada…» y pregunta si lo muestra de nuevo |
+| ahora exige la pantalla | el enlace, sin guardar |
+| cortó el permiso del chat o dejó la organización | «No guardé nada: este chat ya no está permitido en tu cuenta.» |
+| alguien tomó el chat | «No guardé nada: este chat lo está atendiendo una persona…», con el enlace |
+| se apagó el módulo, el Asistente o la función | «Esa función ya no está prendida. No guardé nada.» |
+| la regla del área no lo deja | el motivo de siempre y «No guardé nada.» |
+| no se sabe si quedó | «No pude confirmar si quedó…», con el enlace |
+| el número está también en un celular | no guarda y va solo «Te contesté en la app», con el enlace |
+
+- **Quien atiende Internos** ve el título del botón que tocó la persona y «El Asistente le respondió en privado». Nunca la tarjeta ni el resultado.
+- **Prenderlo.** El mensaje de cola es nuevo, así que `PersonActionsEnabled` se prende un despliegue después de que todas las copias lo atienden ([ADR 0060](../decisions/0060-dos-versiones-conviven.md)), y después de `PersonQuestionsEnabled`. Para volver atrás, primero se apaga. Los botones que ya salieron contestan que la función no está prendida.
+- Lo comprueban `WhatsAppActionButtonTests` y `WhatsAppPersonQuestionRouteMigrationTests`.
 
 ## Asistentes por equipo
 
