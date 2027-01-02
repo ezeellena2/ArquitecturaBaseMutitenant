@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;

@@ -82,20 +82,9 @@ internal sealed partial class UnitOfWork(
         {
             await RollbackAsync(transaction);
 
-            if (exception is DbUpdateConcurrencyException)
+            if (Translate(exception, confirming) is { } translated)
             {
-                throw new ConcurrencyConflictException("The row changed since it was read.", exception);
-            }
-
-            if (ConstraintViolations.Translate(exception) is { } violation)
-            {
-                throw violation;
-            }
-
-            // Cancelado con el commit ya pedido, sin que la base diga que lo deshizo: pudo haber guardado igual.
-            if (confirming && exception is OperationCanceledException canceled && !DatabaseFailure.IsRejectedByDatabase(exception))
-            {
-                throw new CommitCanceledException("The commit was canceled before the database answered.", exception, canceled.CancellationToken);
+                throw translated;
             }
 
             throw;
@@ -106,6 +95,16 @@ internal sealed partial class UnitOfWork(
             await transaction.DisposeAsync();
         }
     }
+
+    /// <summary>La falla como la entiende un caso de uso; null si sale tal cual.</summary>
+    private static Exception? Translate(Exception exception, bool confirming) => exception switch
+    {
+        DbUpdateConcurrencyException => new ConcurrencyConflictException("The row changed since it was read.", exception),
+        // Cancelado con el commit ya pedido, sin que la base diga que lo deshizo: pudo haber guardado igual.
+        OperationCanceledException canceled when confirming && !DatabaseFailure.IsRejectedByDatabase(exception) =>
+            new CommitCanceledException("The commit was canceled before the database answered.", exception, canceled.CancellationToken),
+        _ => ConstraintViolations.Translate(exception),
+    };
 
     // DrainInBackground controla al consumidor local. Otra copia puede drenar las filas de este commit.
     // La reserva deja su propio aviso antes de la llamada externa. Si la copia cae, al vencer se concilia como

@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
@@ -8,7 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
-namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Integrations;
+namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 
 /// <summary>
 /// Una copia de la Api que se detiene justo antes de guardar, con la acción ya preparada y la clave reservada, hasta que la prueba la
