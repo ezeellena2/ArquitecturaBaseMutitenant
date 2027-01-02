@@ -92,6 +92,8 @@ flowchart TD
 7. **Calificala y ofrecela.**
    - La acción entra registrada y sin ofrecer.
    - Sus casos se califican con el modelo real contra cada modelo con el que se va a ofrecer, con el visto bueno del usuario, y se anota su costo.
+   - **Cómo se corre.** Sumá cómo la pide una persona en `QualificationPrompts`. Los datos de los cinco casos salen de su escenario, y el comando no manda a un modelo real una acción sin redacción propia. Probala sin gastar con `node scripts/calificacion/calificar-acciones.mjs --acciones <id@versión> --tope 1`, que usa el modelo simulado y no califica nada. `--tope` es obligatorio: antes de cada llamada se reserva lo peor que puede costar, y sin lugar se corta.
+   - **La corrida paga** agrega `--real` y la autoriza el dueño cada vez. Pasa solo la acción que acierta los cinco casos en las tres vueltas, sin inconclusos, y que ningún caso general confunde. `--guardar` suma lo que pasó a `qualified-actions.json`, que entra por PR.
    - Se ofrece en el despliegue siguiente ([0060](../decisions/0060-dos-versiones-conviven.md)), y solo con los modelos con los que pasó.
 8. **Para cambiarla, una versión nueva.** Sumar, quitar o cambiar un campo es `@2`:
    - el `@1` se sigue leyendo un despliegue más;

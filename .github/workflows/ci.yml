@@ -162,7 +162,7 @@ jobs:
       # La lógica pura de la prueba de carga; la carga con k6 es manual y nunca corre en CI (KAN-728).
       - name: Probar arneses ejecutables y la selección de pruebas (sin red ni modelo)
         id: arneses
-        run: node --test "scripts/arneses/**/*.test.mjs" "scripts/tocado/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs"
+        run: node --test "scripts/arneses/**/*.test.mjs" "scripts/tocado/*.test.mjs" "scripts/cobertura/*.test.mjs" "scripts/carga/*.test.mjs" "scripts/calificacion/*.test.mjs"
 
       # Informativo: sale 2 si hay desvíos entre la documentación y el código; no frena el build.
       - name: Detectar desvíos de documentación
