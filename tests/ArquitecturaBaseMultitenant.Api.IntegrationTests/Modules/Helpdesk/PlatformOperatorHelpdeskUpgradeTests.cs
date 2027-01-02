@@ -1,12 +1,16 @@
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Services.Platform;
 using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 
@@ -32,6 +36,22 @@ public sealed class PlatformOperatorHelpdeskUpgradeTests
         var complete = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read,
             PlatformPermissions.Helpdesk.Manage]);
 
+        // Una baja anterior pesa más que el reparto. Sin lectura tampoco llega la gestión, que la incluye.
+        var withdrawn = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage]);
+        await RecordAsync(factory, withdrawn, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read,
+            PlatformPermissions.Helpdesk.Manage], [PlatformPermissions.Operators.Manage]);
+        var withoutManage = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read]);
+        await RecordAsync(factory, withoutManage, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read,
+            PlatformPermissions.Helpdesk.Manage], [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read]);
+        var withoutRead = await RegisterAsync(factory, [PlatformPermissions.Operators.Manage]);
+        await RecordAsync(factory, withoutRead, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read],
+            [PlatformPermissions.Operators.Manage]);
+        // Perder otro permiso, o haber recibido este, no frena el reparto.
+        await RecordAsync(factory, admin, [PlatformPermissions.Operators.Manage, PlatformPermissions.Modules.Read],
+            [PlatformPermissions.Operators.Manage]);
+        await RecordAsync(factory, partial, [PlatformPermissions.Operators.Manage],
+            [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read]);
+
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(factory.AdminConnectionString);
         options.UseOpenIddict<Guid>();
         await using var db = new ApplicationDbContext(options.Options, new TenantContext());
@@ -46,9 +66,11 @@ public sealed class PlatformOperatorHelpdeskUpgradeTests
         await AssertPermissionsAsync(db, reader, [PlatformPermissions.Accounts.Read]);
         await AssertPermissionsAsync(db, complete, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read,
             PlatformPermissions.Helpdesk.Manage]);
+        await AssertWithdrawnAsync();
 
         await migrator.MigrateAsync(previous, Ct);
         await migrator.MigrateAsync(upgrade, Ct);
+        await AssertWithdrawnAsync();
         var events = await db.SecurityEvents.AsNoTracking().Where(row => row.Reason == Reason).ToArrayAsync(Ct);
         Assert.Equal(2, events.Length);
         AssertAudit(Assert.Single(events, row => row.TargetAccountId == admin),
@@ -59,12 +81,43 @@ public sealed class PlatformOperatorHelpdeskUpgradeTests
         await migrator.MigrateAsync(cancellationToken: Ct);
         await PlatformOperators.GrantAsync(factory.Services, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
             PlatformPermissions.Helpdesk.Read], Ct);
+        await RecordAsync(factory, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
+            PlatformPermissions.Helpdesk.Read, PlatformPermissions.Helpdesk.Manage],
+            [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read]);
+        for (var repeat = 0; repeat < 2; repeat++)
+        {
+            await migrator.MigrateAsync(previous, Ct);
+            await migrator.MigrateAsync(cancellationToken: Ct);
+        }
         await factory.Services.SeedDatabaseAsync(Ct);
         using var restart = factory.WithWebHostBuilder(_ => { });
         await restart.Services.SeedDatabaseAsync(Ct);
         await AssertPermissionsAsync(db, admin, [PlatformPermissions.Accounts.Read, PlatformPermissions.Operators.Manage,
             PlatformPermissions.Helpdesk.Read]);
+        await AssertWithdrawnAsync();
         Assert.Equal(2, await db.SecurityEvents.CountAsync(row => row.Reason == Reason, Ct));
+
+        async Task AssertWithdrawnAsync()
+        {
+            await AssertPermissionsAsync(db, withdrawn, [PlatformPermissions.Operators.Manage]);
+            await AssertPermissionsAsync(db, withoutManage, [PlatformPermissions.Operators.Manage, PlatformPermissions.Helpdesk.Read]);
+            await AssertPermissionsAsync(db, withoutRead, [PlatformPermissions.Operators.Manage]);
+        }
+    }
+
+    /// <summary>El mismo evento que deja otra persona al cambiar los permisos desde Operadores.</summary>
+    private static async Task RecordAsync(ApiFactory factory, Guid account, string[] before, string[] after)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var entry = SecurityEvent.ForPlatformOperatorAdministration(SecurityEventType.PlatformOperatorPermissionsChanged,
+            Guid.CreateVersion7(), account, "Cambio de tareas", services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime)
+            .WithEvidence(PlatformOperatorChanges.Between(before, after), null);
+        Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
+        {
+            services.GetRequiredService<ISecurityEventRepository>().Add(entry);
+            return Task.FromResult(Result.Success());
+        }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
     }
 
     private static async Task<Guid> RegisterAsync(ApiFactory factory, string[] permissions)

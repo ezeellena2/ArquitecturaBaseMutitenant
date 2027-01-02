@@ -13,7 +13,7 @@ En Plataforma, entrá en **Gestión** y elegí **Soporte**. En el celular, busc�
 
 ## Antes de empezar
 
-Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados, sus capturas y el video que haya adjuntado la persona. Al actualizar la instalación lo recibe, junto con **Gestionar entregas a Jira**, quien ya tiene **Administrar operadores**. A los demás se lo da esa persona desde la ficha de cada [operador](/manual/plataforma/operadores). Si **Soporte** no aparece en el menú, pedíselo. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
+Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados, sus capturas y el video que haya adjuntado la persona. Al actualizar la instalación lo recibe, junto con **Gestionar entregas a Jira**, quien ya tiene **Administrar operadores**, salvo que antes se lo hayan quitado. A los demás se lo da esa persona desde la ficha de cada [operador](/manual/plataforma/operadores). Si **Soporte** no aparece en el menú, pedíselo. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
 
 ## Paso a paso
 
@@ -95,7 +95,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 |---|---|
 | **Falta pasarlo a Jira** | El pedido ya se recibió. La aplicación vuelve a intentar la entrega. Podés abrir el detalle mientras tanto. |
 | **Sin confirmar** | Todavía se desconoce si Jira lo recibió. Evitá crear otro pedido por el mismo motivo. |
-| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. |
+| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. También pasa si Jira no deja reabrirlo o rechaza una respuesta. Corregí el motivo en Jira y [reanudá el envío](#revisar-una-entrega-a-jira). |
 | **En Jira** o un número | La entrega está confirmada. Revisá el enlace en el detalle. |
 
 ## Errores comunes
@@ -121,7 +121,7 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 - Descargá el video de un pedido de prueba y comprobá que se abra completo. Empezá otra descarga, retirale el permiso al operador desde otra sesión y verificá que no se guarde ningún archivo.
 - Con un pedido privado de prueba que tenga video, reproducilo desde el detalle. Adelantá a una parte todavía sin cargar y comprobá que se reciba solo ese tramo. Desde otra sesión, retirá el permiso del operador. Al volver a adelantar, comprobá que no se carguen nuevos tramos ni se pueda renovar el acceso. Las partes ya recibidas pueden seguir visibles.
-- Actualizá una copia de una instalación sin Soporte. Quien administra operadores debe ver **Soporte** en **Gestión** sin que nadie le cambie los permisos, y el cambio debe figurar en Auditoría. Un operador que no los administra no debe verlo hasta que se lo den.
+- Actualizá una copia de una instalación sin Soporte. Quien administra operadores debe ver **Soporte** en **Gestión** sin que nadie le cambie los permisos, y el cambio debe figurar en Auditoría. Un operador que no los administra no debe verlo hasta que se lo den. Si a alguien le habían quitado la lectura o la gestión, tampoco debe recuperarla al actualizar.
 - En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
 - Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
 - Ordená por tipo con el filtro **Recibido** y más de una tanda de pedidos de prueba. Desde Jira simulado, pasá a **En curso** el último que ves y tocá **Ver más**. Comprobá que la lista continúe sin repetir pedidos ni mostrar un error.
