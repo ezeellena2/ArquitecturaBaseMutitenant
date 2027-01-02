@@ -80,26 +80,27 @@ public sealed partial class AssistantActionContractTests
         var path = Root + proposal.Id.ToString("D");
         var key = Guid.Parse(await AttemptAsync(client, path));
         var review = await ReviewAsync(actor, (await ProposeAsync(actor, Arguments(scenario.Action, scenario.Valid))).Resolution!);
-        await using var second = factory.WithWebHostBuilder(_ => { });
+        using var held = new HeldActionWriters(factory);
 
-        var taps = new[] { ConfirmAsync(factory.Services, scenario, proposal), ConfirmAsync(second.Services, scenario, proposal) };
-        var application = scenario.SaveAsync(client, review, key, Ct);
-        var results = await Task.WhenAll(taps);
-        using var saved = await application;
+        // El primer toque queda con la clave tomada y sin guardar: el segundo y la aplicación se cruzan con él de verdad.
+        var tap = ConfirmAsync(held.Host.Services, scenario, proposal);
+        await held.ReachedAsync();
+        Assert.Equal(RequestErrors.InProgress, (await ConfirmAsync(factory.Services, scenario, proposal)).Error);
+        using (var application = await scenario.SaveAsync(client, review, key, Ct))
+            Assert.False(application.IsSuccessStatusCode);
+        Assert.Equal(0, await InvitationsAsync(scenario));
+        held.Resume();
 
+        Assert.Equal(LinkedPersonActionOutcome.Saved, (await tap).Value.Outcome);
         Assert.Equal(1, await InvitationsAsync(scenario));
-        Assert.All(results, result => Assert.True(result.IsSuccess || result.Error == RequestErrors.InProgress, result.Error.Code));
         // La cola repite el mensaje que llegó durante el otro guardado: ya está hecho.
-        var later = await ConfirmAsync(second.Services, scenario, proposal);
+        var later = await ConfirmAsync(factory.Services, scenario, proposal);
         Assert.Equal(LinkedPersonActionOutcome.AlreadyDone, later.Value.Outcome);
         Assert.Equal(1, await InvitationsAsync(scenario));
         await AssertStateAsync(client, path, "applied", null);
-        if (!saved.IsSuccessStatusCode)
-        {
-            // La pantalla vuelve a pedir la clave y se entera de que ya se guardó.
-            using var attempt = await client.PostAsJsonAsync(path + "/attempts", new { }, Ct);
-            await AssertProblemAsync(attempt, HttpStatusCode.Conflict, AssistantErrors.ProposalAlreadyAppliedCode);
-        }
+        // La pantalla vuelve a pedir la clave y se entera de que ya se guardó.
+        using var attempt = await client.PostAsJsonAsync(path + "/attempts", new { }, Ct);
+        await AssertProblemAsync(attempt, HttpStatusCode.Conflict, AssistantErrors.ProposalAlreadyAppliedCode);
     }
 
     [Theory]

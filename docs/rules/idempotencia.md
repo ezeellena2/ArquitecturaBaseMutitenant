@@ -66,7 +66,7 @@ flowchart TD
 ## Lo verifica
 - `IdempotentActionsTests` (E1): comprueba los `POST` que declaran 201 o 202 o llaman a `ToCreatedResult` o `ToAcceptedResult`. Verifica el tipo concreto del verificador durable salvo los contratos 501 temporales admitidos.
 - `IdempotencyTests` (E2): reserva, replay, clave en curso, otra ruta u otro cuerpo.
-- `DurableIdempotencyArchitectureTests` (E18) y `DurableIdempotencyTests` (E18): el modo durable usa la pieza común y no repite un efecto confirmado.
+- `DurableIdempotencyArchitectureTests` (E18) y `DurableIdempotencyTests` (E18): el modo durable usa la pieza común y no repite un efecto confirmado. `ActionSaveInvokerTests` (E26) y `AssistantActionContractTests` (E12): qué fallas sueltan la clave, dos copias que llegan a guardar la misma acción y dos toques cruzados con la aplicación. `McpFormFolderTests` (E26) repite el cruce por MCP.
 - `IdempotencyRequestDigestTests` (E13): el multipart, con otro boundary y otro orden, y lo que no se vuelve a leer.
 - `IdempotencyCleanupTests` (E13): las vencidas por lotes, sin esperar una fila tomada ni tocar las vigentes.
 
