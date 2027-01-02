@@ -47,16 +47,18 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
     private static RequestClassificationInput? Prepare(HelpdeskTicketDraft draft, HelpdeskClassificationAccess access)
     {
         if (!access.CanClassify || access.AuthorizationId == Guid.Empty
-            || !Valid(access.Priorities) || !Valid(access.Components)) return null;
+            || !Valid(access.Priorities) || !Valid(access.Components)
+            || access.Priorities.Count + access.Components.Count == 0) return null;
 
         return new(draft.Type.ToString(), HelpdeskClassificationTextPolicy.Minimize(draft.Title),
             HelpdeskClassificationTextPolicy.Minimize(draft.Description),
             Array.AsReadOnly(access.Priorities.ToArray()), Array.AsReadOnly(access.Components.ToArray()));
     }
 
+    // Una lista vacía significa que Jira no usa ese dato. Se clasifica con la otra.
     private static bool Valid(IReadOnlyList<RequestClassificationOption> options)
     {
-        if (options.Count is < 1 or > 50) return false;
+        if (options.Count > 50) return false;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         return options.All(option => option is not null && !string.IsNullOrWhiteSpace(option.Id)
             && !string.IsNullOrWhiteSpace(option.Name) && ids.Add(option.Id));
@@ -67,9 +69,6 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
         current is { CanDeliver: true, CanClassify: true }
         && current.Target == original.Target && current.AuthorizationId == original.AuthorizationId
         && input.Priorities.SequenceEqual(current.Priorities) && input.Components.SequenceEqual(current.Components);
-
-    private static bool Offered(RequestClassificationInput input, RequestClassification? choice) =>
-        choice is not null && input.Priorities.Any(p => p.Id == choice.PriorityId) && input.Components.Any(c => c.Id == choice.ComponentId);
 
     private async Task<RequestClassification?> ClassifyAsync(HelpdeskClassificationAccess original,
         RequestClassificationInput input, IPlatformClassificationBudget platform, CancellationToken ct)
@@ -103,7 +102,7 @@ internal sealed class HelpdeskClassificationRequester(IHelpdeskClassificationSou
             // guardando la referencia de un cargo. Ese guardado tiene su propio plazo.
             var answer = await classifier.ClassifyAsync(input, BeforeAttemptAsync, token);
             if (token.IsCancellationRequested || authorized is not { } permit || answer.IsFailure) return null;
-            if (!Offered(input, answer.Value)) return null;
+            if (!answer.Value.Answers(input)) return null;
             var target = original.Target;
             var current = await platform.CanDeliverAsync(target.OrganizationId, target.RequestId, original.AuthorizationId,
                 permit, token);

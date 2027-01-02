@@ -12,7 +12,7 @@ internal static class JiraApiResolver
 
     public static async Task<Uri?> ResolveAsync(HttpClient http, Uri site, string email, CancellationToken ct)
     {
-        if (!email.EndsWith("@serviceaccount.atlassian.com", StringComparison.OrdinalIgnoreCase)) return site;
+        if (!PlatformJiraConnection.IsServiceAccount(email)) return site;
         if (PlatformJiraConnection.NormalizeSite(site.OriginalString) is not { } origin) return null;
 
         try

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -16,6 +17,7 @@ using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
@@ -24,6 +26,10 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 [Collection(ApiTestGroup.Name)]
 public sealed class HelpdeskConfirmationTests(ApiFactory factory)
 {
+    // La bandeja no admite dos pedidos con el mismo ticket, y las pruebas comparten la base.
+    private static int lastTicket = 731_000;
+    private static string NextTicket() => Interlocked.Increment(ref lastTicket).ToString(CultureInfo.InvariantCulture);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -37,7 +43,7 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Dos resoluciones");
-        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower: false);
+        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower: false, jira.JiraId);
         jira.Target = new(tenant, ticket.Id);
         var key = Guid.NewGuid().ToString("N");
 
@@ -83,7 +89,7 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var owner = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Confirmación");
-        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower);
+        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower, jira.JiraId);
         jira.Target = new(tenant, ticket.Id);
         Assert.Empty(await MessagesAsync(client, ticket.Id));
         if (!follower) clock.Advance(TimeSpan.FromSeconds(1));
@@ -94,6 +100,143 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         Assert.Empty(await MessagesAsync(client, ticket.Id));
         Assert.Empty(jira.Comments);
         Assert.Empty(jira.ReopenChecks);
+    }
+
+    [Fact]
+    public async Task A_reopening_that_Jira_rejects_stops_in_sight_and_keeps_the_reply_until_it_is_resumed()
+    {
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        var jira = new SimulatedJira(clock);
+        var notices = new HelpdeskNoticeRecorder();
+        using var installed = Host(clock, jira);
+        using var host = notices.Attach(installed);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Sin transición");
+        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower: false, jira.JiraId);
+        jira.Target = new(tenant, ticket.Id);
+        Assert.Equal(HttpStatusCode.Accepted, await ConfirmAsync(client, ticket.Id, ticket.Current, false));
+
+        // Una caída pasajera se vuelve a intentar sola.
+        jira.ReopenFailure = HelpdeskTicketOutcome.Unavailable;
+        await DeliverAsync(host.Services, jira.Target);
+        Assert.Equal("Pending", await StateAsync());
+        Assert.Equal(StoredInstant.Truncate(clock.GetUtcNow().UtcDateTime.AddMinutes(1)),
+            await ChangeAsync(row => row.NextAttemptAtUtc));
+
+        jira.ReopenFailure = HelpdeskTicketOutcome.Rejected;
+        var before = notices.Count(ticket.Id, owner.UserId);
+        await DeliverAsync(host.Services, jira.Target);
+        await DeliverAsync(host.Services, jira.Target);
+        Assert.Equal(2, jira.ReopenChecks.Count);
+        Assert.Equal("Stopped", await StateAsync());
+        Assert.Equal(before + 1, notices.Count(ticket.Id, owner.UserId));
+        Assert.Empty(jira.Comments);
+
+        // Plataforma corrige el tablero y reanuda: se reabre y sale el mismo texto, una vez.
+        jira.ReopenFailure = null;
+        Assert.True(await ChangeAsync(row => row.ResumeDelivery(clock.GetUtcNow().UtcDateTime)));
+        for (var turn = 0; turn < 3; turn++) await DeliverAsync(host.Services, jira.Target);
+        Assert.Contains("Todavía falla", Assert.Single(jira.Comments).Text, StringComparison.Ordinal);
+        Assert.Equal("Delivered", await StateAsync());
+
+        async Task<string?> StateAsync() =>
+            Assert.Single(await MessagesAsync(client, ticket.Id)).GetProperty("deliveryState").GetString();
+
+        async Task<T> ChangeAsync<T>(Func<HelpdeskRequest, T> change)
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            services.GetRequiredService<ITenantAccessInitializer>().SetFromAccess(tenant, TenantKind.Business);
+            var result = await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync<Result<T>>(async token =>
+                change((await services.GetRequiredService<IHelpdeskSyncRepository>().LockAsync(ticket.Id, token))!),
+                CommitPolicy.OnSuccess, Ct);
+            return result.Value;
+        }
+    }
+
+    [Fact]
+    public async Task Reopening_goes_through_Jira_once_before_the_comment()
+    {
+        var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
+        using var board = new Board(clock);
+        using var host = factory.WithWebHostBuilder(builder =>
+        {
+            HelpdeskTestHost.Configure(builder, syncWorker: false);
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                services.ConfigureAll<HttpClientFactoryOptions>(options =>
+                    options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = board));
+            });
+        });
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Tablero real");
+        var ticket = await SeedAsync(host.Services, tenant, owner.UserId, clock, follower: false, board.JiraId);
+        board.Target = new(tenant, ticket.Id);
+        Assert.Equal(HttpStatusCode.Accepted, await ConfirmAsync(client, ticket.Id, ticket.Current, false));
+
+        for (var turn = 0; turn < 3; turn++) await DeliverAsync(host.Services, board.Target);
+
+        Assert.Equal(["transitions", "comment"], board.Writes.Select(write => write.Resource));
+        Assert.Contains("\"21\"", board.Writes[0].Body, StringComparison.Ordinal);
+        Assert.Contains("a falla", board.Writes[1].Body, StringComparison.Ordinal);
+        Assert.Equal("Delivered", Assert.Single(await MessagesAsync(client, ticket.Id)).GetProperty("deliveryState").GetString());
+        // Sin esperar una señal de Jira, la ficha deja de decir que está resuelto.
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/organization/helpdesk/requests/{ticket.Id}", Ct);
+        Assert.Equal("InProgress", detail.GetProperty("request").GetProperty("status").GetString());
+    }
+
+    /// <summary>El pedido en un tablero con dos columnas en curso, servido por HTTP al cliente de verdad.</summary>
+    private sealed class Board(TimeProvider clock) : HttpMessageHandler
+    {
+        private const string Site = "https://soporte.example.test";
+        internal string JiraId { get; } = NextTicket();
+        private string Path => "/rest/api/3/issue/" + JiraId;
+        internal HelpdeskTicketTarget Target { get; set; }
+        internal List<(string Resource, string Body)> Writes { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Assert.Equal(Site, request.RequestUri!.GetLeftPart(UriPartial.Authority));
+            var path = request.RequestUri.AbsolutePath;
+            if (request.Method == HttpMethod.Post)
+            {
+                var resource = path[(Path.Length + 1)..];
+                Writes.Add((resource, await request.Content!.ReadAsStringAsync(ct)));
+                return resource == "comment" ? Json(new { id = "812" }, HttpStatusCode.Created) : new(HttpStatusCode.NoContent);
+            }
+            if (path == "/rest/api/3/myself") return Json(new { accountId = "servicio" });
+            Assert.StartsWith(Path, path, StringComparison.Ordinal);
+            return path[Path.Length..] switch
+            {
+                "" => Json(new
+                {
+                    id = JiraId,
+                    key = "SOP-" + JiraId,
+                    self = Site + Path,
+                    fields = new
+                    {
+                        project = new { key = "SOP" },
+                        labels = new[] { "cliente-prueba", Target.OrganizationLabel, Target.RequestLabel },
+                        updated = clock.GetUtcNow().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'+0000'", CultureInfo.InvariantCulture),
+                        status = new { statusCategory = new { key = Writes.Count == 0 ? "done" : "indeterminate" } },
+                    },
+                }),
+                "/transitions" => Json(new
+                {
+                    transitions = new[] { ("31", "Listo", "done"), ("21", "En curso", "indeterminate"), ("22", "En revisión", "indeterminate") }
+                        .Select(move => new { id = move.Item1, name = move.Item2, to = new { statusCategory = new { key = move.Item3 } } }),
+                }),
+                "/comment" => Json(new { startAt = 0, maxResults = 100, total = 0, comments = Array.Empty<object>() }),
+                "/changelog" => Json(new { startAt = 0, maxResults = 100, total = 0, isLast = true, values = Array.Empty<object>() }),
+                _ => throw new InvalidOperationException(path),
+            };
+        }
+
+        private static HttpResponseMessage Json(object value, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = JsonContent.Create(value, value.GetType()) };
     }
 
     private WebApplicationFactory<Program> Host(FakeTimeProvider clock, SimulatedJira jira) =>
@@ -126,7 +269,7 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
     }
 
     private static async Task<(Guid Id, Guid Previous, Guid Current)> SeedAsync(IServiceProvider provider,
-        Guid tenant, Guid user, TimeProvider clock, bool follower)
+        Guid tenant, Guid user, TimeProvider clock, bool follower, string jiraId)
     {
         await using var scope = provider.CreateAsyncScope();
         var services = scope.ServiceProvider;
@@ -140,7 +283,7 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         var request = HelpdeskRequest.Create(follower ? Guid.CreateVersion7() : user, follower ? Guid.CreateVersion7() : period,
             HelpdeskRequestOrigin.Web, HelpdeskRequestType.Problem, "Error al guardar", "Detalle",
             HelpdeskVisibility.Shared, created).Value;
-        Assert.True(request.LinkTicket("731", "SOP-731", created));
+        Assert.True(request.LinkTicket(jiraId, "SOP-" + jiraId, created));
         Assert.True(request.ApplyStatus(HelpdeskRequestStatus.Resolved, closed.AddMinutes(-2)));
         var first = request.RecordFact(HelpdeskFactKind.Resolution, "status:1", closed.AddMinutes(-2));
         Assert.True(request.ApplyStatus(HelpdeskRequestStatus.InProgress, closed.AddMinutes(-1)));
@@ -180,11 +323,16 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         public HelpdeskTicketTarget Target { get; set; }
         public List<(Guid Id, string Text)> Comments { get; } = [];
         public List<Guid> ReopenChecks { get; } = [];
+        public string JiraId { get; } = NextTicket();
+        public HelpdeskTicketOutcome? ReopenFailure { get; set; }
+        private bool reopened;
 
         public Task<HelpdeskTicketResult> ReopenAsync(HelpdeskTicketTarget target, string jiraId, Guid messageId, CancellationToken ct)
         {
             // El ticket ya se reabrió en Jira. El adaptador devuelve el estado que leyó, sin publicar otra transición.
             ReopenChecks.Add(messageId);
+            if (ReopenFailure is { } failure) return Task.FromResult(new HelpdeskTicketResult(failure));
+            reopened = true;
             return ReadAsync(target, jiraId, ct);
         }
 
@@ -195,7 +343,7 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
             CancellationToken ct)
         {
             Assert.Equal(Target, target);
-            Assert.Equal("731", jiraId);
+            Assert.Equal(JiraId, jiraId);
             Comments.Add((messageId, text));
             return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, "812"));
         }
@@ -203,15 +351,15 @@ public sealed class HelpdeskConfirmationTests(ApiFactory factory)
         public Task<HelpdeskTicketResult> ReadAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)
         {
             Assert.Equal(Target, target);
-            Assert.Equal("731", jiraId);
-            return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, jiraId, "SOP-731",
-                clock.GetUtcNow().UtcDateTime, ReopenChecks.Count == 0 ? HelpdeskRequestStatus.Resolved : HelpdeskRequestStatus.InProgress));
+            Assert.Equal(JiraId, jiraId);
+            return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, jiraId, "SOP-" + JiraId,
+                clock.GetUtcNow().UtcDateTime, reopened ? HelpdeskRequestStatus.InProgress : HelpdeskRequestStatus.Resolved));
         }
 
         public Task<HelpdeskConversationResult> ReadConversationAsync(HelpdeskTicketTarget target, string jiraId, CancellationToken ct)
         {
             Assert.Equal(Target, target);
-            Assert.Equal("731", jiraId);
+            Assert.Equal(JiraId, jiraId);
             var now = clock.GetUtcNow().UtcDateTime;
             var receipts = Comments.Select(comment => new HelpdeskComment("812", null, now, now, comment.Id)).ToArray();
             return Task.FromResult(new HelpdeskConversationResult(HelpdeskTicketOutcome.Linked, receipts, [], true));

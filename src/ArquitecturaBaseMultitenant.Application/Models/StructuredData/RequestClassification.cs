@@ -13,8 +13,17 @@ public sealed record RequestClassificationInput(string Type, string Title, strin
     public override string ToString() => nameof(RequestClassificationInput);
 }
 
-/// <summary>Los dos identificadores propuestos deben existir en sus respectivas listas.</summary>
-public sealed record RequestClassification(string PriorityId, string ComponentId)
+/// <summary>Un identificador por cada lista ofrecida. Lo que el destino no admite va vacío.</summary>
+public sealed record RequestClassification(string? PriorityId = null, string? ComponentId = null)
 {
+    public bool Answers(RequestClassificationInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return Chosen(input.Priorities, PriorityId) && Chosen(input.Components, ComponentId);
+    }
+
+    private static bool Chosen(IReadOnlyList<RequestClassificationOption> options, string? id) =>
+        options.Count == 0 ? id is null : options.Any(option => option.Id == id);
+
     public override string ToString() => nameof(RequestClassification);
 }

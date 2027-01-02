@@ -13,7 +13,7 @@ En Plataforma, entrá en **Gestión** y elegí **Soporte**. En el celular, busc�
 
 ## Antes de empezar
 
-Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados, sus capturas y el video que haya adjuntado la persona. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
+Necesitás el permiso individual **Ver la bandeja de Soporte** y que Soporte esté disponible. Este permiso incluye los pedidos privados, sus capturas y el video que haya adjuntado la persona. Al actualizar la instalación lo recibe, junto con **Gestionar entregas a Jira**, quien ya tiene **Administrar operadores**, salvo que antes se lo hayan quitado. A los demás se lo da esa persona desde la ficha de cada [operador](/manual/plataforma/operadores). Si **Soporte** no aparece en el menú, pedíselo. Confirmá el nombre de la organización antes de abrir un pedido. Si es privado, evitá comentarlo con otras personas de esa organización.
 
 ## Paso a paso
 
@@ -41,7 +41,7 @@ Necesitás **Gestionar entregas a Jira**, que incluye **Ver la bandeja de Soport
 1. Revisá la organización y el pedido. Si aparece **Revisá el vínculo con Jira**, compará los números y las fechas. Ninguna coincidencia viene elegida. Seleccioná una solo si pudiste verificarla. Si tenés dudas, tocá **Cancelar**. Vincular aprovecha el pedido que ya existe en Jira.
 2. Si aparece **Revisá el envío**, comprobá que se haya corregido la causa del rechazo. Al reanudar, la aplicación vuelve a comprobar si el pedido ya llegó a Jira.
 3. Escribí el **Motivo** y elegí **Revisar vínculo** o **Revisar envío**. Comprobá la organización, el título, el motivo y, si corresponde, el número de Jira. Si algo no coincide, tocá **Cancelar** para volver sin enviar.
-4. Ingresá el código de seis cifras de tu aplicación de autenticación y elegí **Confirmar y vincular** o **Confirmar y reanudar**. Quedan registrados el operador, el motivo y la intervención. Revisá la entrega en el detalle actualizado. Reanudar no garantiza que Jira ya lo haya recibido.
+4. Ingresá el código de seis cifras de tu aplicación de autenticación y elegí **Confirmar y vincular** o **Confirmar y reanudar**. Quedan registrados el operador, el motivo y la intervención. Revisá la entrega en el detalle actualizado. Reanudar no garantiza que Jira ya lo haya recibido. Si el pedido ya estaba en Jira, se vuelve a leer y sale la respuesta que había quedado esperando.
 
 <Frame caption="Compará las coincidencias antes de elegir el pedido de Jira.">
   <img src="/manual/plataforma/img/soporte-entrega-jira.jpg" alt="Detalle del pedido con dos números de Jira, sus fechas y el campo para explicar la intervención." />
@@ -93,9 +93,9 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 | En la columna Jira | Qué significa |
 |---|---|
-| **Falta pasarlo a Jira** | El pedido ya se recibió. La aplicación vuelve a intentar la entrega. |
+| **Falta pasarlo a Jira** | El pedido ya se recibió. La aplicación vuelve a intentar la entrega. Podés abrir el detalle mientras tanto. |
 | **Sin confirmar** | Todavía se desconoce si Jira lo recibió. Evitá crear otro pedido por el mismo motivo. |
-| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. |
+| **Frenado** | Se detuvo el envío a Jira. El pedido sigue en la bandeja. También pasa si Jira no deja reabrirlo, rechaza una respuesta o responde que la cuenta no tiene acceso al pedido. Corregí el motivo en Jira y [reanudá el envío](#revisar-una-entrega-a-jira). |
 | **En Jira** o un número | La entrega está confirmada. Revisá el enlace en el detalle. |
 
 ## Errores comunes
@@ -121,12 +121,15 @@ El resumen cuenta todos los resultados de la búsqueda y los filtros. **Abiertos
 
 - Descargá el video de un pedido de prueba y comprobá que se abra completo. Empezá otra descarga, retirale el permiso al operador desde otra sesión y verificá que no se guarde ningún archivo.
 - Con un pedido privado de prueba que tenga video, reproducilo desde el detalle. Adelantá a una parte todavía sin cargar y comprobá que se reciba solo ese tramo. Desde otra sesión, retirá el permiso del operador. Al volver a adelantar, comprobá que no se carguen nuevos tramos ni se pueda renovar el acceso. Las partes ya recibidas pueden seguir visibles.
+- Actualizá una copia de una instalación sin Soporte. Quien administra operadores debe ver **Soporte** en **Gestión** sin que nadie le cambie los permisos, y el cambio debe figurar en Auditoría. Un operador que no los administra no debe verlo hasta que se lo den. Si a alguien le habían quitado la lectura o la gestión, tampoco debe recuperarla al actualizar.
 - En los permisos de un operador, buscá **Soporte de Plataforma**. Comprobá que **Ver la bandeja de Soporte** indique que incluye los pedidos privados y las capturas. En una instalación sin Soporte, verificá que el panel de trabajos siga abriendo con su propio permiso.
 - Con un operador que solo puede administrar la configuración, abrí el enlace a un pedido. Comprobá que no se muestren ni la descripción ni las capturas. Con **Ver la bandeja de Soporte** y sin **Ver organizaciones**, verificá que puedas consultar pedidos pero no usar el filtro de organizaciones.
 - Ordená por tipo con el filtro **Recibido** y más de una tanda de pedidos de prueba. Desde Jira simulado, pasá a **En curso** el último que ves y tocá **Ver más**. Comprobá que la lista continúe sin repetir pedidos ni mostrar un error.
 - Con 1.000 resultados, verificá el total exacto. Con 1.001, buscá un pedido anterior al primer millar y abrilo. Quitá la búsqueda, tocá **Ver más** y comprobá que no se repita la última fila. Cambiá el orden y verificá que vuelva a la primera tanda.
 - Con Jira simulado y solo lectura, abrí un pedido frenado y otro sin confirmar. Verificá que no se ofrezcan acciones ni coincidencias. Con gestión, probá en computadora y celular dos coincidencias sin elección previa. Sin motivo o sin elegir una, no debe ser posible revisar el vínculo.
 - Cancelá en la revisión, probá un código rechazado y quitá la gestión durante la verificación. Ninguno debe cambiar la entrega. Probá vincular y reanudar con un motivo y un código válido. Ante dos clics, verificá una sola intervención, su registro y la actualización del detalle. Si cambia la versión o se corta la respuesta, comprobá que se pida volver a leer sin repetir el envío.
+- Con Jira simulado sin columnas abiertas, hacé que una persona reabra su pedido. Tiene que figurar **Frenado**. Agregá la columna, reanudalo y comprobá que se reabra y llegue un solo comentario. Repetí con Jira negando el acceso al comentar: también tiene que figurar **Frenado**, sin insistir.
+- Con Jira simulado, abrí un pedido mientras se está entregando. El detalle tiene que verse siempre, aunque la entrega avance durante la lectura.
 - En una bandeja de prueba, compará **Falta pasarlo a Jira**, **Sin confirmar** y **Frenado**. Los dos primeros deben sumar al total que falta pasar. Ninguno debe ofrecer un enlace a Jira.
 - Abrí una captura de un pedido privado y retirale al operador el permiso de lectura desde otra sesión. Al actualizarse el acceso, deben desaparecer la imagen, el detalle y la lista. Probalo también mientras se carga la tanda siguiente.
 
