@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** en curso · 30/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú y W1 integrados. Siguen H1 y W2.
+**Estado:** en curso · 30/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú y W1 integrados. Siguen H1 y la pantalla de E2 (F6).
 
 **Responsables:** IA lleva H1 y el catálogo de acciones. Traspaso lleva W2 y la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
 
@@ -17,7 +17,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
 | [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y selección integradas. Resolver y Menú integrados |
-| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877, Motor y W1 integrados. W2 en curso |
+| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877, Motor y W1 integrados. W2 a W6 listos en el servidor. Falta F6 |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección integradas. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | consultas de operador y cambios por P5 | Consultas por WhatsApp tras E2 |
@@ -81,11 +81,11 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 | Tarea | Estado | Prueba y detalle |
 |---|---|---|
 | W1 · Entrar como la persona (R) | Hecha | [LinkedAccountScopeTests](spec-parte-tareas.md#e2) |
-| W2 · Permitir, prender y cortar (R) | En curso | [WhatsAppAssistantAccessTests](spec-parte-tareas.md#e2) |
-| W3 · El puerto (R) | Pendiente | [LinkedPersonAssistantTests](spec-parte-tareas.md#e2) |
-| W4 · Clasificar | Pendiente | [Mensajes ambiguos](spec-parte-tareas.md#e2) |
-| W5 · Ida y vuelta (R) | Pendiente | [WhatsAppPersonQuestionTests](spec-parte-tareas.md#e2) |
-| W6 · Las preguntas | Pendiente | [Diez preguntas sin permiso](spec-parte-tareas.md#e2) |
+| W2 · Permitir, prender y cortar (R) | Hecha | [WhatsAppAssistantConsentTests](spec-parte-tareas.md#e2) |
+| W3 · El puerto (R) | Hecha | [LinkedPersonAssistantTests](spec-parte-tareas.md#e2) |
+| W4 · Clasificar | Hecha | [Mensajes ambiguos](spec-parte-tareas.md#e2) |
+| W5 · Ida y vuelta (R) | Hecha | [WhatsAppPersonQuestionTests](spec-parte-tareas.md#e2) |
+| W6 · Las preguntas | Hecha | [Diez preguntas sin permiso](spec-parte-tareas.md#e2) |
 
 ### E3
 

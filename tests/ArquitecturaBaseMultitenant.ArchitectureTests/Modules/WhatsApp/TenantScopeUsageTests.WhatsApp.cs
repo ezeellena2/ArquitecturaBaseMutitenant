@@ -18,6 +18,8 @@ public sealed partial class TenantScopeUsageTests
         // Trabajo 13: al arrancar, la señal de Plataforma le deja una a cada organización con un retiro de Flows abierto. Entra a una por
         // vez, sin transacción abierta, y solo para guardar esa señal.
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFlowDeprecationTriggerService");
+        // E2: la persona lo permite también desde Personal. La señal de Plataforma entra a la organización de ese chat, sin transacción abierta.
+        declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppPersonQuestionService");
         // Trabajo 12: una señal de Plataforma por cada organización cuyas difusiones cambian. Entra a esa sola, sin transacción abierta.
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppBroadcastTriggerService");
     }

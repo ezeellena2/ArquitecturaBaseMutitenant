@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using System.Diagnostics;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -10,7 +11,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// y, si la organización no tiene un turno del asistente vigente (o lo tiene agendado para más tarde), encola uno para cuando
 /// vence (ADR 0080): muchos chats a la vez dejan sus ráfagas en sus chats y un solo turno por organización.
 /// </summary>
-internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, WhatsAppModulePolicy module, WhatsAppAgentResolver resolver)
+internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, WhatsAppModulePolicy module, WhatsAppAgentResolver resolver,
+    IEnumerable<IEmployeeAssistantConsent> employees)
 {
     internal async Task ScheduleAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage message, DateTime nowUtc, CancellationToken ct)
     {
@@ -26,7 +28,8 @@ internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, 
         if (manual)
         {
             var config = await resolver.ReadStartedAsync(await resolver.ChooseAsync(chat, ct), ct);
-            if (config.IsFailure || config.Value.Profile is null) return;
+            // Sin perfil no hay quien sugiera una respuesta, pero la pregunta de un empleado puede ser para su Asistente.
+            if ((config.IsFailure || config.Value.Profile is null) && !await MayAskAsync(chat, ct)) return;
         }
 
         var traceParent = Activity.Current is { IdFormat: ActivityIdFormat.W3C, Id.Length: WhatsAppChat.AssistantTraceParentLength } activity
@@ -35,4 +38,8 @@ internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, 
         var delay = dueAtUtc - nowUtc;
         await turns.TrySendAsync((id, lane) => new RunWhatsAppAssistantTurns(organizationId, id, lane), delay > TimeSpan.Zero ? delay : TimeSpan.Zero, ct);
     }
+
+    private async Task<bool> MayAskAsync(WhatsAppChat chat, CancellationToken ct) =>
+        chat is { Inbox: WhatsAppInbox.Internal, MemberUserId: { } member } && employees.SingleOrDefault() is { } employee
+        && await employee.IsOfferedAsync(member, ct);
 }

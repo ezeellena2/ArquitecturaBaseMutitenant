@@ -21,7 +21,11 @@ internal sealed class WhatsAppLinkedQuestionRequester(IExecutionActorContext act
     IWhatsAppConversationReader messages, IIdempotentRequestScope attempts, IEnumerable<ILinkedPersonAssistant> assistants,
     TimeProvider clock)
 {
-    internal async Task<Result<LinkedPersonTurn>> AskAsync(WhatsAppAssistantGrant grant, Guid messageId, CancellationToken ct)
+    // Lo que preguntó antes de permitirlo espera una hora y se contesta solo.
+    private static readonly TimeSpan PendingQuestion = TimeSpan.FromHours(1);
+
+    internal async Task<Result<LinkedPersonTurn>> AskAsync(WhatsAppAssistantGrant grant, Guid messageId, CancellationToken ct,
+        LinkedPersonSelection? selection = null)
     {
         ct.ThrowIfCancellationRequested();
         if (actors.Actor is not { } actor || assistants.SingleOrDefault() is not { } assistant
@@ -31,11 +35,11 @@ internal sealed class WhatsAppLinkedQuestionRequester(IExecutionActorContext act
         var text = message.Kind == WhatsAppChatMessageKind.Text ? message.Text : message.Transcript;
         if (string.IsNullOrWhiteSpace(text)) return AccessErrors.Wrong;
         var origin = new LinkedPersonOrigin(grant.ChatId, messageId, grant.PeriodId, grant.PhoneId, grant.AllowedAtUtc);
-        var body = JsonSerializer.SerializeToUtf8Bytes(new { grant, messageId, text });
+        var body = JsonSerializer.SerializeToUtf8Bytes(new { grant, messageId, text, selection });
         var request = new IdempotentRequest(messageId, Convert.ToHexStringLower(SHA256.HashData(body)), "whatsapp:linked-question:v1");
         Result<LinkedPersonTurn> result;
         using (attempts.Enter(request))
-            result = await assistant.AskAsync(new(origin, text), ct);
+            result = await assistant.AskAsync(new(origin, text) { Selection = selection }, ct);
         ct.ThrowIfCancellationRequested();
         if (result.IsFailure) return result.Error;
         var turn = result.Value;
@@ -70,7 +74,7 @@ internal sealed class WhatsAppLinkedQuestionRequester(IExecutionActorContext act
         // En coexistencia solo corresponde el enlace a la app, nunca copiar el texto al teléfono compartido.
         var answer = result.Value;
         return !current.Coexistence && answer.State == LinkedPersonAnswerState.Complete
-            ? answer : answer with { Text = null };
+            ? answer : new LinkedPersonAnswer(answer.State, null);
     }
 
     private async Task<WhatsAppChatMessageResponse?> QuestionAsync(ExecutionActor actor, WhatsAppAssistantGrant grant,
@@ -85,7 +89,7 @@ internal sealed class WhatsAppLinkedQuestionRequester(IExecutionActorContext act
         var message = await messages.FindMessageAsync(WhatsAppInbox.Internal, grant.ChatId, messageId, ct);
         ct.ThrowIfCancellationRequested();
         if (message is not { Direction: WhatsAppMessageDirection.Inbound, Status: WhatsAppChatMessageStatus.Received }
-            || message.Id != messageId || message.CreatedAtUtc.Kind != DateTimeKind.Utc || message.CreatedAtUtc < grant.AllowedAtUtc
+            || message.Id != messageId || message.CreatedAtUtc.Kind != DateTimeKind.Utc || message.CreatedAtUtc < grant.AllowedAtUtc - PendingQuestion
             || message is not ({ Kind: WhatsAppChatMessageKind.Text }
                 or { Kind: WhatsAppChatMessageKind.Media, MediaKind: WhatsAppMediaKind.Audio, TranscriptionFailed: not true })
             || !Matches(actor, grant) || !InWindow(message))

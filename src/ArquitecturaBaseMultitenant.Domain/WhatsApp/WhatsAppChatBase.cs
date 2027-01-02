@@ -137,6 +137,18 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         }
     }
 
+    /// <summary>
+    /// El Asistente de quien escribió contestó lo que preguntó a esa hora. Si el chat empezó a esperar por esa pregunta deja de esperar.
+    /// Si ya esperaba por otra cosa, o escribió algo después, sigue igual.
+    /// </summary>
+    public void CompletePrivateQuestion(DateTime askedAtUtc, bool startedWaiting)
+    {
+        RequireUtc(askedAtUtc);
+        if (!startedWaiting || LastInboundAtUtc > askedAtUtc) return;
+        AwaitingReply = false;
+        StopWaiting();
+    }
+
     protected virtual bool HasLastFormMessage => false;
 
     protected virtual bool InAssistantMode => false;

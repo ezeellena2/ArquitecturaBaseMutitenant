@@ -1,6 +1,6 @@
 # WhatsApp
 
-**Revisado:** 2026-12-29
+**Revisado:** 2027-01-02
 
 El asistente que contesta los chats de WhatsApp en modo Asistente: el puerto de canal, los casos, cómo arma cada respuesta y los asistentes por equipo. Lo común del módulo (accesos, rutas y errores) está en el [resumen](asistente.md).
 
@@ -50,6 +50,20 @@ flowchart TD
 - **Horario de hoy.** En la simulación, la propuesta y la recuperación se toma la fecha local del último mensaje entrante en la zona de la organización. Si hay una fecha especial, rige antes que el horario semanal y las preguntas frecuentes. Se contrasta el tramo completo o el cierre del día. Si falta fecha o evidencia del horario, se pide aclaración y se rechaza cualquier recibo que afirme ese dato sin respaldo. Lo comprueban `AssistantChannelResolutionTests` y `AssistantConversationAgentTests`.
 - **Los topes** se cuentan por chat y día civil de la organización (`WhatsAppAssistantCounterGuard`), con los del asistente que contesta.
 - **Falla y tope.** El canal distingue un rechazo de una propuesta, una falla y un límite. La entrega de Menú de Traspaso 23 agrega las opciones compatibles para estos casos, sin otra consulta al modelo ni revelar importes. Tampoco autorizan un pase un audio sin transcripción, un documento cuya oferta falló o una segunda duda al crear un formulario. El lector de Menú interpreta el indicador anterior de autoría (`Handoff` con `ClarificationActionId`) como aclaración agotada. El pedido expreso de atención humana se resuelve antes de la autoría. Si una persona tomó el chat, venció la ventana o se apagó el módulo, se detiene la respuesta automática.
+
+## Un empleado le pregunta a su Asistente
+
+Un integrante le escribe al WhatsApp interno de su organización y la respuesta la da **su** Asistente, con sus permisos de ese momento. Nace apagado: lo habilita `Assistant:Channel:PersonQuestionsEnabled` en toda la instalación, «WhatsApp de los empleados» en la configuración del Asistente de la organización y, por último, cada persona ([contrato](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-whatsapp.md)).
+
+- **El permiso.** Lo da cada persona con su sesión y vale para un teléfono suyo. Quien tiene espacio Personal lo guarda en el vínculo de ese chat y quien entró por una invitación, en `WhatsAppMemberAssistantAccesses`. Dejar la organización, sacar el teléfono o un aviso de IA nuevo lo dejan sin efecto. Quien tiene `users.manage` puede ver y cortar el de otra persona, no darlo.
+- **Qué va a su Asistente.** Un dato, un reporte, cómo se hace algo, un cambio o algo que no le anda. Lo decide una llamada corta que paga la organización (`AssistantPersonIntentRequester`). Un saludo o pedir una persona siguen como siempre. Lo que no se entiende solo va a su Asistente si lo último que recibió fue de él, hace menos de una hora. Ante una falla no se adivina: sigue con quien atiende.
+- **Antes de permitirlo.** Recibe un enlace fijo. Con Internos atendido por personas llega una sola vez y su mensaje no se lee con IA. Con el asistente de Internos, hasta una vez por día y solo si era una consulta. Al permitirlo se contesta lo último que escribió, si tiene menos de una hora.
+- **La respuesta es privada.** El texto va solo en el envío cifrado. El chat, «Mensajes», la búsqueda y los avisos dicen «El Asistente le respondió en privado». La conversación queda en su Asistente, una por día y por chat, con el mismo cupo y el mismo presupuesto.
+- **Qué se vuelve a mirar.** El chat, la cuenta, el teléfono, el permiso, el módulo y quién atiende se comprueban al recibir, antes y después de cada consulta y justo antes de mandar. También lo que usó la respuesta, con su empresa. Si cambió el permiso de un dato sale «Ya no puedo mostrarte eso.». Si cortó el permiso o alguien tomó el chat, no sale nada.
+- **Número que también está en un celular.** Solo sale «Te contesté en la app» con el enlace, porque el texto quedaría en ese celular.
+- **Por este canal no se cambia nada.** El Asistente explica en qué pantalla se hace. Las acciones con botón son de la E3.
+- **Dos versiones.** El turno lleva su canal y el motor 8 (`AssistantTurnWork.PersonChannelEngineVersion`), que una copia anterior no toma. El interruptor se prende un despliegue después.
+- **Cola.** `whatsapp.ask-person-question`, `whatsapp.deliver-person-answer` y `whatsapp.resume-person-question` ([trabajos de fondo](../architecture/trabajos-de-fondo.md)). Repetir un mensaje no repite el turno ni la respuesta.
 
 ## Asistentes por equipo
 

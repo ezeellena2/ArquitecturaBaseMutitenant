@@ -94,6 +94,9 @@ En `work` también llega la recuperación de cuenta. Si la copia atiende esa col
 | `whatsapp.download-chat-media` | `whatsapp`, turno por organización o Plataforma | 2 min | adjuntos pendientes, hasta 5 por turno o 20 s |
 | `whatsapp.copy-form-action-notices` | `whatsapp`, turno por organización | 60 s | los avisos de acciones de formulario de una organización, de a 20 (`KAN-705`) |
 | `whatsapp.run-assistant-turns` | `whatsappassistant`, turno por organización con 4 carriles | 5 min | las ráfagas pendientes de los chats de una organización, de a 5 por carril (`KAN-705`) |
+| `whatsapp.ask-person-question` | `whatsappassistant` | 60 s | un empleado le pregunta a su Asistente por el WhatsApp interno (E2). Lleva los identificadores del chat y del mensaje, nunca el texto. Si la anterior sigue, espera su cierre |
+| `whatsapp.deliver-person-answer` | `whatsappassistant` | 60 s | el cierre del turno de esa pregunta, en su misma transacción. Vuelve a autorizar y deja una sola entrega por turno |
+| `whatsapp.resume-person-question` | `whatsappassistant`, sin organización | 60 s | la persona lo permite, desde Empresa o desde Personal. Entra a la organización y vuelve a agendar su último mensaje, si tiene menos de una hora |
 | `whatsapp.transcribe-chat-audios` | `whatsapptranscription`, turno por organización | 5 min | los audios pendientes de una organización, de a 3 (`KAN-706`) |
 | `whatsapp.prepare-form-document` | `whatsappassistant` | 5 min | un documento que llega por el chat para un formulario |
 | `forms.resume-activation` | `forms` | 60 s | primera página y continuaciones al reactivar Formularios, con reintentos durante un día |

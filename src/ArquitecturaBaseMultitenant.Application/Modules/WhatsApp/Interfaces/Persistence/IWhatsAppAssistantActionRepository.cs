@@ -16,4 +16,13 @@ public interface IWhatsAppAssistantActionRepository
     Task<bool> IsTerminalFailureAsync(Guid outboxMessageId, CancellationToken ct);
     Task<bool> HasAppliedTurnAsync(Guid chatId, Guid turnId, CancellationToken ct) => Task.FromResult(false);
     Task<bool> HasDocumentOfferAsync(Guid chatId, Guid documentId, CancellationToken ct) => Task.FromResult(false);
+    /// <summary>La última fila de esa clase en el chat, sin seguimiento.</summary>
+    Task<WhatsAppAssistantAction?> FindLatestAsync(Guid chatId, string kind, CancellationToken ct) => Task.FromResult<WhatsAppAssistantAction?>(null);
+    Task<WhatsAppAssistantAction?> FindPersonQuestionAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        Task.FromResult<WhatsAppAssistantAction?>(null);
+    /// <summary>La pregunta de ese mensaje, bajo su bloqueo.</summary>
+    Task<WhatsAppAssistantAction?> GetPersonQuestionForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        Task.FromResult<WhatsAppAssistantAction?>(null);
+    /// <summary>El mensaje de la pregunta más vieja que todavía no llegó al Asistente de esa persona.</summary>
+    Task<Guid?> FindWaitingPersonQuestionAsync(Guid chatId, CancellationToken ct) => Task.FromResult<Guid?>(null);
 }

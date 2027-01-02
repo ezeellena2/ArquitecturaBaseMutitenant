@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
@@ -264,7 +265,20 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
         {
             ["GetAsync"] = _ => Task.FromResult(_target?.Link),
         });
-        var writer = new WhatsAppAssistantConsentWriter(_guard, targets, access, links, policy, _tenant, _user, _clock);
+        var writer = new WhatsAppAssistantConsentWriter(_guard, targets, access, links, policy, _tenant, _user, new Queue(), _clock);
         return new(_work, writer, InterfaceStub.Of<IRequestValidator>([]), _clock, NullLogger<WhatsAppAssistantConsentService>.Instance);
+    }
+
+    /// <summary>La pregunta que espera se retoma en la misma transacción que guarda el permiso.</summary>
+    private sealed class Queue : IMessageQueue
+    {
+        public Task SendAsync<TMessage>(TMessage message, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage =>
+            SendAsync(message, TimeSpan.Zero, cancellationToken);
+
+        public Task SendAsync<TMessage>(TMessage message, TimeSpan delay, CancellationToken cancellationToken) where TMessage : class, IQueuedMessage
+        {
+            Assert.IsType<ResumeWhatsAppPersonQuestion>(message);
+            return Task.CompletedTask;
+        }
     }
 }

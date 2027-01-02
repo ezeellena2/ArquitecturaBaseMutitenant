@@ -69,6 +69,18 @@ public sealed partial class BackgroundCatalogTests
             "whatsapp.recheck-broadcasts",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),
             queue: "whatsapp"));
+        messages.Add(ExpectedQueuedMessage.For<AskWhatsAppPersonQuestion>(
+            "whatsapp.ask-person-question",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsappassistant", runsAsPlatform: false, resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<DeliverWhatsAppPersonAnswer>(
+            "whatsapp.deliver-person-answer",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsappassistant", runsAsPlatform: false, resolvesTenantKind: true));
+        messages.Add(ExpectedQueuedMessage.For<ResumeWhatsAppPersonQuestion>(
+            "whatsapp.resume-person-question",
+            [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)],
+            queue: "whatsappassistant"));
         messages.Add(ExpectedQueuedMessage.For<CheckWhatsAppFlowDeprecation>(
             "whatsapp.check-flow-deprecation",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

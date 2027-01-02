@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Messaging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
@@ -14,7 +15,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Resuelve bajo bloqueo el único permiso del teléfono y revalida la sesión antes de escribir.</summary>
 internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGuard guard, IWhatsAppAssistantConsentRepository targets,
     IWhatsAppAssistantAccessRepository access, IWhatsAppConversationLinkRepository links, IWhatsAppAssistantConsentPolicy policy,
-    ITenantContext tenant, ICurrentUser user, TimeProvider clock)
+    ITenantContext tenant, ICurrentUser user, IMessageQueue queue, TimeProvider clock)
 {
     internal async Task<Result> SetPhoneAsync(Guid phoneId, bool allowed, string? noticeVersion, CancellationToken ct)
     {
@@ -86,24 +87,27 @@ internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGua
             return Result.Failure(AccessErrors.Wrong);
 
         await policy.AcceptNoticeAsync(target.UserId, session.Kind == TenantKind.Personal ? Access.Consumer : Access.Business, noticeVersion, ct);
+        // También al repetirlo: si la señal anterior se perdió, tocar otra vez alcanza.
+        if (target.ChatId is { } chatId) await queue.SendAsync(new ResumeWhatsAppPersonQuestion(target.OrganizationId, chatId), ct);
         var now = clock.GetUtcNow().UtcDateTime;
-        if (target.Link is { } link)
-        {
-            if (link.State != WhatsAppConversationLinkState.Linked) return Result.Failure(AccessErrors.Wrong);
-            foreach (var chat in target.OtherLinks.Where(other => other.State == WhatsAppConversationLinkState.Linked).Append(link))
-            {
-                if (chat.AssistantAllowedAtUtc < verified) chat.RevokeAssistant();
-                chat.AllowAssistant(now);
-            }
-            return Result.Success();
-        }
-
+        if (target.Link is { } link) return AllowLinks(target, link, verified, now);
         if (target.Grant is { } previous)
         {
             if (previous.NoticeVersion == noticeVersion && previous.AllowedAtUtc >= verified) return Result.Success();
             targets.Remove(previous);
         }
         targets.Add(WhatsAppMemberAssistantAccess.Allow(target.UserId, target.PeriodId, phone, noticeVersion, now));
+        return Result.Success();
+    }
+
+    private static Result AllowLinks(WhatsAppAssistantConsentTarget target, WhatsAppConversationLink link, DateTime verifiedAtUtc, DateTime nowUtc)
+    {
+        if (link.State != WhatsAppConversationLinkState.Linked) return Result.Failure(AccessErrors.Wrong);
+        foreach (var chat in target.OtherLinks.Where(other => other.State == WhatsAppConversationLinkState.Linked).Append(link))
+        {
+            if (chat.AssistantAllowedAtUtc < verifiedAtUtc) chat.RevokeAssistant();
+            chat.AllowAssistant(nowUtc);
+        }
         return Result.Success();
     }
 

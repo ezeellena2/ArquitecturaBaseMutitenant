@@ -24,6 +24,9 @@ public sealed record WhatsAppAssistantActionDetails(string? Text, string? Why, I
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public WhatsAppResponseMenu? ResponseMenu { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public WhatsAppPersonDetails? Person { get; init; }
+
     internal string Write() => JsonSerializer.Serialize(WithBoundedUsedFields());
 
     public static WhatsAppAssistantActionDetails? Read(string? json)

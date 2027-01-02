@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Actions;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Services;
@@ -277,7 +278,29 @@ public static class WhatsAppModule
         services.AddScoped<WhatsAppHandoffWriter>();
         services.AddScoped<IWhatsAppAssistantDeliveryService, WhatsAppAssistantDeliveryService>();
         services.AddScoped<WhatsAppAssistantSettlementWriter>();
+        AddPersonQuestions(services);
         services.TryAddScoped<IWhatsAppAssistantFormOfferIssuer, DisabledWhatsAppAssistantFormOfferIssuer>();
+    }
+
+    /// <summary>La pregunta de un empleado a su Asistente (E2). Sin el módulo Asistente ninguna de sus piezas encuentra a quién preguntarle.</summary>
+    private static void AddPersonQuestions(IServiceCollection services)
+    {
+        services.AddScoped<WhatsAppLinkedQuestionRequester>();
+        services.AddScoped<WhatsAppPersonAccessResolver>();
+        services.AddScoped<WhatsAppPersonContextResolver>();
+        services.AddScoped<WhatsAppPersonQuestionResolver>();
+        services.AddScoped<WhatsAppPersonTextBuilder>();
+        services.AddScoped<WhatsAppPersonQuestionWriter>();
+        services.AddScoped<WhatsAppLinkedDeliveryGuard>();
+        services.AddScoped<WhatsAppEmployeeRequestRequester>();
+        services.AddScoped<ILinkedPersonChannel, WhatsAppPersonChannelIssuer>();
+        services.AddScoped<IWhatsAppPersonQuestionService, WhatsAppPersonQuestionService>();
+        services.AddScoped<IQueuedMessageConsumer<Models.AskWhatsAppPersonQuestion>>(provider =>
+            provider.GetRequiredService<IWhatsAppPersonQuestionService>());
+        services.AddScoped<IQueuedMessageConsumer<Models.DeliverWhatsAppPersonAnswer>>(provider =>
+            provider.GetRequiredService<IWhatsAppPersonQuestionService>());
+        services.AddScoped<IQueuedMessageConsumer<Models.ResumeWhatsAppPersonQuestion>>(provider =>
+            provider.GetRequiredService<IWhatsAppPersonQuestionService>());
     }
 
     private static void AddSettings(IServiceCollection services)

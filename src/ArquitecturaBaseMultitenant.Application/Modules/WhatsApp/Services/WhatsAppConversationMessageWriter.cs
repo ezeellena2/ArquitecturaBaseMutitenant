@@ -81,6 +81,21 @@ internal sealed class WhatsAppConversationMessageWriter(
         return platformMessage;
     }
 
+    /// <summary>
+    /// Deja en el chat que salió una respuesta del Asistente de quien escribió. No cuenta como atendido: quien espera por otra cosa sigue
+    /// esperando. El texto es el que puede leer cualquiera que atienda la bandeja, también en «Mensajes».
+    /// </summary>
+    internal async Task<WhatsAppChatMessage> AddPrivateReplyAsync(WhatsAppChat chat, string visibleText, Guid outboxMessageId, DateTime nowUtc,
+        CancellationToken ct)
+    {
+        var message = WhatsAppChatMessage.Outbound(chat.Id, WhatsAppChatMessageKind.Text, null, null, visibleText, outboxMessageId, null, nowUtc);
+        chats.Add(message);
+        chat.RecordBotReply(nowUtc, visibleText);
+        await links.CopyAsync(chat.Id, WhatsAppMessageDirection.Outbound, visibleText, null, nowUtc, null, ct);
+        await liveNotices.ChatAsync(chat, ct);
+        return message;
+    }
+
     internal async Task<WhatsAppChatMessageBase> AddOutboundMediaAsync(WhatsAppChatBase chat, Guid authorId, string? authorName,
         string? caption, WhatsAppMediaKind kind, Guid outboxMessageId, DateTime nowUtc, CancellationToken ct)
     {
