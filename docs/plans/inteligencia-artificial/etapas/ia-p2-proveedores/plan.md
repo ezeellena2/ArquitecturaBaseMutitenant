@@ -18,7 +18,9 @@ Cada organización podrá cargar su propia clave de OpenRouter. En cada uso se c
 
 **Clasificación de Soporte · 31/12/2026.** Tanto en el ensayo como en producción paga Plataforma, con su conexión general y dos topes configurables para esta tarea, diario y mensual. La reserva debe caber en ambos. El cambio de día conserva lo consumido y reservado del mes en curso. Si falta un tope, se agotó o no se puede comprobar, Soporte recibe el pedido una vez sin clasificarlo. Nunca usa la clave, el saldo o el cupo de la organización. Los importes del ensayo no fijan los límites de producción. Los dos topes se revisan juntos debajo de Pedidos en la configuración de Soporte, en computadora y celular. Guardarlos exige permiso de configuración de Plataforma y motivo. El evento del operador registra ambos cambios.
 
-Se conservan las conexiones directas y el orden de 318. Solo se autorizó la simulación. Quedan fuera la activación, las claves reales, los gastos y el prepago.
+**Conexión instalada · 1/1/2027.** La conexión de Plataforma, sus rutas y la clasificación de Soporte están registradas en la aplicación. Nacen sin efecto hasta que un operador carga la clave y los dos topes. El cargo se acredita con la consulta de costo por generación y nunca con el importe de la respuesta. La ruta y los precios máximos van en `Helpdesk:Classification:*`. La clave por organización sigue sin transporte ni consumidor.
+
+Se conservan las conexiones directas y el orden de 318. Los agentes solo tienen autorizada la simulación. Quedan fuera la activación, las claves reales, los gastos y el prepago.
 
 ### Primer tramo autorizado
 

@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persis
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
@@ -17,6 +18,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 
@@ -86,7 +88,8 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
         private HelpdeskTicketTarget? target;
         internal int Claims { get; private set; }
         internal int Attempts { get; private set; }
-        internal HelpdeskClassificationRequester Requester => new(this, this, TimeProvider.System, this);
+        internal HelpdeskClassificationRequester Requester => new(this, this, TimeProvider.System, this,
+            new(TimeProvider.System, NullLogger<PlatformClassificationOutageGuard>.Instance));
 
         public Task<HelpdeskClassificationAccess?> ReadAsync(HelpdeskTicketTarget request, CancellationToken ct)
         {

@@ -37,5 +37,8 @@ public sealed partial class TenantScopeUsageTests
         // B21. Solo claves centrales ya guardadas, en un contexto nuevo por destino. Sin alta global por una organización.
         // HelpdeskIncidentAutomationTests.Post_commit_uses_the_correct_scope_and_never_creates_a_platform_ticket_for_an_organization.
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskIncidentAutomationRunner");
+        // B26. Cada reserva guarda su organización de origen. Solo se acredita el costo en la cuenta de Plataforma.
+        // HelpdeskInstalledClassificationTests.The_installed_app_classifies_only_after_platform_connects_and_funds_it.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.HelpdeskClassificationSettlementRunner");
     }
 }

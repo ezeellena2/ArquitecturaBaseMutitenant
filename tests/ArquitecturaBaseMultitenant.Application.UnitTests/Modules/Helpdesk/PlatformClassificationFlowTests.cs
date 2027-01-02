@@ -4,10 +4,12 @@ using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
+using ArquitecturaBaseMultitenant.Application.Services.OpenRouter;
 using ArquitecturaBaseMultitenant.Application.UnitTests.Services.OpenRouter;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.StructuredData;
+using Microsoft.Extensions.Logging.Abstractions;
 using static ArquitecturaBaseMultitenant.Application.UnitTests.Services.OpenRouter.OpenRouterUsageLedgerDouble;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
@@ -28,7 +30,8 @@ public sealed class PlatformClassificationFlowTests
         var draft = new HelpdeskTicketDraft(target, HelpdeskRequestType.Problem, "Error de carga", "No abre la página",
             "Ejemplo", null, null, null, null, "https://example.org");
         var channel = new Channel(target, grant.AuthorizationId, store, revoke);
-        var requester = new HelpdeskClassificationRequester(channel, channel, store.Clock, bank.Replica());
+        var requester = new HelpdeskClassificationRequester(channel, channel, store.Clock, bank.Replica(),
+            new(store.Clock, NullLogger<PlatformClassificationOutageGuard>.Instance));
         bank.Platform.DuringOpen = () =>
         {
             Assert.Null(store.Stored(target.RequestId).Reservation.ClaimedAttemptId);
@@ -85,7 +88,8 @@ public sealed class PlatformClassificationFlowTests
             "Ejemplo", null, null, null, null, "https://example.org");
         var transport = new RotatingTransport(bank, grant);
         var requester = new HelpdeskClassificationRequester(source, new PlatformRequestClassifier(transport),
-            bank.Store.Clock, bank.Replica());
+            bank.Store.Clock, bank.Replica(),
+            new(bank.Store.Clock, NullLogger<PlatformClassificationOutageGuard>.Instance));
         var tickets = new List<RequestClassification?>();
 
         var result = await requester.CreateAsync(draft, (choice, token) =>

@@ -208,7 +208,7 @@ public sealed class OpenRouterClassificationCompositionTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.ConfigureHttpClientDefaults(client => client.AddStandardResilienceHandler());
-        services.AddHelpdeskClassification();
+        services.AddHelpdeskClassificationSteps();
         services.AddSingleton<TimeProvider>(bank.Store.Clock);
         services.AddSingleton<IPlatformClassificationReader>(bank);
         services.AddSingleton<IHelpdeskClassificationSource>(new Source(grant));
