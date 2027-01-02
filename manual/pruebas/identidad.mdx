@@ -1,0 +1,161 @@
+---
+title: "Probar el ingreso, la cuenta y los perfiles"
+sidebarTitle: "Identidad e ingreso"
+description: "Casos de QA del ingreso con código, el registro, Mi cuenta, las invitaciones, la recuperación y el cambio entre persona y empresa."
+orden: 1
+icon: "key-round"
+---
+
+Estos casos prueban que cada persona entra solo a su cuenta y que sus dos accesos, **como persona** y **como empresa**, no se mezclan.
+
+## Escenario
+
+- Una **cuenta personal** de prueba, sin organizaciones, con un correo que controles.
+- Una **cuenta con dos organizaciones** (A y B), con roles distintos en cada una.
+- Un **correo nuevo**, sin cuenta, para el registro.
+- Una **cuenta operadora** de Plataforma, para el caso de la puerta pública.
+- Dos ventanas: una normal y una privada, para comparar sesiones.
+
+Los códigos llegan al correo o al WhatsApp de prueba. No los pegues en el reporte.
+
+## Ingreso y registro
+
+### Correo sin cuenta
+
+[Entrar](/manual/identidad/entrar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En **Ingresá**, escribí un correo que no tiene cuenta y pedí el código. | La pantalla dice «No hay una cuenta con ese correo.» y ofrece **Crear mi cuenta**. | No llega ningún código a ese correo ni se crea una cuenta. |
+
+### Registro con un correo que ya tiene cuenta
+
+[Crear tu cuenta](/manual/identidad/crear-tu-cuenta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En **Crear mi cuenta**, usá el correo de la cuenta personal de prueba. | Avisa que ya hay una cuenta con ese correo y ofrece **Ingresar** con el correo ya escrito. | No se envía un código de alta ni se crea una segunda cuenta. |
+
+### Términos obligatorios
+
+[Crear tu cuenta](/manual/identidad/crear-tu-cuenta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con un correo nuevo, intentá registrarte sin marcar la aceptación de los términos. Después marcala y terminá. | Sin la casilla no se completa el alta. Con la casilla llegás al inicio personal, y al volver a entrar con el mismo correo seguís en la misma cuenta. | El alta no avanza sin aceptar los términos. |
+
+### Código de un solo uso
+
+[Entrar](/manual/identidad/entrar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Entrá con un código válido. En otra sesión, probá el mismo código ya usado. | La primera sesión entra al perfil que corresponde. | El segundo intento no abre una sesión. |
+
+### Código equivocado y reenvío antes de tiempo
+
+[Entrar](/manual/identidad/entrar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Escribí un código incorrecto. Después pedí otro código enseguida. | El código incorrecto muestra «El código no es válido» y deja verificar o pedir otro. El pedido inmediato muestra «Esperá un momento antes de pedir otro código». | El código equivocado no te deja entrar, y el pedido apurado no manda otro código. |
+
+### Operador en la puerta de personas y empresas
+
+[Entrar a Plataforma](/manual/plataforma/entrar)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la cuenta operadora, entrá por **Ingresá** de la portada, como persona o como empresa. | Después del código, la pantalla dice «Esta cuenta es de un operador: solo entra a Plataforma.». | Antes del código no revela que la cuenta es de Plataforma. El operador no entra a un espacio personal ni a una organización. |
+
+## Persona o empresa
+
+### Cambiar de perfil
+
+[Persona o empresa](/manual/identidad/persona-o-empresa)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la cuenta de dos organizaciones, pasá de A a B, después a **Personal** y actualizá la página. Repetilo desde **Más** en el celular. | El perfil tildado, el nombre y las acciones disponibles son los del perfil actual. | No quedan a la vista datos privados de A estando en B, ni de una organización estando en Personal. |
+
+### Persona sin organización entra como empresa
+
+[Registrar tu empresa](/manual/identidad/registrar-tu-empresa)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la cuenta personal sin organizaciones, elegí **Ingresá como empresa**. | La pantalla dice que no estás en ninguna empresa y ofrece una salida. | No se crea una organización: una persona crea su organización solo desde **Registrá tu empresa**. |
+
+### Registrar una empresa
+
+[Registrar tu empresa](/manual/identidad/registrar-tu-empresa)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Registrá una organización de prueba. Mirá antes qué modalidad de alta tiene el entorno en [Configuración de Plataforma](/manual/plataforma/configuracion). | Con alta inmediata, quien la registró entra como Dueño. Con revisión previa, ve **En espera de aprobación**. | Con revisión previa, no puede trabajar dentro de la organización hasta que la aprueben. |
+
+### Inicio según los roles
+
+[Tu inicio](/manual/identidad/inicio)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Entrá como empresa con una cuenta Dueña y después con una que solo tiene roles en una empresa. | La Dueña ve las tarjetas de las áreas y **Para resolver**. La otra ve **Tus empresas**. | La cuenta con roles de empresa no ve ninguna tarjeta de la organización. |
+
+## Invitaciones
+
+### Dos organizaciones y una invitación revocada
+
+[Aceptar una invitación](/manual/identidad/aceptar-una-invitacion)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Prepará dos invitaciones vigentes al mismo correo, en organizaciones distintas, y una tercera revocada. Ingresá con un código enviado a ese correo. | En **Perfiles** aparecen las dos organizaciones con invitación vigente. | El enlace revocado no suma la tercera organización. |
+
+## Mi cuenta
+
+### Correo de otra cuenta
+
+[Mi cuenta](/manual/identidad/mi-cuenta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| En **Mi cuenta**, agregá el correo verificado de otra cuenta de prueba. | Avisa que ese correo ya está asociado a otra cuenta. | No se envía un código ni se le avisa al dueño de ese correo. |
+
+### Último método de ingreso
+
+[Mi cuenta](/manual/identidad/mi-cuenta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con una cuenta que tiene un solo método, intentá quitarlo. Después agregá otro, verificalo y elegí **Hacer principal**. | Queda un único principal y los dos métodos siguen vinculados al volver a entrar. | No se puede quitar el único método de ingreso. Hacer principal no pide otro código. |
+
+### Correo administrado por la organización
+
+[Avisos](/manual/identidad/avisos)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con una cuenta que solo tiene el correo del dominio verificado de una organización, entrá como empresa en dos pestañas. Anotá el contador. Abrí el aviso de método personal sin leer en una pestaña y volvé a la otra para actualizar la campana. | Se abre **Mi cuenta**. En la otra pestaña, al actualizarse los avisos, el contador baja en uno y el aviso queda leído. | Leer el aviso no lo elimina. Abrirlo otra vez no vuelve a descontarlo. |
+| Sumá un correo personal y verificalo. Volvé a abrir la campana. | El aviso de método personal desaparece. | Al actualizar la lista, el aviso no vuelve a aparecer. |
+| Con el correo personal ya verificado, quitá a esa persona de la organización desde una cuenta con permiso. Cerrá su sesión y probá los dos correos por separado. | Puede ingresar con su correo personal. | El correo del dominio de la organización ya no le permite entrar a esa cuenta. |
+
+### Baja de la cuenta
+
+[Borrar tu cuenta](/manual/identidad/borrar-tu-cuenta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con la única Dueña de una organización, pedí la baja. Con otra cuenta descartable, pedila y elegí **Cancelar el borrado y entrar** antes del vencimiento. | La segunda cuenta conserva su perfil. | La única Dueña no puede pedir la baja mientras su organización no tenga otra Dueña. |
+
+### Recuperar la cuenta
+
+[Recuperar tu cuenta](/manual/identidad/recuperar-tu-cuenta)
+
+| Qué hacés | Qué tiene que pasar | Qué no tiene que pasar |
+|---|---|---|
+| Con métodos de prueba, pedí la recuperación y verificá el método nuevo. | El trámite queda pendiente de [revisión en Plataforma](/manual/plataforma/recuperaciones). | El pedido por sí solo no cambia el método principal ni abre una sesión. |
+
+## Para probar
+
+Si tenés poco tiempo, corré tres casos: **Correo sin cuenta**, **Código de un solo uso** y **Cambiar de perfil**. Cubren que no se emiten códigos de más, que un código no sirve dos veces y que los dos accesos no se mezclan. El recorrido automático los hace en sus primeros pasos: [Recorrido automático](/manual/pruebas/recorrido-automatico).

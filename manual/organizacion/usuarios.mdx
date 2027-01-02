@@ -1,0 +1,238 @@
+---
+title: "Invitar a alguien y administrar su acceso"
+sidebarTitle: "Usuarios"
+description: "Invitá a una persona, seguí su invitación y cambiale los roles, las empresas o el estado."
+orden: 1
+icon: "users"
+keywords: ["invitar", "sumar un empleado", "se fue un empleado", "sacarle el acceso", "agregar una persona"]
+---
+
+**Usuarios** lista a todas las personas de la organización y a las invitadas. Desde ahí invitás, cambiás roles y empresas, das de baja o quitás a alguien.
+
+## Dónde está
+
+**Administración** → **Gestión de usuarios** → **Usuarios**. El resumen de arriba cuenta los usuarios, los activos y las invitaciones de toda la organización, incluso cuando filtrás.
+
+Buscá por nombre o correo. En el celular, abrí **Filtrar usuarios** para elegir el estado y el orden. Con permiso para ver empresas, también podés elegir una o buscar personas sin empresa.
+
+<Frame caption="La lista de usuarios. Si dos personas se llaman igual, el correo las distingue.">
+  <img src="/manual/organizacion/img/usuarios.jpg" alt="Dos filas de Alex Paz con los correos alex.sur@example.test y alex.norte@example.test. El punto verde indica que ambos están activos." />
+</Frame>
+
+## Antes de empezar
+
+- Para consultar la lista y el detalle necesitás **Ver usuarios**. Si solo tenés ese permiso, podés abrir el detalle sin menú de acciones en la fila.
+- Para invitar, reenviar o revocar necesitás **Invitar usuarios**. Para cambiar roles, empresas o el estado, o quitar a alguien, **Administrar usuarios**.
+- Fijate que existan la [empresa](/manual/organizacion/empresas) y el [rol](/manual/organizacion/roles) que le vas a dar.
+
+## Paso a paso
+
+<Steps>
+  <Step title="Invitá">
+    Tocá **Invitar usuario**, escribí el **Correo** y elegí los **Roles de la organización**, la **Empresa** y los **Roles en la empresa**. Tocá **Invitar**. Aparece **Invitamos a … La invitación vence el …**
+  </Step>
+  <Step title="Seguí la invitación">
+    Buscá la fila **Invitación** o **Vencida** y tocá el correo o el teléfono. En **Detalle del usuario**, revisá el estado de la invitación, la fecha y hora en **Vence** y el resultado en **Entrega** (Pendiente, Enviada, Sin confirmar o No se pudo enviar). Podés ordenar la lista por **Vence** aunque la fecha se vea en el detalle.
+  </Step>
+  <Step title="Esperá que acepte">
+    La persona [acepta la invitación](/manual/identidad/aceptar-una-invitacion) desde el enlace o entrando con un código al correo invitado. Pasa a **Activo**.
+  </Step>
+  <Step title="Ajustá su acceso">
+    En **⋮** de la fila, elegí **Editar acceso** para cambiar el estado o **Administrar roles** para cambiar los roles de la organización. Si hay pestañas, estos cambios se hacen en **Acceso**. Confirmá con **Guardar cambios**. Con **Volver a Usuarios** recuperás la búsqueda, los filtros y el orden.
+  </Step>
+</Steps>
+
+## Consultar o editar
+
+- **Para consultar**, tocá el nombre, el avatar o, si falta el nombre, el correo o el teléfono. Se abre **Detalle del usuario** sobre la lista. Cada vez que lo abrís, se vuelven a consultar el contacto, los roles y las empresas. Si al consultar ya no tenés permiso para ver usuarios, el detalle se cierra. En el celular aparece desde abajo. Tocá **Cerrar** para volver a la misma fila.
+- **Para editar**, abrí **⋮** en la fila de la persona. Elegí **Editar acceso**, **Administrar roles** o **Administrar empresas**. La ficha se abre en la sección elegida. **Ver detalle** abre la misma consulta breve que el nombre.
+
+Si dos personas tienen el mismo nombre en la página actual, fijate en el correo junto al nombre o, si falta, en el teléfono. Comprobá ese dato en **⋮** antes de elegir **Reactivar**, que se aplica en el momento. Si elegís **Quitar de la organización**, volvé a verificarlo en la confirmación. Ante la duda, cancelá.
+
+<Frame caption="Antes de cambiar el acceso, comprobá el correo en el título del menú.">
+  <img src="/manual/organizacion/img/usuarios-acciones-movil.jpg" alt="Menú de Alex Paz con alex.norte@example.test y las opciones para consultar el detalle o cambiar el acceso, los roles y las empresas." />
+</Frame>
+
+## Cambiar el acceso a una empresa
+
+Elegí **⋮** → **Administrar empresas**. Usá **Agregar empresa** para asignar una nueva o abrí **⋮** de una empresa para **Cambiar roles**. Guardá en el diálogo correspondiente.
+
+Para quitar solo esa asignación, elegí **Quitar de la empresa**. Revisá el nombre de la persona y la empresa antes de confirmar con **Quitar**. La persona conserva su acceso a la organización y a las demás empresas.
+
+## Cortar el Asistente por WhatsApp
+
+Si alguien permitió [preguntarle a su Asistente por WhatsApp](/manual/asistente/preguntar#preguntar-por-whatsapp), su ficha suma la pestaña **WhatsApp**. Muestra la terminación de cada teléfono y desde cuándo. Con el permiso **Administrar usuarios**, tocá **Cortar** si perdió el teléfono. Se corta en el momento y la persona sigue siendo miembro y entra a la app como siempre. Con más de un teléfono, **Cortar en todos** los corta juntos. La pestaña sigue a la vista para confirmarlo y deja de aparecer la próxima vez que abras la ficha.
+
+Si no se pudo averiguar si la persona lo permitió, la pestaña aparece igual, con el error y **Reintentar**.
+
+<Frame caption="Si no se pudo leer, tocá Reintentar antes de dar por hecho que no lo permitió.">
+  <img src="/manual/organizacion/img/usuarios-whatsapp-error.jpg" alt="Pestaña WhatsApp en la ficha de un usuario, con el error «Algo salió mal» y el botón Reintentar." />
+</Frame>
+
+No podés permitirlo por otra persona. El tuyo se corta desde **Mi cuenta**.
+
+Si la persona necesita volver a consultar, lo permite de nuevo desde su cuenta, con el teléfono que tenga en ese momento.
+
+<Frame caption="Con dos teléfonos permitidos, Cortar en todos los corta juntos.">
+  <img src="/manual/organizacion/img/usuarios-cortar-varios.jpg" alt="Pestaña WhatsApp con dos teléfonos permitidos y el botón Cortar en todos al pie." />
+</Frame>
+
+<Frame caption="Cortar el acceso de un teléfono perdido no da de baja a la persona.">
+  <img src="/manual/organizacion/img/usuarios-cortar-whatsapp.jpg" alt="Pestaña WhatsApp en la ficha de un usuario, con el teléfono permitido y el botón Cortar." />
+</Frame>
+
+## Cuando la entrega figura sin confirmar
+
+En **Detalle del usuario**, tocá la ayuda junto a **Sin confirmar**. La persona puede haber recibido la invitación y seguir sin aceptarla. Consultale antes de reenviar. Si corresponde, cerrá el detalle, abrí **⋮** de la fila y elegí **Reenviar invitación**. Revisá el aviso antes de confirmar.
+
+<Frame caption="Consultá la entrega y el vencimiento en el detalle de la invitación.">
+  <img src="/manual/organizacion/img/usuarios-entrega-movil.jpg" alt="Detalle del usuario en el celular con el teléfono invitado, la entrega sin confirmar y el vencimiento." />
+</Frame>
+
+Si la entrega figura **Sin confirmar** en el detalle, al volver a la lista también se te pide confirmar el reenvío. Elegí **Cancelar** si todavía no hablaste con la persona. Si el detalle no cargó por un error temporal, tocá **Reintentar** para consultarlo de nuevo.
+
+<Frame caption="Consultá a la persona antes de mandar otra invitación.">
+  <img src="/manual/organizacion/img/usuarios-reenvio.jpg" alt="Confirmación de reenvío cuando WhatsApp no pudo confirmar la entrega anterior, con las opciones Cancelar y Reenviar." />
+</Frame>
+
+## Qué cambia
+
+| Estado | Qué significa |
+|---|---|
+| **Invitación pendiente** | La invitación está vigente y todavía no la aceptó. |
+| **Invitación vencida** | Pasó la fecha de **Vence**. Usá **Reenviar invitación**. Si nadie la reenvía, a los 30 días sale sola de la lista, salvo que le hayas cargado datos. |
+| **Activo** | Entra a la organización y a sus empresas. |
+| **Por borrar** | La persona pidió borrar su cuenta. Para consultar la fecha prevista, abrí **Detalle del usuario** desde su nombre. Si hay una fecha programada, aparece un ícono de información junto a **Por borrar**. Tocá el ícono o hacé clic para ver la fecha. |
+| **De baja** | No entra. Conserva sus roles por si lo reactivás. |
+
+- **Dar de baja** (o elegir **De baja** en **Estado**) le corta el acceso sin perder sus roles; **Reactivar** se lo devuelve.
+- **Quitar de la organización** lo saca y le quita los roles. Su cuenta y su perfil personal siguen funcionando.
+- **Revocar invitación** hace que el enlace deje de funcionar y saca a la persona de la lista, con los roles y las empresas que le habías ofrecido. Podés volver a invitarla cuando quieras. Las conversaciones que tuviste con el Asistente sobre esa persona siguen abiertas: [qué cambia al exportarlas](/manual/asistente/conversaciones#comportamientos-no-obvios).
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Dejaste de poder gestionar una invitación mientras consultabas tus pendientes">
+    Si el Asistente está usando una invitación vencida para responderte y perdés el permiso para invitar, la respuesta se interrumpe. Podés volver a preguntar para ver los pendientes a los que todavía tenés acceso.
+  </Accordion>
+  <Accordion title="«Sin confirmar» no es «no llegó»">
+    Falta la confirmación del envío por correo o WhatsApp. Antes de reenviar, preguntale a la persona si le llegó, así no recibe dos.
+  </Accordion>
+  <Accordion title="Los roles de un invitado valen recién cuando acepta">
+    Hasta que acepta, la persona no tiene ningún permiso, aunque el detalle muestre sus roles.
+  </Accordion>
+  <Accordion title="Una invitación vencida no queda para siempre">
+    A los 30 días de vencida se borra, igual que si la revocaras: la persona sale de **Usuarios** y de los miembros de sus empresas, y pierde los roles que le habías ofrecido. En [Auditoría](/manual/organizacion/auditoria) queda, por **Sistema**, **Quitó a …** o, si ya tenía cuenta, lo que perdió. Para sumarla, invitala de nuevo. La plataforma puede cambiar ese plazo.
+  </Accordion>
+  <Accordion title="Con datos cargados, la persona no sale sola">
+    Si en la pestaña **Datos** de su ficha le cargaste algún [dato](/manual/formularios/datos-de-las-personas), sigue como **Invitación vencida**, con sus roles y sus empresas, hasta que vos decidas. **Reenviar invitación** la vuelve a invitar y conserva los datos. **Revocar invitación** la saca y los borra. Si le vaciás los datos, sale sola como cualquiera: si el plazo ya se cumplió, al día siguiente. Pasa lo mismo si ya tiene cuenta.
+  </Accordion>
+  <Accordion title="Correos de tu dominio">
+    Si la organización verificó su dominio de correo, al quitar a alguien sus correos de ese dominio dejan de servirle para entrar. Se lo avisamos por sus otros métodos de ingreso.
+  </Accordion>
+  <Accordion title="Hay un tope de invitaciones por correo">
+    Hay un límite diario por persona que invita y por organización. Al llegar, no se manda ni se guarda nada.
+  </Accordion>
+  <Accordion title="Antes de quitar a alguien">
+    La confirmación muestra la organización y la persona, y un aviso con lo que va a perder. Es igual desde la lista y desde la ficha.
+
+    Al quitarla también se borra lo que tenía guardado en privado en la organización, incluidas sus conversaciones del Asistente con sus archivos y audios. No se puede recuperar, aunque vuelva a entrar. Si solo la das de baja o la quitás de una empresa, conserva el historial.
+  </Accordion>
+  <Accordion title="Si llegaste desde una propuesta del Asistente">
+    Todavía no está prendido: ver [Propuestas y cambios](/manual/asistente/acciones). Cuando lo esté, la pantalla trae los datos preparados y dice **Propuesta del asistente**. **Volver al Asistente** te lleva de nuevo a la conversación; si no guardaste, antes te pregunta **¿Salir sin guardar?**. Si otra persona guardó mientras revisabas y elegís **Ver lo nuevo**, la propuesta se descarta y seguís con los datos actuales.
+
+    Si los roles son comunes, también vas a poder mandar la invitación con **Invitar usuario** desde la tarjeta, sin abrir esta pantalla. Con un rol que administra, la tarjeta solo ofrece **Revisar e invitar**. Antes de mandarla, la aplicación vuelve a comprobar tus permisos y los datos de la tarjeta. Si se corta la conexión, dice **Sin confirmar**: fijate en la lista si la persona ya figura antes de pedirla otra vez.
+
+    <Frame caption="La tarjeta muestra a quién invitás y con qué roles. Para corregir, tocá Revisar e invitar.">
+      <img src="/manual/organizacion/img/usuarios-propuesta-invitar.jpg" alt="Tarjeta Invitación de usuario en la conversación, con el correo, los roles, la empresa y los botones Revisar e invitar e Invitar usuario." />
+    </Frame>
+
+    También vas a poder pedirle que reenvíe una invitación, que se confirma en la misma conversación, o que dé de baja a alguien, que se confirma en su ficha. Si otra persona ya lo hizo, la propuesta te lo dice y no se repite. La ficha te pregunta antes de dar de baja: si cancelás, la persona sigue activa.
+
+    <Frame caption="Dar de baja se confirma en la ficha de la persona.">
+      <img src="/manual/organizacion/img/usuarios-propuesta-baja.jpg" alt="Confirmación para dar de baja a Martín Paz abierta desde una propuesta, con lo que cambia y el enlace Volver al Asistente." />
+    </Frame>
+
+    <Frame caption="Comprobá la persona y leé el aviso antes de confirmar.">
+      <img src="/manual/organizacion/img/usuarios-propuesta.jpg" alt="Confirmación para quitar a una persona abierta desde una propuesta, con la organización, la persona, el aviso y el enlace Volver al Asistente." />
+    </Frame>
+  </Accordion>
+  <Accordion title="Las invitaciones por WhatsApp">
+    Con el módulo WhatsApp prendido, también se invita por teléfono. Desde **⋮** junto a **Invitar usuario**, elegí [Cargar teléfonos](/manual/whatsapp/cargar-telefonos).
+  </Accordion>
+</AccordionGroup>
+
+## Si alguien modifica la ficha mientras la tenés abierta
+
+Si al confirmar una quita aparece **Otra persona cambió esto mientras lo editabas**, el cambio quedó sin aplicar. Elegí **Ver lo nuevo** y revisá la ficha actual antes de decidir si corresponde volver a intentarlo.
+
+<Frame caption="La advertencia de edición aparece arriba de la ficha.">
+  <img src="/manual/organizacion/img/usuarios-conflicto-movil.jpg" alt="Conflicto al quitar a una persona con borrado pendiente, con las opciones Seguir editando y Ver lo nuevo." />
+</Frame>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Ya hay una invitación pendiente para este correo.» | Reenviá la que existe, o revocala y volvé a invitar. |
+| «Por ahora no se pueden mandar más correos, y no se guardó nada. Probá de nuevo más tarde.» | Esperá y volvé a intentar. |
+| «Tiene que quedar al menos un Dueño. Dale el rol a otra persona antes de quitártelo.» | Dale el rol Dueño a otra persona primero. |
+| «Tiene que quedar al menos un Dueño activo.» | La persona es la única Dueña: dale el rol a otra antes. |
+| «No podés darte de baja a vos misma.» | Pedíselo a otra persona que administre usuarios. |
+| «No podés dar ni quitar un rol con permisos que no tenés.» | Elegí otro rol, o pedíselo a quien tenga esos permisos. |
+| «Esta persona tiene permisos que vos no tenés: no podés cambiarle los roles, darla de baja, reactivarla ni quitarla.» | Pedíselo a alguien con más permisos. |
+| «No encontramos este usuario» | La lista se actualiza. Buscá de nuevo a la persona y comprobá su contacto antes de actuar. |
+| «Ningún usuario coincide con los filtros» | Tocá **Limpiar filtros**. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+**Invitar desde la conversación.** En un entorno con las propuestas prendidas, pedile al Asistente invitar a un correo de prueba con un rol común y una empresa. Tocá **Invitar usuario** en la tarjeta. Abrí **Usuarios** y comprobá que haya una sola invitación, con ese rol y esa empresa. Con una cuenta que entra a dos organizaciones, prepará otra invitación, tocá **Invitar usuario** y cambiá enseguida de organización: en la segunda no tiene que aparecer. Por último, cortá la conexión justo después de tocar **Invitar usuario**: la tarjeta tiene que decir **Sin confirmar**, y al volver a conectarte tiene que haber, como mucho, una invitación en **Usuarios**.
+
+Con un empleado que permitió el Asistente por WhatsApp, abrí su ficha y tocá **Cortar** en la pestaña **WhatsApp**. Comprobá que la persona siga activa y que su próxima pregunta por WhatsApp no reciba ningún dato. Abrí la ficha de alguien que no lo permitió: la pestaña no tiene que aparecer. Repetilo con esa lectura cortada: tiene que aparecer con el error, y al tocar **Reintentar** ya con la conexión, decir «No puede consultar desde su WhatsApp». Repetí con una persona que lo permitió en dos teléfonos: **Cortar en todos** tiene que cortar los dos. Pedile que lo permita otra vez y comprobá que la pestaña vuelva a aparecer. En tu propia ficha, la pestaña tiene que llevarte a **Mi cuenta**.
+
+**Cambio de permiso durante una consulta.** Con una invitación vencida en **Para resolver**, preguntá al Asistente qué tenés pendiente. Mientras responde, pedile a otra persona que te quite el permiso para invitar. Comprobá que se interrumpa la respuesta. Volvé a preguntar y comprobá que esa invitación ya no aparezca.
+
+**Salir y volver.** Con una cuenta de prueba, guardá una conversación del Asistente. Pedile a quien administra la organización que use **Dar de baja** y después **Reactivar**. Comprobá que la conversación siga ahí. Antes de confirmar **Quitar de la organización**, verificá que el aviso diga que lo guardado en privado se borra y no se puede recuperar. Después de que te quite y te invite de nuevo, aceptá la invitación. La conversación ya no tiene que aparecer ni abrirse con su enlace.
+
+**Consulta y reenvío.** Abrí una invitación que figure pendiente en la lista. Si el detalle dice **Sin confirmar**, cerralo y elegí **Reenviar invitación**. Cancelá el aviso y comprobá que no se envíe nada. Ante un error temporal, probá **Reintentar**. Si otra persona quitó al usuario, esperá la actualización y comprobá que el teclado vuelva a una opción disponible.
+
+Usá datos ficticios en un entorno de prueba y simulá los envíos.
+
+**Dos personas con el mismo nombre.** Con permiso para administrar, buscá a dos miembros llamados Alex Paz con los correos de la captura. Abrí **⋮** de quien tiene el correo **alex.norte@example.test**. Elegí **Quitar de la organización** y comprobá que el correo coincida en la fila, el menú y la confirmación. Cancelá. El foco vuelve al botón **⋮** de esa persona y ambas siguen en la lista. Repetí con una persona sin correo y verificá el teléfono.
+
+**Detalle actualizado.** Consultá a una persona y cerrá el detalle. Desde otra sesión, cambiale un rol. Volvé a abrir el detalle y verificá que muestre el rol nuevo. Si perdés el permiso de lectura antes de abrirlo, no deben aparecer los datos anteriores.
+
+**Dar de baja desde una propuesta.** En un entorno con las propuestas prendidas, pedile al Asistente dar de baja a una persona de prueba y abrí la ficha desde la tarjeta. Tiene que preguntarte si querés darla de baja, con su nombre y el enlace **Volver al Asistente**. Cancelá y comprobá que siga activa. Volvé a abrirla, confirmá y verificá que figure **De baja** y que la tarjeta quede guardada.
+
+**Volver al Asistente.** Abrí una propuesta para cambiar los roles de una persona, modificá su estado y tocá **Volver al Asistente**. Elegí **Seguir editando**: lo que cambiaste tiene que seguir. Volvé a tocarlo y elegí **Salir sin guardar**: llegás a la conversación y no se guardó nada. Después entrá a la misma persona desde **Usuarios** y comprobá que el enlace no aparezca. Repetí con una propuesta para quitar a alguien y cancelá: la persona sigue en la lista. Repetí con otra propuesta y guardá un cambio desde una segunda sesión antes de confirmar: con **Ver lo nuevo** tiene que desaparecer la marca **Propuesta del asistente**.
+
+**Ficha en el celular.** Abrí la ficha de una persona con más de una pestaña y pasá por todas. La portada, con el estado y el contacto, tiene que quedar arriba en todas, también en **Datos**.
+
+**Teclado.** Con el detalle abierto, simulá que la persona deja de aparecer al actualizar la lista. Al cerrarse el detalle, el foco pasa a una fila cercana o, si no quedan filas, al buscador. En el celular, abrí **Filtrar usuarios** y cerrá con Escape. Repetí con **Listo**. En ambos casos el foco vuelve a **Filtrar usuarios**.
+
+**Reintento de un reenvío.** Simulá una demora y luego la pérdida de la respuesta al reenviar una invitación. Mientras esperás, el menú de esa fila impide repetir la acción. Cambiá el orden de la lista y reintentá desde la misma invitación. En el simulador, comprobá que el reintento conserve la misma clave de operación y que el reenvío de otra invitación use una distinta.
+
+**Cambio simultáneo.** Abrí la confirmación para quitar a un miembro. Desde otra sesión autorizada, cambiale un rol y guardá. Confirmá la quita en la primera sesión. Debe aparecer el aviso de cambio simultáneo. Al elegir **Ver lo nuevo**, el miembro tiene que seguir en la organización con el rol actualizado.
+
+**Por borrar.** Con solo **Ver usuarios**, abrí el nombre de una persona **Por borrar** que tenga fecha programada. En el celular, tocá el ícono de información. En la computadora, llegá al ícono con Tab y presioná Enter. Debe decir «Pidió borrar su cuenta. Se borra el …» con la fecha prevista. Comprobá que el ícono se distinga en cada marca. Con **Administrar usuarios**, repetí desde **⋮** → **Ver detalle**. En ambos casos seguís en la lista y el detalle no permite editar. Si falta la fecha, no aparece esa ayuda.
+
+**Volver a la lista.** En escritorio y celular, filtrá por estado, elegí un orden y buscá a un miembro activo. Tocá su nombre y cerrá el detalle. La dirección sigue siendo la de la lista y el foco vuelve al nombre. Con permiso para administrar, abrí **⋮** → **Editar acceso** y elegí **Volver a Usuarios**. Comprobá que se conserven la búsqueda, el estado y el orden, y que el foco vuelva a esa persona si sigue en la lista.
+
+**Entrega sin confirmar.** Con permiso para invitar y una entrega sin confirmar, cerrá el detalle y elegí **⋮** → **Reenviar invitación**. Cancelá en el diálogo. La invitación sigue igual y no sale otro mensaje. Con solo **Ver usuarios**, verificá que puedas consultar la entrega sin acciones para reenviar, revocar o guardar cambios.
+
+**Invitación vencida.** Invitá a dos correos de prueba a una empresa y simulá que las dos invitaciones vencen. Revocá la primera enseguida. Si les cambiaste la fecha a mano, reiniciá la aplicación para que vuelva a mirarlas. En **Auditoría** tienen que aparecer **Venció la invitación a …**, por **Sistema**, con la fecha en que venció y la empresa en **Dónde**, y **Cambió la invitación de …**, con vos en **Quién**. Cada una tiene que estar una sola vez. Simulá que pasan 30 días desde que venció la segunda. La persona tiene que salir de **Usuarios** y de los miembros de la empresa, sin dejar una fila sin nombre. En **Auditoría**, todos sus movimientos tienen que seguir mostrando el correo tapado. Invitala otra vez y comprobá que vuelve como **Invitación pendiente**.
+
+**Invitación vencida con datos.** Con Formularios prendido, invitá a dos correos de prueba, uno con cuenta y otro sin ella, con un rol y una empresa. Cargale un dato a cada uno en **Datos**. Simulá que pasan 30 días desde que vencieron las invitaciones. Los dos tienen que seguir como **Invitación vencida**, con su rol, su empresa y su dato. Vaciale el dato al primero y simulá que pasa un día: sale de **Usuarios**. Reenviale la invitación al segundo y comprobá que queda como **Invitación pendiente** con el dato. Revocásela: sale de la lista.
+
+**Revocar una invitación.** Invitá a dos correos de prueba. En la fila de la segunda invitación, elegí **⋮** → **Revocar invitación** y confirmá. Aceptá la primera y comprobá que la persona pasa a **Activo**. Abrí el enlace revocado en otra sesión y verificá que no da acceso. Repetí con un correo que ya tenga cuenta y con un rol que no tenga nadie más. Al revocar, el rol tiene que figurar sin usuarios en **Roles** y se tiene que poder dar de baja. Invitá otra vez a esa persona con otro rol: su detalle muestra solo el nuevo. Si antes de revocar le preguntaste al Asistente qué invitaciones había, volvé a esa conversación: tiene que seguir contestando.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Roles y permisos" href="/manual/organizacion/roles">Qué puede hacer cada miembro.</Card>
+  <Card title="Empresas y sus miembros" href="/manual/organizacion/empresas">Sumar personas desde una empresa.</Card>
+</CardGroup>

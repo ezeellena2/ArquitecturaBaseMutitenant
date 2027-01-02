@@ -1,0 +1,117 @@
+---
+title: "Prender o apagar un módulo para una organización"
+sidebarTitle: "Módulos"
+description: "Revisá qué funciones tiene una organización y cambiá el acceso o su fecha de fin."
+orden: 6
+icon: "blocks"
+---
+
+Algunas funciones son **módulos** que se prenden por organización: el Asistente, WhatsApp, Formularios e Integraciones. Lo demás del servicio siempre está. Prender un módulo no le da permisos a nadie: cada miembro sigue necesitando el permiso de su rol.
+
+## Dónde está
+
+**Plataforma → Gestión → Organizaciones**, abrí la ficha y entrá a la pestaña **Módulos**. Si la instalación no tiene módulos, la pestaña no aparece.
+
+<Frame caption="Revisá qué funciones tiene una organización y cambiá el acceso o su fecha de fin.">
+  <img src="/manual/plataforma/img/modulos.jpg" alt="Revisá qué funciones tiene una organización y cambiá el acceso o su fecha de fin." />
+</Frame>
+
+<Frame caption="Consultá el origen y la vigencia sin modificar la habilitación.">
+  <img src="/manual/plataforma/img/modulos-movil.jpg" alt="Consultá el origen y la vigencia sin modificar la habilitación." />
+</Frame>
+
+## Antes de empezar
+
+1. Para consultar necesitás **Ver organizaciones**. Para cambiar el acceso necesitás **Administrar organizaciones**.
+2. Tocá el nombre del módulo para revisar el origen y la vigencia. Cerrá el detalle y usá **⋮** para consultar las acciones disponibles. Abrir la consulta mantiene el estado del módulo.
+
+En una ventana angosta o en el celular, cada módulo ocupa una fila con el nombre, el estado y el **⋮**. Tocá el nombre para ver por qué vías está prendido y las fechas de cada una. El control **Ordenar por** los acomoda por módulo, estado u origen.
+
+<Frame caption="En una ventana angosta ves el estado de cada módulo sin mover la lista de costado.">
+  <img src="/manual/plataforma/img/modulos-ventana-angosta.jpg" alt="Pestaña Módulos de Grupo Delta en una ventana angosta: Ordenar por arriba y una fila por módulo, con su estado y el menú de acciones." />
+</Frame>
+
+## Paso a paso
+
+<Steps>
+  <Step title="Elegí el módulo">
+    Buscá el módulo en la lista. El origen puede ser **Plataforma**, **Cortesía** o **Pedido aprobado**. Cuando hay más de una vía activa, el acceso dura hasta el último día de la que termina más tarde. Una vía sin vencimiento mantiene el módulo prendido.
+  </Step>
+  <Step title="Completá y confirmá">
+    Abrí **⋮** y elegí **Prender**, **Cambiar la fecha** o **Apagar**. Escribí el **Motivo**. Al cambiar la fecha, **Hasta** es el último día de uso en la zona horaria de la organización. Podés elegir hoy o cualquier día posterior. Si dejás el campo vacío, el acceso no vence.
+  </Step>
+  <Step title="Comprobalo">
+    Ves **Prendimos *módulo*.**, **Cambiamos la fecha de *módulo*.** o **Apagamos *módulo*.** Entrá a la organización con un miembro que tenga el permiso y comprobá la función.
+  </Step>
+</Steps>
+
+<Frame caption="La fecha se puede acortar o extender, incluso si el acceso empezó con un pedido.">
+  <img src="/manual/plataforma/img/modulos-fecha.jpg" alt="Cambio de fecha para Integraciones con el último día de uso y el motivo." />
+</Frame>
+
+Si la organización está suspendida o cerrada, solo podés apagar un módulo que tenga prendido. Antes de apagar, revisá el nombre del módulo y de la organización. Si perdés el permiso para administrar mientras el cuadro está abierto, se cierra sin aplicar el cambio. Si recuperás el permiso, volvé a abrir la acción.
+
+<Frame caption="Comprobá la organización afectada y explicá por qué apagás el módulo.">
+  <img src="/manual/plataforma/img/modulos-apagar.jpg" alt="Confirmación para apagar Integraciones en Grupo Delta. El motivo es obligatorio y se conservan los datos." />
+</Frame>
+
+## Qué cambia
+
+| Acción | Para la organización |
+|---|---|
+| **Prender** | Lo tiene desde ahora, sin fecha de fin. |
+| **Cambiar la fecha** | Lo sigue usando hasta el final del día elegido. Si tenía un pedido aprobado, la nueva fecha reemplaza la de ese pedido. |
+| **Apagar** | Deja de tener acceso, también si lo tenía por un pedido aprobado. Los datos se conservan. |
+
+Cuando se apaga una vía antes del vencimiento, la lista y el detalle la muestran como **Apagado**. Si venció por el paso del tiempo, ves el último día de uso. Al reemplazar un pedido por una cortesía, consultá la fecha de la cortesía para saber hasta cuándo sigue el acceso.
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Al volver a prenderlo, sigue lo que quedó pendiente">
+    Si el módulo tenía trabajo esperando (por ejemplo, mensajes por mandar), se reanuda al prenderlo. Revisalo antes, para no mandar avisos viejos.
+  </Accordion>
+  <Accordion title="La vigencia de un pedido aprobado">
+    Apagar termina también el acceso por el pedido. Cambiar a una fecha concreta lo reemplaza por una cortesía hasta ese día. Si pasás a un acceso sin vencimiento, el pedido mantiene su vigencia.
+  </Accordion>
+  <Accordion title="Lo que decide la organización">
+    Con el módulo prendido, la organización decide quién lo usa con sus roles. Ver [Roles y permisos](/manual/organizacion/roles).
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| Otra persona cambió el acceso. | Cerrá el cuadro y revisá las fechas antes de volver a intentarlo. |
+| «Elegí hoy o una fecha posterior.» | Revisá qué día es en la organización. El acceso y el pedido pendiente siguen como estaban. |
+| «Escribí la fecha como dd/mm/aaaa.» | Corregí la fecha. |
+| «El módulo no está disponible para este perfil.» | Ese módulo no existe para organizaciones. |
+| «No encontramos el módulo.» | Volvé a abrir la ficha: puede que ya no esté instalado. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+**Último día de uso.** Elegí ayer y comprobá que el cuadro conserve el motivo y muestre el error junto a la fecha. Abrí la ficha de nuevo y revisá que siga vigente la aprobación. Elegí hoy y comprobá que se pueda usar hasta terminar el día en la organización. Probá también dejar el campo vacío.
+
+**Solo un pedido aprobado.** Buscá un módulo prendido únicamente por un pedido aprobado hasta el 31/03. Cambiá la fecha al 31/01 y verificá que rija el 31/01. Repetí la prueba con **Apagar** y comprobá que el módulo deje de estar disponible. En ambos casos, volvé a abrir la pestaña y el detalle. La vía del pedido debe figurar apagada, sin indicar que ya terminó el 31/03. Si alguien aprueba otro pedido mientras el cuadro está abierto, el cambio se frena y conserva el motivo.
+
+**Retiro de gestión.** Con la confirmación de apagado abierta, conservá la lectura y perdé el permiso de gestión. Comprobá que se cierre la confirmación, que el foco vuelva al módulo y que siga encendido. Al recuperar el permiso, el cuadro debe permanecer cerrado.
+
+Tocá el nombre de un módulo habilitado y revisá su origen y vigencia. Cerrá el detalle, abrí **⋮** y salí sin elegir una acción. Comprobá que el estado y la vigencia sigan iguales. Repetí la consulta desde el celular y con la ventana a unos 768 píxeles. El nombre, el estado y el **⋮** tienen que verse completos, sin desplazar la lista de costado.
+
+Con la ventana a unos 1000 píxeles y dos módulos o más, tocá **Ordenar por** y elegí **Estado**: van primero los prendidos, después los que están en prueba y al final los apagados. Cambiá el **Orden** y comprobá que la lista se da vuelta. Repetilo en el celular.
+
+Tomá dos organizaciones de prueba. Prendé un módulo en una y comprobá con dos miembros, uno con el permiso del módulo y otro sin él, que solo el primero lo usa. Comprobá que la segunda organización no lo tiene. Apagalo y verificá que sus pantallas desaparecen y que, al volver a prenderlo, los datos siguen ahí.
+
+</Accordion>
+
+## Seguí con
+
+Para responder un pedido entrá en [Pedidos de módulos](/manual/plataforma/pedidos-de-modulos). Para habilitar pedidos nuevos usá el [Catálogo](/manual/plataforma/catalogo-de-modulos).
+
+<CardGroup cols={2}>
+  <Card title="Organizaciones" href="/manual/plataforma/organizaciones">El estado de la organización.</Card>
+  <Card title="Auditoría" href="/manual/plataforma/auditoria">Quién prendió o apagó un módulo.</Card>
+</CardGroup>

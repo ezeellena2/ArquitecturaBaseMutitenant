@@ -1,0 +1,103 @@
+---
+title: "Revisar los trabajos de Plataforma"
+sidebarTitle: "Trabajos"
+description: "Consultá las ejecuciones por horario y averiguá si hay pedidos que siguen esperando."
+orden: 12
+icon: "clock"
+---
+
+Si alguien te dice que no le llega un código, buscá **código** en **Qué está trabado**. Para saber qué pasó en la última limpieza, empezá por **Horarios**.
+
+## Dónde está
+
+Entrá en **Plataforma → Administración → Trabajos**. En el teléfono, abrí **Más**. Cuando algo requiere atención, **Para resolver** también muestra en Inicio el pendiente más urgente y cuántos más hay. Tocá **Revisar** para abrir la vista correspondiente.
+
+## Antes de empezar
+
+Necesitás el permiso **Ver trabajos**. Al habilitar el panel por primera vez, lo reciben los operadores que ya podían consultar la auditoría o administrar operadores. Después se puede quitar por separado. Podés consultar la actividad del servicio sin acceder a los datos de las personas ni de las organizaciones involucradas.
+
+## Paso a paso
+
+1. En **Horarios**, buscá el trabajo por su nombre, por lo que hace o por la función a la que pertenece. Elegí **Requieren atención** para acotar la lista. Las dos listas muestran 10 filas por página.
+2. Tocá el nombre. Leé **Qué hacer** antes de intervenir. Con **Ver historial** podés comparar la última ejecución con una anterior. Tocá una ejecución para ver su resultado.
+3. En **Qué está trabado**, buscá la función o parte de lo que incluye. Probá con **código** para encontrar **Correos y mensajes**. Abrí la ficha para ver cuántos pedidos esperan, desde cuándo, qué se revisó y qué podés hacer.
+4. Usá **Actualizar** para volver a consultar. En **Detalle técnico** podés ver si la copia que contestó escucha cada cola y qué tipos de pedidos tienen problemas.
+
+<Frame caption="En Horarios podés comparar el resultado y el próximo turno.">
+  <img src="/manual/plataforma/img/trabajos.jpg" alt="Vista Horarios con trabajos que requieren atención." />
+</Frame>
+
+<Frame caption="En Qué está trabado se agrupan los pedidos según la función afectada.">
+  <img src="/manual/plataforma/img/trabajos-trabados.jpg" alt="Funciones con pedidos pendientes y su antigüedad." />
+</Frame>
+
+## Qué ves
+
+### Horarios
+
+- **Pedida** indica que el trabajo espera para empezar. **En curso** indica que ya empezó.
+- **Completada** significa que terminó bien. **Falló** indica que la ejecución terminó con un error.
+- **Parcial** significa que una parte quedó pendiente. Puede faltar tiempo, haber datos en uso o haber fallado el trabajo en alguna organización. La ficha cuenta por separado las fallas y las veces que quedó a medias en los últimos 30 días.
+- **Omitida** significa que se dejó pasar esa ejecución. Si el trabajo ya estaba en curso, la lista sigue mostrando la ejecución que continúa.
+- **Demorada** indica que pasó el turno sin que el trabajo empezara o que falta un próximo turno. Mirá primero el motivo. El resultado anterior puede haber sido bueno.
+- **Sin datos** indica que todavía falta información para saber cómo terminó. Si todos los trabajos están así, vas a ver cuántos son.
+
+### Qué está trabado
+
+- **Al día** indica que no se encontraron demoras en lo que se revisó.
+- **Reintentando** significa que el sistema va a volver a probar solo. Si pasa más de una hora, la ficha te indica qué hacer.
+- **Demorada** indica que pasó el plazo esperado.
+- **Falló** indica que el pedido terminó con un error. **A revisar** indica que hay dudas sobre el resultado. Antes de repetir una operación, comprobá si ya se hizo.
+
+En **Correos y mensajes** se cuentan los envíos que esperan hace más de diez minutos y los que vencieron o se cerraron por una falla del servicio en las últimas 24 horas. Un rechazo por la dirección del destinatario o un correo que no se sabe si llegó quedan afuera. Los pedidos trabados hace más de 30 días se cuentan al pie.
+
+## Preguntarle al Asistente
+
+En **Horarios**, abrí la ficha de un trabajo, entrá a **Ver historial** y tocá el ícono del [Asistente](/manual/asistente/preguntar). Podés escribir «¿Qué borra este trabajo?» o «¿Cuándo anduvo bien por última vez?». Si preguntás por los últimos 30 días, el Asistente distingue las ejecuciones que fallaron de las que quedaron a medias. Si solo se conoce la fecha, te la muestra sin asegurar cómo terminó el trabajo.
+
+En **Qué está trabado**, preguntá «¿Están saliendo los correos?». El resumen permite saber si hay envíos esperando. Para comprobar si llegó un correo en particular necesitás revisar ese envío.
+
+## Comportamientos no obvios
+
+Un trabajo puede haber terminado y seguir habiendo pedidos demorados. Por eso los totales de trabajos y funciones se muestran por separado. Los horarios se muestran en la zona de tu cuenta y pueden caer en un día distinto al del servicio.
+
+El límite de 1.000 se aplica a cada cantidad por separado. Por ejemplo, una difusión puede tener más de 1.000 destinatarios pendientes.
+
+Cuando hay pedidos en la cola y también se conoce cuántos archivos o envíos faltan, se muestra la cantidad pendiente de la función. Un pedido puede corresponder a varios archivos. La señal de mayor gravedad se conserva y el detalle técnico muestra los pedidos de la cola por separado.
+
+## Errores comunes
+
+Si una versión anterior hizo el trabajo y solo quedó la fecha, vas a ver esa fecha sin número de ejecución. Si la consulta falla, usá **Reintentar**. En Inicio todavía podés atender los otros grupos disponibles.
+
+Al consultar al Asistente podés pedir una explicación de **Horarios** o de **Qué está trabado**. La guía está disponible para operadores con permiso de ver trabajos.
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Con permiso para ver trabajos y usar el Asistente, preguntá **¿Qué significa A revisar?**. Comprobá que explique por qué una tarea con resultado incierto requiere revisión.
+
+Con el historial abierto, preguntá «¿Qué borra este trabajo?» y compará la respuesta con la ficha. Comprobá que las sugerencias se refieran al trabajo elegido y que su historial siga abierto. Quitale al operador **Ver trabajos** con el panel abierto y repetí la pregunta. Comprobá que tampoco pueda consultar el historial, la ayuda ni el detalle de las colas desde el Asistente.
+
+Con más de 10 trabajos, comprobá que **Horarios** diga **1–10 de** el total y que al buscar vuelva a la primera página. En **Qué está trabado**, **Cuántos** y **Organizaciones** van en columnas separadas.
+
+Comprobá que quien solo podía consultar cuentas siga sin ver Trabajos. Quitale **Ver trabajos** a quien consulta la auditoría y verificá que todavía pueda consultar esa sección. Con un operador con **Ver trabajos**, abrí una ficha de Horarios y entrá al historial. Volvé y comprobá que conservás la búsqueda. Buscá **código** en la otra vista y abrí **Correos y mensajes**. Cerrá con **Escape** y verificá que el foco vuelva a la fila. Con un operador sin el permiso, comprobá que se oculten la entrada y el aviso de Inicio.
+
+Compará en el historial dos ejecuciones superpuestas. Verificá que tengan números distintos y que la omitida no haya cerrado la primera.
+
+En un trabajo con fecha y **Sin datos**, compará la lista con la ficha. Tienen que mostrar la misma fecha y el historial solo debe incluir ejecuciones con número.
+
+Abrí una función con pendientes propios y pedidos en la cola. Si hay una difusión con más de 1.000 destinatarios, comprobá que siga contando como una sola. Compará la unidad del resumen con la del detalle técnico y comprobá que el mismo pendiente no se sume dos veces.
+
+En **Horarios**, compará un trabajo que quedó a medias dos veces y nunca falló con otro que no empezó a tiempo. Comprobá que el primero muestre las dos veces a medias y que el segundo explique la demora antes de mostrar la ejecución anterior. Abrí **Ver historial** y verificá que aparezca el nombre del trabajo.
+
+En **Qué está trabado**, compará un reintento de una hora con otro de más de una hora. Solo el segundo debe pedir atención. Verificá que un envío cerrado hace ocho minutos por una falla del servicio aparezca aunque ya no tenga otro intento programado.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Operadores" href="/manual/plataforma/operadores">Revisá quiénes pueden consultar los trabajos.</Card>
+  <Card title="Auditoría" href="/manual/plataforma/auditoria">Consultá los eventos de seguridad.</Card>
+</CardGroup>

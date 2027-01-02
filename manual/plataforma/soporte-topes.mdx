@@ -1,0 +1,178 @@
+---
+title: "Configurar los topes de Soporte"
+sidebarTitle: "Configuración de Soporte"
+description: "Definí los límites de pedidos, capturas y videos, el presupuesto diario y mensual de clasificación con IA y los plazos de conservación."
+orden: 16
+icon: "sliders"
+keywords: ["soporte", "topes", "pedidos por hora", "capturas", "videos", "conservación", "clasificación con IA", "presupuesto"]
+---
+
+## Dónde está
+
+En Plataforma, abrí **Administración** y, en el grupo **Configuración**, elegí **Soporte**. En el celular, buscá **Configuración de Soporte** en **Más**.
+
+## Antes de empezar
+
+Necesitás **Administrar configuración de plataforma** y que Soporte esté disponible para configurar. El permiso para leer la bandeja es independiente. **Los cambios valen para todas las organizaciones**.
+
+## Paso a paso
+
+1. Elegí los valores que querés cambiar. Para cantidades y plazos usá números enteros. En **Videos**, debajo de **Capturas**, elegí el tamaño, los minutos y cuántos permisos de carga puede pedir cada persona por hora. En **Clasificación con IA**, ingresá los importes en la moneda que aparece en pantalla.
+2. Tocá **Revisar cambios**. En **¿Guardar estos topes?**, compará los valores anteriores con los nuevos. Si acortaste un plazo de conservación, leé la advertencia antes de continuar.
+3. Escribí el **Motivo** del cambio, de hasta 500 caracteres. Tocá **Guardar cambios** y, si aparece **Confirmá que sos vos**, completá la verificación.
+4. Comprobá que aparezca el aviso «Se guardaron los topes de Soporte.»
+
+Al volver a la pestaña se comprueba de nuevo tu permiso. Mientras esperás, se ocultan **Revisar cambios** y **Descartar cambios**. Si conservás el permiso, recuperás el borrador o, si ya estabas revisando, la revisión con tus cambios y el motivo. Si te retiraron el permiso, la pantalla se cierra sin guardar.
+
+Si todavía no guardaste y preferís volver a los valores originales, usá **Descartar cambios**.
+
+<Frame caption="En este ejemplo, el tope diario se configuró en 37 incidentes por organización y otros 37 para Plataforma.">
+  <img src="/manual/plataforma/img/soporte-topes.jpg" alt="Configuración de Soporte con el tope de 37 incidentes por día y la sección Videos entre Capturas y Pedidos resueltos." />
+</Frame>
+
+### Pedirle al Asistente que lo prepare
+
+Cuando la plataforma lo habilite, vas a poder escribir en el Asistente de Plataforma «Subí a 20 los pedidos por hora de Soporte». La tarjeta abre esta pantalla con ese valor cargado y la marca **Propuesta del asistente**, sin guardar. Revisá el cambio, escribí el motivo y confirmá con tu segundo factor. Los presupuestos de la clasificación no se preparan desde el chat.
+
+**Volver al Asistente** te lleva a la conversación. Si todavía no guardaste, antes te pregunta. Si otra persona guardó mientras revisabas y elegís **Volver a leer**, la propuesta se descarta: lo que cambies después es una edición tuya.
+
+<Frame caption="Revisá el valor anterior y el nuevo antes de escribir el motivo.">
+  <img src="/manual/plataforma/img/soporte-topes-propuesta.jpg" alt="Confirmación de un cambio de 10 a 20 pedidos por hora preparado por el Asistente, con el motivo vacío." />
+</Frame>
+
+Ya podés preguntarle cuáles son los topes vigentes.
+
+## Qué cambia
+
+| Campo | Valores permitidos | Alcance |
+|---|---|---|
+| **Pedidos por hora** | De 1 a 100 | Cada persona o integración tiene su propio tope. Los distintos canales comparten ese tope. |
+| **Incidentes por día** | De 0 a 2.147.483.647 | Limita los incidentes nuevos por separado en cada organización y en Plataforma. El día comienza a las 00:00 UTC. |
+| **Capturas por pedido** | De 0 a 10 | Con 0 se puede enviar el texto, pero no adjuntar imágenes nuevas. |
+| **Tamaño de cada una** | De 1 a 10 MB | El límite corresponde a cada captura PNG o JPEG por separado. |
+| **Tamaño del video** | De 1 a 100 MiB | Al principio se admiten hasta 100 MiB por video. |
+| **Duración del video** | De 1 a 10 minutos enteros | El límite inicial es de 5 minutos. |
+| **Permisos de carga** | De 1 a 100 por persona y hora | El valor inicial es 10. Se cuenta cada permiso nuevo, aunque la persona no termine la carga. |
+| **Esperar la confirmación** | De 1 a 90 días | Tiempo que tiene quien hizo el pedido para responder **¿Se arregló?**. El vencimiento de este plazo no borra el pedido. |
+| **Después de cerrado** | De 30 a 365 días | Plazo de conservación de un pedido cerrado y sus capturas. |
+| **Sin cambios** | De 180 a 730 días | También alcanza a los pedidos que siguen abiertos. Tiene que ser igual o mayor que **Después de cerrado**. |
+
+**Capturas por pedido** y **Tamaño de cada una** se aplican solo a imágenes. Si la organización tiene disponible la carga de video, el pedido admite un video con sus propios límites, incluso cuando el tope de capturas es cero.
+
+<Frame caption="En el celular, los tres límites de Videos están debajo de Capturas.">
+  <img src="/manual/plataforma/img/soporte-topes-videos.jpg" alt="Videos con 100 MiB por archivo, 5 minutos de duración y 10 permisos de carga por persona y hora." />
+</Frame>
+
+Si en **Videos** aparece **Nadie puede adjuntar videos**, al servidor le falta FFmpeg, el programa que convierte los archivos. Podés cambiar los límites igual, pero la opción para adjuntar o grabar no se ofrece en ninguna organización hasta que quien administra la instalación lo [instale e indique su carpeta](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/docs/despliegue/archivos.md#videos-de-soporte-ffmpeg). Los pedidos y las capturas siguen funcionando.
+
+<Frame caption="El aviso desaparece cuando el servidor encuentra las herramientas.">
+  <img src="/manual/plataforma/img/soporte-sin-ffmpeg.jpg" alt="Sección Videos con el aviso de que falta instalar FFmpeg en el servidor, arriba de los tres límites." />
+</Frame>
+
+## Incidentes por día
+
+En **Pedidos**, junto a **Pedidos por hora**, elegí el máximo de incidentes nuevos. Si elegís 5 y una organización ya registró cinco fallas distintas hoy, las demás organizaciones y Plataforma conservan cada una su propio cupo.
+
+Con 0 se impide crear incidentes nuevos. Las repeticiones de una falla ya registrada se siguen contando y pueden reabrir un incidente resuelto. El tope de pedidos de las personas se configura por separado.
+
+## Comportamientos no obvios
+
+**Revisar cambios** se habilita cuando modificás algún valor. Si volvés a los valores guardados, se deshabilita otra vez.
+
+Al configurar los presupuestos por primera vez, completá los dos importes. Si después modificás solo uno, el otro conserva su valor. Si dejás un importe en blanco mientras editás los presupuestos o ingresás un valor fuera de rango, al tocar **Revisar cambios** el foco pasa al campo que tenés que corregir. No se guarda nada.
+
+Antes de acortar un plazo de conservación, tené en cuenta los pedidos existentes. La advertencia indica qué pedidos quedarían alcanzados en la próxima limpieza. El borrado incluye las capturas y no se puede deshacer.
+
+## Clasificación con IA
+
+La IA elige la prioridad y el componente con los que cada pedido nuevo llega a Jira. Si tu proyecto de Jira usa uno solo de esos datos, elige ese. Nace apagada. Para encenderla:
+
+1. Conectá [Jira](/manual/plataforma/configuracion#conectar-jira) desde **Integraciones**.
+2. Conectá [OpenRouter](/manual/plataforma/configuracion#conectar-openrouter) desde la misma sección.
+3. Cargá los presupuestos **Diario** y **Mensual** y guardalos con su motivo.
+
+Desde ese momento, quien escribe un pedido ve **Lo ordena: La IA de la app** antes de enviarlo. Los pedidos siguen entrando aunque esté apagada.
+
+A OpenRouter van el tipo, el título y el detalle del pedido, también si es privado, y las opciones de prioridad y componente de Jira. Antes de salir se ocultan las direcciones web, los correos, los números largos, como teléfonos y documentos, y lo que sigue a palabras como **clave**, **contraseña**, **código**, **token** o **PIN**. La aplicación no agrega el nombre de la persona, la organización, la pantalla ni las capturas.
+
+Los nombres que alguien escribe dentro del título o del detalle sí salen. El ocultamiento reduce lo que se envía, pero no garantiza que no quede ningún dato. Pedile a tu equipo que no escriba claves en un pedido. Solo se admiten proveedores que no guardan ese contenido para entrenar.
+
+Debajo de **Pedidos**, configurá juntos los presupuestos **Diario** y **Mensual**. Plataforma paga con su conexión general de OpenRouter. Los dos límites se comparten entre los pedidos de Soporte de todas las organizaciones. Esta función no usa claves, saldo ni cupos de las organizaciones.
+
+Usá la moneda del presupuesto de Plataforma. Para clasificar un pedido, tiene que alcanzar el saldo disponible de ambos períodos. El día empieza a las 00:00 UTC. Al cambiar de día se conserva lo consumido en el mes, que se reinicia el primer día de cada mes a las 00:00 UTC.
+
+- Si alguno de los dos topes falta, está en cero o no alcanza, el pedido entra una sola vez sin clasificación automática. No hace falta reenviarlo.
+- Si Jira rechaza el pedido solo por la prioridad o el componente sugeridos, la aplicación vuelve a enviarlo una vez sin esos dos datos. Conserva el mismo pedido y no vuelve a pedirle una clasificación a la IA. Si el rechazo incluye otros motivos o no está claro qué pasó, revisá [la entrega en la bandeja de Soporte](/manual/plataforma/soporte#revisar-una-entrega-a-jira).
+- Cada pedido reserva el costo máximo posible, menos de un centavo de dólar con el modelo inicial. Una vez por día se reemplaza por lo que cobró OpenRouter. Por eso un presupuesto muy chico puede agotarse antes de gastarse. Si algún costo no se pudo leer, la tarea diaria de Soporte figura como **Parcial** en [Trabajos](/manual/plataforma/trabajos) y lo vuelve a intentar al día siguiente.
+- Si el alta de problemas y la de mejoras no ofrecen prioridades ni componentes, o pasan las 50 opciones, los pedidos salen sin clasificar y sin gasto. En **Clasificación con IA** aparece el motivo y **Nuevo pedido** deja de mostrar **Lo ordena**. Los presupuestos se conservan. Después de corregirlo en Jira, el aviso puede tardar hasta dos minutos en irse. Si solo uno de los dos tipos tiene opciones, se clasifican los pedidos de ese tipo y no hay aviso. Si Jira no responde, aparece el motivo y **Lo ordena** se sigue mostrando, porque el pedido todavía puede salir hacia la IA.
+- Si OpenRouter no responde o devuelve algo que no sirve, el pedido sale sin clasificar. La aplicación no insiste ni cambia de cuenta, de modelo o de proveedor.
+- Si OpenRouter deja sin respuesta tres pedidos seguidos, la clasificación se detiene cinco minutos para no demorar a los demás. Mientras tanto los pedidos salen sin clasificar. Después se prueba con uno y, si responde a tiempo, sigue sola. La pausa queda registrada en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema).
+- Si OpenRouter rechaza el pedido porque la clave no es válida, falta saldo, ningún proveedor admite la configuración o hay demasiadas consultas, no hay cargo y la reserva se devuelve enseguida. Salvo el exceso de consultas, el rechazo aparece en [Incidentes](/manual/plataforma/soporte#consultar-una-falla-del-sistema), con el origen de la organización que envió el pedido y la categoría `OpenRouterClassificationTransport`. Revisá la clave y el saldo de la cuenta.
+- Si se apaga Soporte o se suspende la organización mientras se espera a la IA, el pedido no se pierde. Queda pendiente y sale una sola vez cuando vuelven a estar activos.
+- Si renovás la clave, los pedidos siguientes usan la nueva. Uno que se estaba clasificando en ese momento sale sin clasificar.
+- Para pausar la clasificación, escribí **0** en uno de los importes. Antes de guardar, revisá el cambio e indicá el motivo. La intervención queda registrada en la auditoría de Plataforma.
+
+<Frame caption="El aviso explica por qué Jira no puede recibir la sugerencia. Los presupuestos se conservan.">
+  <img src="/manual/plataforma/img/soporte-topes-ia-jira.jpg" alt="Clasificación con IA con los dos presupuestos cargados y el aviso de que Jira no ofrece prioridades ni componentes." />
+</Frame>
+
+<Frame caption="Ejemplo de revisión en el celular. Con el importe diario en cero, Soporte sigue recibiendo pedidos sin clasificarlos.">
+  <img src="/manual/plataforma/img/soporte-topes-ia-revision.jpg" alt="Importes anteriores y nuevos de ambos presupuestos, con Guardar cambios deshabilitado hasta indicar un motivo." />
+</Frame>
+
+Si tocás **Revisar cambios** con **Diario** completo y **Mensual** vacío, el foco pasa a **Mensual**. Se conserva el importe diario. Completá el dato y volvé a revisar.
+
+<Frame caption="Al revisar, falta el presupuesto mensual. Todavía no se guardó ningún cambio.">
+  <img src="/manual/plataforma/img/soporte-topes-ia-mensual.jpg" alt="Presupuesto diario ingresado, campo Mensual vacío y aviso para completar los dos importes." />
+</Frame>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «El proyecto de Jira no ofrece prioridades ni componentes…» | En Jira, agregá el campo **Prioridad** al alta del tipo que quieras clasificar, o creá al menos un componente. |
+| «Jira ofrece más de 50 opciones…» | Dejá hasta 50 prioridades o hasta 50 componentes en el proyecto. |
+| «No pudimos leer qué opciones ofrece Jira…» | Probá la [conexión con Jira](/manual/plataforma/configuracion#conectar-jira). Si responde bien, pedile a quien administra la instalación que revise los tipos de pedido. |
+| Completá los dos importes. Para pausar, ingresá cero. | Completá el presupuesto que falta. Con un tope en cero se reciben los pedidos sin clasificarlos. |
+| Tiene que ser igual o mayor que «Después de cerrado». | Revisá ambos plazos. Por ejemplo, con 365 días después del cierre, elegí 365 o más en **Sin cambios**. |
+| «Otra persona cambió la configuración de Soporte mientras la editabas. Tus cambios siguen acá.» | Revisá tu borrador antes de elegir **Volver a leer**. Si tenés cambios pendientes, confirmá **Salir sin guardar** para cargar los valores vigentes. Volvé a aplicar solo los cambios necesarios. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+- En la computadora, abrí **Administración** y elegí **Soporte** en el grupo **Configuración**. Comprobá que se abra esta pantalla y que cada panel, como **Capturas** o **Videos**, tenga su encabezado de color.
+- En una instalación de prueba sin FFmpeg, abrí la configuración y comprobá el aviso en **Videos**. Desde una organización, verificá que **Nuevo pedido** no ofrezca grabar ni adjuntar video y que sí admita capturas. Indicá una carpeta sin las herramientas, reiniciá y comprobá que el aviso cambie. Con la carpeta correcta, el aviso tiene que desaparecer y la opción de video, volver.
+- En una instalación de prueba, cambiá solo **Incidentes por día** a 0. Revisá el valor anterior y el nuevo. Comprobá que se exija un motivo y que, al guardar y volver a entrar, el campo siga en 0. Verificá que un operador con permiso de lectura de la bandeja solamente no pueda configurarlo.
+- En **Esperar la confirmación**, probá 0 y 91 días. Verificá que se indiquen los límites. Elegí un valor válido y comprobá que al revisar el cambio no aparezca una advertencia de borrado por ese campo.
+
+- Sin modificar valores, comprobá que **Revisar cambios** esté deshabilitado. Cambiá un tope, tocá **Descartar cambios** y verificá que vuelva al valor guardado.
+- En un entorno de prueba, guardá **Capturas por pedido** en 0, con motivo. Desde una organización, abrí **Nuevo pedido**. Comprobá que puedas enviar texto y que no puedas adjuntar imágenes. Si se admite video, verificá que la opción de subirlo siga disponible.
+- Probá 0 pedidos por hora y 11 capturas. Confirmá que se indiquen los límites y no se pueda guardar. Con **Después de cerrado** en 365 y **Sin cambios** en 180, comprobá que se marque el segundo plazo.
+- Acortá un plazo y elegí **Revisar cambios**. Leé la advertencia de borrado. Sin motivo, **Guardar cambios** debe seguir deshabilitado. Cancelá y verificá que los valores guardados se mantengan.
+- En una instalación de prueba con videos, guardá 1 MiB, 1 minuto y 1 permiso por hora. Comprobá que se conserven los presupuestos. Desde **Nuevo pedido**, probá un MP4 de más de 1 MiB y después uno más chico de menos de un minuto. El primero debe quedar afuera. Una segunda carga nueva de la misma persona dentro de la hora debe avisar que alcanzó el límite.
+- Con otra cuenta que tenga permiso para pedir ayuda, probá un MP4 de menos de 1 MiB que dure más de un minuto. Verificá que no puedas adjuntarlo. Restaurá los límites anteriores y comprobá que queden registrados los motivos de ambos cambios.
+- En un simulador con ambos presupuestos sin configurar, completá solo **Diario** y tocá **Revisar cambios**. Verificá que **Mensual** reciba el foco, que se pida completar los dos importes y que **Diario** conserve el valor. Completá **Mensual**, ingresá un valor que supere el máximo en **Diario** y volvé a revisar. Comprobá que se señale **Diario**. En los dos casos, verificá que no se abra la confirmación ni se guarden cambios.
+- En un simulador, editá los dos presupuestos. Revisá el valor anterior y el nuevo de cada uno. Comprobá que no puedas confirmar con un motivo en blanco. Cancelá y verificá que no haya cambios guardados.
+- En ese mismo entorno, guardá un presupuesto diario de cero con un motivo de prueba. Volvé a abrir la pantalla y comprobá los dos importes y el registro de auditoría. Enviá un pedido de prueba y verificá que figure una sola vez, sin clasificación automática.
+- En una instalación de prueba con Jira y OpenRouter simulados, conectá solo Jira y enviá un pedido. Tiene que llegar sin prioridad sugerida y **Nuevo pedido** no debe mostrar **Lo ordena**. Conectá OpenRouter sin cargar presupuestos y repetí: el resultado es el mismo. Cargá 1 y 5 dólares, volvé a entrar en **Nuevo pedido** y comprobá que aparezca **Lo ordena: La IA de la app**. Enviá un pedido privado que incluya un correo y un teléfono. En Jira debe quedar uno solo, con prioridad y componente. En lo que recibió OpenRouter no deben figurar el correo, el teléfono, tu nombre ni la organización. Repetí con «Mi clave es Prueba1 y falla https://ejemplo.com/a?b=1». No deben figurar la clave ni la dirección. Con «No me llega el código», el texto tiene que salir completo.
+- En la misma instalación, demorá la respuesta de OpenRouter y apagá Soporte en la organización mientras el pedido espera. Comprobá que no llegue a Jira. Volvé a encenderlo y verificá que llegue una sola vez.
+- En la misma instalación, sacá los componentes del Jira simulado y enviá un pedido. Tiene que llegar con prioridad y sin componente. Sacá también las prioridades, probá la conexión con Jira y volvé a los topes: debe aparecer el aviso con los dos presupuestos a la vista. Comprobá que **Nuevo pedido** no muestre **Lo ordena** y que el pedido salga sin consultar a OpenRouter. Devolvé la prioridad solo a las mejoras: el aviso se tiene que ir y **Lo ordena** tiene que volver.
+- En la misma instalación, hacé que OpenRouter no responda y enviá cuatro pedidos, uno después de otro. Los tres primeros esperan un minuto. El cuarto tiene que salir enseguida y sin consultar a la IA.
+- En la misma instalación, clasificá un pedido, hacé que OpenRouter no informe su costo y ejecutá la tarea diaria de Soporte. Comprobá que figure como **Parcial**. Hacé que lo informe, repetila y verificá que figure como **Completada**.
+- En la misma instalación, hacé que OpenRouter responda que falta saldo y enviá un pedido. Debe llegar sin clasificar y la falla tiene que aparecer en **Incidentes**. Los presupuestos no deben quedar con un importe reservado por ese pedido.
+- En la misma instalación, apagá OpenRouter y enviá otro pedido. Debe llegar una sola vez, sin clasificar. Guardá el presupuesto **Diario** en 0 y comprobá que **Lo ordena** desaparezca.
+- Con presupuesto disponible y Jira simulado, hacé que rechace solo la prioridad de un pedido clasificado. Comprobá que el segundo envío conserve la referencia, omita prioridad y componente y genere un solo pedido en Jira. Verificá que la IA se haya consultado una sola vez. Repetí la prueba con otro pedido y un rechazo que incluya también el título. Esta vez no debe haber un segundo envío inmediato.
+- Dejá abierta la revisión con un cambio y su motivo. Desde otra sesión, retirale al operador de prueba el permiso **Administrar configuración de plataforma**. Volvé a la primera pestaña e intentá confirmar mientras se comprueba el permiso. Verificá que se cierre la revisión y que el valor guardado no cambie.
+- En computadora y celular, cambiá **Pedidos por hora** y volvé a la pestaña antes de abrir la revisión. Mientras se comprueba el permiso, verificá que no aparezcan **Revisar cambios** ni **Descartar cambios**. Con el permiso vigente, ambos botones deben volver con el valor que escribiste, sin guardar.
+- Repetí el cambio de pestaña con la revisión abierta y el permiso vigente. Comprobá que se conserven el cambio y el motivo, que nada se guarde al volver y que al confirmar se registre una sola modificación.
+- Abrí la configuración en dos sesiones con permiso. Guardá en una y tratá de guardar en la otra. La segunda debe conservar el borrador y avisar del cambio. Elegí **Volver a leer** y cancelá la salida. Comprobá que siga tu borrador. Repetí y confirmá **Salir sin guardar** para ver los valores de la primera sesión.
+
+- En una instalación de prueba con los cambios de Plataforma habilitados, pedile al Asistente 20 pedidos por hora y abrí la tarjeta. Tiene que cambiar solo ese campo y el motivo debe estar vacío. Antes de guardar, cambiá otro tope desde una segunda sesión. Al confirmar en la primera, la pantalla debe avisar que otra persona guardó y no pisar su cambio. La tarjeta debe decir **Ya no disponible**. Elegí **Volver a leer**, confirmá la salida y guardá otro tope: la marca **Propuesta del asistente** no debe estar y la tarjeta no debe pasar a guardada.
+- Pedile que guarde los pedidos cerrados 300 días y los que no cambian 200. Tiene que explicar que el segundo plazo no puede ser menor, sin armar la tarjeta.
+
+</Accordion>
+
+## Seguí con
+
+Consultá [Entrar a Plataforma](/manual/plataforma/entrar) para revisar la verificación de identidad y [Soporte](/manual/plataforma/soporte) para aprender a buscar pedidos.

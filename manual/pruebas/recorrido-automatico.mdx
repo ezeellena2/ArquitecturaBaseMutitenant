@@ -1,0 +1,124 @@
+---
+title: "Correr el recorrido automático"
+sidebarTitle: "Recorrido automático"
+description: "Cómo se corre el recorrido de usuario con Playwright en un entorno aislado, qué datos crea, cómo se lee el resultado y cómo correr una sola etapa."
+orden: 7
+icon: "bot"
+---
+
+El **recorrido automático** hace lo mismo que una persona: entra, se registra, cambia de perfil, carga datos y comprueba cada pantalla, en un solo navegador que conserva las sesiones. Corre con Playwright sobre un **entorno aislado**, con su propia base y los correos guardados en archivos. No usa tus cuentas, tus datos ni claves reales.
+
+Sirve para repetir lo que ya está escrito en los casos de esta sección. Lo que no puede automatizar, como el ingreso con Google o un WhatsApp real, lo deja en una lista para probar a mano.
+
+## Qué necesitás
+
+- **Docker** abierto y los dos repositorios en la misma carpeta: `ArquitecturaBaseMutitenant` (el back) y `ArquitecturaBaseMutitenantFront` (el front).
+- En el front, las dependencias instaladas con `npm install`.
+- **Ninguna app levantada con Aspire.** Si hay una, el recorrido no arranca: avisa «Hay un AppHost activo» y no la toca. Apagala antes con `aspire stop`.
+- La PC despierta durante toda la corrida. Docker no se recupera de una suspensión.
+
+## Qué levanta
+
+<Steps>
+  <Step title="Compila el back">
+    Corre `dotnet build` de la solución del back. Si ya está compilado, salteá este paso con `--no-build`.
+  </Step>
+  <Step title="Levanta el entorno aislado">
+    Arranca la app con Aspire en modo aislado: la API en el entorno **Testing**, un PostgreSQL nuevo y vacío, y el front en `https://localtest.me:5174/`. Los correos no salen: quedan como archivos `.eml` en una carpeta temporal, y de ahí el recorrido lee cada código.
+  </Step>
+  <Step title="Abre un navegador">
+    Abre Chromium sin ventana, con una sesión vieja ya guardada, para comprobar que una sesión anterior no rompe el ingreso.
+  </Step>
+  <Step title="Recorre los pasos">
+    Hace cada paso en 1440 px (compu) y después en 390 px (celular), y saca una captura de cada uno.
+  </Step>
+  <Step title="Apaga todo">
+    Al terminar, o si lo cortás con **Ctrl+C**, apaga la app y borra la carpeta temporal.
+  </Step>
+</Steps>
+
+## Qué datos de prueba crea
+
+Todo vive en la base del entorno aislado y desaparece al apagarlo.
+
+| Dato | Cómo es |
+|---|---|
+| Personas | correos nuevos en cada corrida, del tipo `e2e-recorrido-persona-…@example.test` y `e2e-recorrido-empresa-…@example.test` |
+| Organización | «Recorrido 1440 …» o «Recorrido 390 …», con su dirección `recorrido-1440-…` y la página «Empresa del recorrido 1440» |
+| Operador de Plataforma | `e2e-a3-operator@example.test` en 1440 y `e2e-a1-operator@example.test` en 390, con su segundo factor |
+| WhatsApp | números sintéticos `+54 9 11 3456 78xx`, manejados por un canal privado del entorno; no pasa nada por Meta |
+| Asistente | un modelo de prueba que responde sin llamar a Anthropic |
+| Google | una configuración sintética: el recorrido comprueba que el botón abre `accounts.google.com`, no el ingreso con Google |
+
+Cada etapa suma lo suyo encima: catálogos, formularios, respuestas, invitaciones a personas de prueba, documentos ficticios.
+
+## Cómo se corre
+
+Desde la carpeta del front:
+
+```bash
+# Una sola etapa, en los dos anchos
+node scripts/recorrido-usuario.mjs --etapa=22-biblioteca
+
+# Una sola etapa, solo en la compu y con el back ya compilado
+node scripts/recorrido-usuario.mjs --no-build --etapa=22-biblioteca --width=1440
+
+# El recorrido entero, en los dos anchos (lleva horas)
+node scripts/recorrido-usuario.mjs
+```
+
+Con `--etapa`, prepara sin contarlos como pasos la Dueña con su organización y el operador en Plataforma, y corre solo los pasos de esa etapa. Las claves que existen hoy:
+
+| Clave | Qué recorre |
+|---|---|
+| `12-catalogos`, `13-campos` | Catálogos y sus campos |
+| `14-formularios` | Formularios |
+| `15-respuestas` | Respuestas |
+| `16-datos-de-las-personas` | Datos de las personas y filtros |
+| `17-ciclo-de-vida` | Ciclo de vida y copiar |
+| `18-fotos-y-documentos` | Fotos y documentos |
+| `19-condiciones-calculos-y-lineas` | Condiciones, cálculos y líneas |
+| `20-cargar-desde-la-web` | Cargar desde la web |
+| `21-reglas-y-aprobacion` | Reglas y aprobación |
+| `22-biblioteca` | Biblioteca |
+| `23-asistente` | Los casos del asistente por WhatsApp |
+| `24-varios-asistentes` | Varios asistentes |
+| `catalogo-y-reportes` | Catálogo de capacidades y reportes |
+| `25-documentos` | Documentos y propuestas |
+| `mcp` | Integraciones MCP |
+| `outbox-vigencia` | Vigencias de la cola de salida |
+
+Una clave que no está en la lista frena el recorrido antes de arrancar. La lista sale de `stageJourneys`, en `scripts/recorrido-usuario.mjs` del front.
+
+<Tip>
+El recorrido entero corre una vez, en la prueba integral del cierre del bloque. En la verificación de una etapa corre solo esa etapa, sobre una copia del código: ver [Conducir una etapa](/guides/conducir-una-etapa).
+</Tip>
+
+## Cómo se lee el resultado
+
+Mientras corre, la consola muestra cada paso con su ancho y su título, y «PASÓ» cuando termina bien. Al final escribe dos líneas:
+
+- **Índice:** la ruta del informe.
+- **Resultado:** cuántas comprobaciones pasaron sobre el total, y «automatizado completo; manual pendiente» o «FALLÓ».
+
+El informe queda en el front, en `docs/design/capturas/recorrido/` y una carpeta con la fecha (con `--etapa`, la fecha y la clave). Abrí su `index.html`:
+
+| Parte | Qué dice |
+|---|---|
+| Encabezado | «Recorrido aprobado», «Comprobaciones automatizadas aprobadas; recorrido manual pendiente» o «Recorrido pendiente o fallido», con las comprobaciones que pasaron |
+| Cada paso | lo **Esperado** y, por ancho, **Pasó**, **Falló** o **Pendiente**, con el **Resultado** y su captura |
+| Para probar a mano | lo que el recorrido no automatiza: Google, WhatsApp real, la clave real del Asistente |
+
+Al lado quedan `resultados.json` y una captura por paso y por ancho. Las capturas tapan los códigos, el QR del segundo factor, los códigos de recuperación y los secretos de las integraciones.
+
+**Si un paso falla,** el recorrido se detiene ahí: el resultado dice qué paso falló, en qué pantalla estaba, la última acción y el último pedido al servidor. Los pasos que siguen quedan **Pendiente** y no cuentan como aprobados. Leé solo los pasos que fallaron y probá ese caso a mano con su página de esta sección.
+
+## Si se corta
+
+Si cerrás la consola o se apaga la PC en el medio, el entorno puede quedar levantado. Corré `aspire stop` y, si queda un proceso del recorrido, cerralo. Después volvé a correr la etapa entera: un recorrido cortado no se retoma.
+
+## Para probar
+
+Corré `node scripts/recorrido-usuario.mjs --etapa=mcp --width=1440`. Al terminar, el `index.html` tiene que mostrar el mismo total que la línea **Resultado** de la consola, una captura por paso y «Entorno: apagado» en el encabezado. Si ves «Entorno: pendiente», el apagado falló: corré `aspire stop`.
+
+Para escribir los pasos de una etapa nueva, mirá la skill [`/recorrido`](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/blob/main/.agents/skills/recorrido/SKILL.md) y cómo funciona el host aislado en [Navegador real de WhatsApp en Testing](/guides/e2e-whatsapp).

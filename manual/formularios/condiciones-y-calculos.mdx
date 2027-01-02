@@ -1,0 +1,151 @@
+---
+title: "Condiciones, cálculos e ítems"
+sidebarTitle: "Condiciones y cálculos"
+description: "Mostrá una pregunta según otra respuesta, calculá importes y totales, y cargá varios ítems con sus datos de catálogo."
+orden: 15
+icon: "calculator"
+---
+
+Un formulario puede adaptarse a lo que se va respondiendo: una pregunta aparece solo si se cumple una condición, un **Cálculo** arma un importe o un total solo, y un **Bloque** permite cargar varios ítems iguales, por ejemplo los productos de un pedido. Todo se arma en el editor del formulario, en la pestaña **Diseño**.
+
+## Dónde está
+
+| Para… | Tocá | Dónde |
+|---|---|---|
+| mostrar una pregunta según otra | la fila de la pregunta | **Mostrar si**, dentro de la pregunta |
+| cargar varios ítems | **⋮ › Agregar bloque**, arriba de la lista de preguntas | **Preguntas de cada ítem** |
+| calcular un valor | **Agregar pregunta**, **Tipo de respuesta** **Cálculo** | **Fórmula**, dentro de la pregunta |
+| ver si la cuenta da bien | la pregunta del cálculo | **Probar cálculo**, debajo de la fórmula |
+
+<Frame caption="Un pedido con un bloque de productos: cada ítem calcula su importe y el total suma el bloque.">
+  <img src="/manual/formularios/img/condiciones-y-calculos.jpg" alt="Un pedido con un bloque de productos: cada ítem calcula su importe y el total suma el bloque." />
+</Frame>
+
+## Antes de empezar
+
+1. Necesitás **Diseñar formularios**. Para elegir un catálogo en una pregunta, también **Ver catálogos**.
+2. Si un cálculo va a usar un dato de un catálogo, como el precio de un producto, ese catálogo tiene que tener un campo **Número entero** o **Número con decimales**: ver [Catálogos y opciones](/manual/formularios/catalogos).
+3. Las condiciones y las fórmulas usan solo preguntas que están **antes**. Ordená primero las preguntas.
+
+## Paso a paso
+
+El ejemplo arma un «Pedido de materiales» con un bloque «Productos» y un total.
+
+<Steps>
+  <Step title="Agregá el bloque">
+    En el **⋮** de la lista, tocá **Agregar bloque**. En **Ítems**, completá el **Mínimo** y el **Máximo** de ítems que se pueden cargar. Abajo aparece **Preguntas de cada ítem**, con su propio **Agregar pregunta**.
+  </Step>
+  <Step title="Agregá las preguntas de cada ítem">
+    Con el **Agregar pregunta** del bloque, sumá «Cantidad» (**Número**) y «Producto» (**Elegir de un catálogo**, con el catálogo «Repuestos»). Una pregunta que ya existe entra al bloque si marcás **Se carga varias veces**.
+  </Step>
+  <Step title="Calculá el importe de cada ítem">
+    Sumá «Importe» dentro del bloque con **Tipo de respuesta** **Cálculo**. En **Fórmula**, tocá **Agregar dato**, elegí **Pregunta** y «Cantidad»; tocá **×**; después **Agregar dato**, **Un campo del catálogo**, la pregunta «Producto» y su campo «Precio». La fórmula queda «Cantidad × Producto · Precio».
+  </Step>
+  <Step title="Marcá que es un monto">
+    Marcá **Es un monto** y elegí la **Moneda**. Los **Decimales** pasan a ser los de esa moneda.
+  </Step>
+  <Step title="Sumá el total">
+    Fuera del bloque, agregá «Total» con **Cálculo**. En **Agregar dato**, elegí **La suma de una pregunta del bloque** y «Suma de Productos · Importe». Marcá **Es un monto** con la misma moneda.
+  </Step>
+  <Step title="Probá la cuenta">
+    En **Probar cálculo**, escribí un valor de ejemplo para cada dato. Abajo ves el **Resultado**, con su moneda, tal como va a quedar en la respuesta. No se guarda nada. Para la suma de un bloque, escribí el total de los ítems. Si un valor no es un número, lo dice debajo de esa caja y no hay resultado.
+  </Step>
+  <Step title="Mostrá una pregunta solo cuando corresponde">
+    Abrí la pregunta que querés ocultar y, en **Mostrar si**, tocá **Agregar condición**. Elegí la **Pregunta**, la **Condición** y el **Valor**: por ejemplo, «Motivo» **es** «Venta nueva» o «Reclamo». Con **Agregar condición** sumás otra.
+  </Step>
+  <Step title="Guardá y publicá">
+    Tocá **Guardar cambios** y publicá una versión nueva: ver [Crear y publicar](/manual/formularios/publicar).
+  </Step>
+</Steps>
+
+<Frame caption="En «Mostrar si» elegís la pregunta anterior, la condición y los valores.">
+  <img src="/manual/formularios/img/condiciones-y-calculos-mostrar-si.jpg" alt="En «Mostrar si» elegís la pregunta anterior, la condición y los valores." />
+</Frame>
+
+<Frame caption="En Probar cálculo ves el resultado con valores de ejemplo, antes de publicar.">
+  <img src="/manual/formularios/img/probar-calculo.jpg" alt="Fórmula de un cálculo y, debajo, Probar cálculo con un valor de ejemplo y su resultado en pesos." />
+</Frame>
+
+<Frame caption="Con varios datos, el mensaje sale debajo del que hay que corregir.">
+  <img src="/manual/formularios/img/probar-calculo-dos-datos.jpg" alt="Probar cálculo de Importe dividido Unidades: Importe tiene 100, Unidades tiene tres con el mensaje Escribí un número, y el resultado dice Sin respuesta." />
+</Frame>
+
+En la lista, las preguntas que dependen de otra dicen **Con «Mostrar si»**. En la tarjeta **Configuración**, **Mostrar si** te dice cuántas son.
+
+## Qué cambia
+
+| Situación | Qué pasa |
+|---|---|
+| No se cumple una condición | La pregunta no aparece, no guarda valor y no es obligatoria. En la planilla figura **No se mostró**. |
+| Hay varias condiciones | La pregunta aparece solo si se cumplen todas: se unen con «y». |
+| Se carga en la app | Los cálculos se ven mientras se completa; cada ítem se suma con **Agregar ítem**. |
+| Se responde por WhatsApp | El cálculo no se muestra: se calcula al guardar la respuesta. Ver [Responder por WhatsApp](/manual/formularios/por-whatsapp). |
+| Falta un dato o hay una división por cero | El cálculo queda **Sin respuesta** y la respuesta se guarda igual. |
+| El cálculo es un monto | Se guarda con su moneda, por ejemplo «$ 110,00». |
+
+## Comportamientos no obvios
+
+<AccordionGroup>
+  <Accordion title="Las condiciones según el tipo de pregunta">
+    Sobre **Sí o no** y **Elegir una**: **es**. Sobre **Elegir varias**: **incluye alguna de**. Sobre **Número** y **Fecha**: **es igual a**, **es mayor o igual que** y **es menor o igual que**. Sobre **Correo**: **es igual a**. En todas se puede usar **está respondida** y **está sin responder**. Cada pregunta lleva hasta 10 condiciones.
+  </Accordion>
+  <Accordion title="Lo que no admite una condición">
+    Una pregunta de un bloque, un **Bloque** o una **Ubicación** no llevan **Mostrar si**, y un **Cálculo**, una **Ubicación** o una pregunta del bloque no sirven de pregunta para comparar. Si no hay ninguna anterior que sirva, ves «No hay preguntas anteriores que sirvan.».
+  </Accordion>
+  <Accordion title="Qué puede usar una fórmula">
+    Las cuatro operaciones (**+**, **−**, **×**, **÷**), paréntesis, **Un número**, una **Pregunta** de **Número** o **Cálculo** anterior, **Un campo del catálogo** de una pregunta que elige una sola opción, y fuera del bloque, **La suma de una pregunta del bloque**. Dentro del bloque, la fórmula usa solo las preguntas del mismo ítem.
+  </Accordion>
+  <Accordion title="Cómo se redondea">
+    El resultado se redondea a los **Decimales** del cálculo y, si queda justo en la mitad, va al número par: 10,075 da 10,08 y 10,065 da 10,06. **Probar cálculo** lo avisa cuando pasa.
+  </Accordion>
+  <Accordion title="Un solo bloque por formulario">
+    Cuando ya hay uno, **Agregar bloque** queda apagado: «Ya hay un bloque.». El bloque no se anida y sus preguntas cuentan en el tope de preguntas del formulario.
+  </Accordion>
+  <Accordion title="Lo que no entra en un bloque">
+    **Foto**, **Documento**, **Correo** y **Ubicación** no se cargan varias veces: «No se carga varias veces.». **Elegir varias** tampoco: «En un bloque se elige una sola opción.». Una pregunta de catálogo dentro del bloque elige una sola opción.
+  </Accordion>
+  <Accordion title="Pasar una pregunta al bloque">
+    Al marcar **Se carga varias veces**, la app pregunta «¿Pasar «Nombre» al bloque?»: se quitan sus condiciones y, si elegía varias, pasa a elegir una. Cambiar el **Tipo de respuesta** también quita sus condiciones de **Mostrar si**. En los dos casos es una pregunta nueva: las respuestas anteriores conservan la suya.
+  </Accordion>
+  <Accordion title="Quitar el bloque">
+    Abrí el bloque y tocá **Quitar**. Se lleva también sus preguntas: la app lo avisa en «¿Quitar el bloque?» antes de hacerlo.
+  </Accordion>
+  <Accordion title="El borrador guarda lo incompleto">
+    Podés guardar una fórmula o una condición a medias, o que apunte a una pregunta que quitaste (**Dato quitado**, **Pregunta quitada**). Al publicar, **Problemas** te dice dónde corregirlo.
+  </Accordion>
+  <Accordion title="WhatsApp muestra menos">
+    Por WhatsApp se cargan hasta 10 ítems; en la app, hasta el máximo del bloque. Algunas condiciones no se pueden mostrar por WhatsApp, como las de números o las de **Elegir varias**: la pregunta lo avisa en **Mostrar si** y ofrece **Pasar a «Solo en la app»**.
+  </Accordion>
+</AccordionGroup>
+
+## Errores comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| «Falta un dato después de «×».» | Agregá un número, una pregunta o un campo después de la operación. |
+| «Falta cerrar un paréntesis.» | Tocá **)** al final de la parte que abriste. |
+| «Revisá el orden de las piezas de la fórmula.» | Quitá la pieza que sobra con su cruz y volvé a armarla. |
+| «Todavía no hay una pregunta numérica de un bloque que puedas sumar.» | Agregá al bloque una pregunta **Número** o **Cálculo** antes del total. |
+| «Escribí un número.» | Poné el valor en cifras: «3», no «tres». |
+| «La pregunta se quitó, cambió de tipo o ya no está antes. Elegí otra.» | Elegí otra **Pregunta** en la condición, o subí la que usabas. |
+| «La opción ya no está en la pregunta. Elegí otro valor.» | Elegí otro **Valor**. |
+| «Elegí un mínimo entre 0 y el máximo, y un máximo entre 1 y 100.» | Corregí el **Mínimo** o el **Máximo** del bloque. |
+| «Agregá al menos una pregunta al bloque.» | Sumá una pregunta en **Preguntas de cada ítem**. |
+| «El mínimo de ítems del bloque supera el límite de WhatsApp.» | Bajá el **Mínimo** a 10 o menos, o publicalo **Solo en la app**. |
+
+## Para probar
+
+<Accordion title="Pasos para quien prueba el producto">
+
+Abrí un cálculo que divida, por ejemplo «Importe ÷ Unidades» en pesos. En **Probar cálculo** poné 20,15 y 2: el resultado es $ 10,08 y avisa el redondeo. Borrá las unidades: dice **Sin respuesta** y que falta un dato. Poné 0: avisa que el divisor es cero. Poné 100 y «tres»: debajo de la segunda caja dice «Escribí un número.», las dos cajas siguen a la misma altura y el resultado queda **Sin respuesta**. Salí sin guardar: no hay cambios pendientes.
+
+Con datos ficticios, dale a dos repuestos del catálogo un «Precio» de 10 y 20, y cargá el pedido en la app con dos ítems: cantidad 2 del primero y 3 del segundo. Cada **Importe** tiene que mostrar $ 20,00 y $ 60,00, y el **Total**, $ 80,00. Después dejá «Motivo» vacío: «Monto» no aparece y en la planilla figura **No se mostró**.
+
+</Accordion>
+
+## Seguí con
+
+<CardGroup cols={2}>
+  <Card title="Responder por WhatsApp" href="/manual/formularios/por-whatsapp">Cómo se completa el formulario desde el teléfono.</Card>
+  <Card title="Cargar una respuesta" href="/manual/formularios/cargar">Completarlo desde la app, con sus ítems.</Card>
+</CardGroup>
