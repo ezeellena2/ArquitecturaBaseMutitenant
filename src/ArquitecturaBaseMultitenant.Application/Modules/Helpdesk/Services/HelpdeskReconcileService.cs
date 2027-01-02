@@ -1,4 +1,5 @@
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
+using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// </summary>
 internal sealed class HelpdeskReconcileService(HelpdeskTicketIssuer tickets, IHelpdeskSyncRepository repository,
     IHelpdeskWebhookService webhook, HelpdeskAvailability availability, TimeProvider clock,
-    ILogger<HelpdeskReconcileService> logger) : IHelpdeskReconcileService
+    ILogger<HelpdeskReconcileService> logger, IHelpdeskIncidentAutomation? incidents = null) : IHelpdeskReconcileService
 {
     public Task<Result<int>> RunAsync(CancellationToken ct) =>
         OperationLog.RunAsync<int>(logger, clock, "ReconcileHelpdesk", async () =>
@@ -44,6 +45,11 @@ internal sealed class HelpdeskReconcileService(HelpdeskTicketIssuer tickets, IHe
                     last = item;
                 }
 
+                if (incidents is not null)
+                {
+                    var reported = await incidents.ReportAsync(page.Items, ct);
+                    if (reported.IsFailure) return reported.Error;
+                }
                 var links = await repository.ListLinksAsync([.. page.Items.Select(change => change.JiraId)], ct);
                 var linked = links.ToDictionary(link => link.JiraId, StringComparer.Ordinal);
                 foreach (var change in page.Items)

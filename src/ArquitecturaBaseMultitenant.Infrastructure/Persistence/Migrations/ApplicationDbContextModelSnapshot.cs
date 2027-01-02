@@ -5959,6 +5959,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<string>("JiraId")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("JiraUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("LastChangedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -6027,6 +6030,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OrganizationId", "Fingerprint"), false);
 
                     b.HasIndex("OrganizationId", "OccurredAtUtc", "Id");
+
+                    b.HasIndex(new[] { "OrganizationId", "Id" }, "IX_HelpdeskIncidents_Pending")
+                        .HasFilter("\"UnverifiedSinceUtc\" IS NOT NULL OR \"PendingMessageId\" IS NOT NULL OR \"JiraId\" IS NULL");
 
                     b.ToTable("HelpdeskIncidents", "platform");
                 });

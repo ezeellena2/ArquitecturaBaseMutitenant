@@ -24,6 +24,17 @@ internal sealed class HelpdeskIncidentDispatchRepository(ApplicationDbContext db
         return current?.Id == target.RequestId ? current : null;
     }
 
+    public async Task<HelpdeskIncident[]> LockLinkedAsync(string[] jiraIds, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        // El número de Jira es único: una página trae a lo sumo una falla por número.
+        var linked = db.Set<HelpdeskIncident>().Where(x => x.JiraId != null && jiraIds.Contains(x.JiraId));
+        var keys = await linked.Select(x => new HelpdeskFailureKey(x.OrganizationId, x.Fingerprint)).ToArrayAsync(ct);
+        if (keys.Length == 0) return [];
+        await db.AcquireAdvisoryLocksInOneCallAsync(keys.Select(HelpdeskIncidentLocks.For), ct);
+        return await linked.ToArrayAsync(ct);
+    }
+
     public async Task<bool> CanLinkAsync(Guid id, string jiraId, CancellationToken ct)
     {
         db.RequireTransaction();

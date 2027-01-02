@@ -54,6 +54,26 @@ public sealed class HelpdeskIncidentDispatchTests
     }
 
     [Fact]
+    public void A_reported_change_asks_for_one_reading_and_is_not_lost_while_another_is_in_progress()
+    {
+        var row = Create();
+        var now = Start.AddMinutes(5);
+        Assert.False(row.RequireReading(now, now));
+        Assert.True(row.Claim(now, TimeSpan.FromMinutes(1)));
+        Assert.True(row.Observe(row.AttemptId!.Value, "123", null, null, now));
+        Assert.Null(row.UnverifiedSinceUtc);
+        Assert.True(row.RequireReading(now, now));
+        Assert.NotNull(row.UnverifiedSinceUtc);
+        Assert.False(row.RequireReading(now, now));
+
+        Assert.True(row.Claim(now, TimeSpan.FromMinutes(1)));
+        Assert.False(row.RequireReading(now.AddSeconds(1), now));
+        Assert.True(row.Observe(row.AttemptId!.Value, "123", null, null, now));
+        Assert.Null(row.UnverifiedSinceUtc);
+        Assert.True(row.RequireReading(now.AddSeconds(1), now));
+    }
+
+    [Fact]
     public void Next_episode_supersedes_an_old_message_and_an_older_read_cannot_restore_it()
     {
         var row = Create();

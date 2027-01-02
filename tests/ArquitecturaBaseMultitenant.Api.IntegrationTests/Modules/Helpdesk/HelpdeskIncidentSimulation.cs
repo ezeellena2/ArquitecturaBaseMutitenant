@@ -16,11 +16,12 @@ internal sealed class HelpdeskIncidentSimulation : IHelpdeskPlatformIncidentClie
     private readonly TaskCompletionSource first = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Dictionary<string, Ticket> issues = [];
     private readonly Dictionary<string, HelpdeskTicketChange> requests = [];
-    private int creates, reopens, comments, lookups;
+    private int creates, reopens, comments, lookups, reads;
     public int Creates => Volatile.Read(ref creates);
     public int Reopens => Volatile.Read(ref reopens);
     public int Comments => Volatile.Read(ref comments);
     public int Lookups => Volatile.Read(ref lookups);
+    public int Reads => Volatile.Read(ref reads);
     public Task FirstCreation => first.Task;
     public bool Hidden { get; set; }
     public DateTime? ActionAtUtc { get; set; }
@@ -82,6 +83,7 @@ internal sealed class HelpdeskIncidentSimulation : IHelpdeskPlatformIncidentClie
     {
         lock (gate)
         {
+            reads++;
             var row = Current(reference, jiraId);
             return Task.FromResult(new HelpdeskTicketResult(HelpdeskTicketOutcome.Linked, jiraId, "SOP-" + jiraId,
                 row.UpdatedAtUtc, row.History.LastOrDefault()?.Status ?? HelpdeskRequestStatus.Received));

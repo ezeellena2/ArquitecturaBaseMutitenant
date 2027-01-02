@@ -25,6 +25,7 @@ public sealed class HelpdeskReconcileTests
     private readonly List<string> scheduled = [];
     private readonly List<bool> cleanup = [];
     private IHelpdeskClassificationSettlement? costs;
+    private IHelpdeskIncidentAutomation? incidents;
 
     [Fact]
     public async Task No_remote_calls_without_any_link_and_cleanup_always_runs()
@@ -111,6 +112,29 @@ public sealed class HelpdeskReconcileTests
         Assert.Equal([true], cleanup);
     }
 
+    [Theory]
+    [InlineData(JobRunReason.ScopesFailed, 2)]
+    [InlineData(JobRunReason.TimeBudgetExhausted, null)]
+    public async Task Failures_left_unread_are_reported_and_never_hold_the_cleanup(JobRunReason reason, int? failed)
+    {
+        var reported = new List<string>();
+        incidents = InterfaceStub.Of<IHelpdeskIncidentAutomation>(new()
+        {
+            [nameof(IHelpdeskIncidentAutomation.ReportAsync)] = args =>
+            {
+                reported.AddRange(((IReadOnlyList<HelpdeskTicketChange>)args[0]!).Select(change => change.JiraId));
+                return Task.FromResult(Result.Success(1));
+            },
+            [nameof(IHelpdeskIncidentAutomation.ReconcileAsync)] = _ =>
+                Task.FromResult(new ScheduledJobResult(JobRunOutcome.Partial, reason, failed, HasPendingWork: true)),
+        });
+        Page(null, new HelpdeskTicketChange(default, "9", Now));
+        var result = await RunAsync();
+        Assert.Equal(["9"], reported);
+        Assert.Equal((JobRunOutcome.Partial, reason, failed, true), (result.Outcome, result.Reason, result.FailedScopes, result.HasPendingWork));
+        Assert.Equal([true], cleanup);
+    }
+
     private void Page(string? next, params HelpdeskTicketChange[] changes) =>
         pages.Enqueue(new(HelpdeskTicketOutcome.Linked, changes, next));
 
@@ -152,7 +176,7 @@ public sealed class HelpdeskReconcileTests
         });
         var service = new HelpdeskReconcileService(new HelpdeskTicketIssuer(client), repository, webhook,
             new HelpdeskAvailability(installed, false), new FakeTimeProvider(new DateTimeOffset(Now)),
-            NullLogger<HelpdeskReconcileService>.Instance);
-        return new HelpdeskDailyJob(service, retention, classification: costs).RunAsync(Ct);
+            NullLogger<HelpdeskReconcileService>.Instance, incidents);
+        return new HelpdeskDailyJob(service, retention, incidents, costs).RunAsync(Ct);
     }
 }

@@ -157,8 +157,19 @@ public sealed class HelpdeskIncidentAutomationTests
         await services.GetRequiredService<ScheduledJobDispatcher>().RunAsync(HelpdeskDailyJob.Id, Ct);
 
         Assert.Equal(51, jira.Creates);
-        Assert.Equal(51, await db.Set<HelpdeskIncident>().AsNoTracking()
-            .Where(x => x.OrganizationId == null && x.JiraId != null).Select(x => x.JiraId).Distinct().CountAsync(Ct));
+        var linked = db.Set<HelpdeskIncident>().AsNoTracking().Where(x => x.OrganizationId == null && x.JiraId != null);
+        Assert.Equal(51, await linked.Select(x => x.JiraId).Distinct().CountAsync(Ct));
+
+        // El alta es un cambio más en Jira: se confirma una vez. Después solo se relee la que se movió.
+        await DailyAsync(host);
+        var settled = jira.Reads;
+        await DailyAsync(host);
+        Assert.Equal(settled, jira.Reads);
+        var moved = await linked.OrderBy(x => x.Id).LastAsync(Ct);
+        jira.Close(moved.Reference, now);
+        await DailyAsync(host);
+        Assert.Equal(settled + 1, jira.Reads);
+        Assert.Equal(moved.Id, (await linked.SingleAsync(x => x.Status == HelpdeskRequestStatus.Resolved, Ct)).Id);
     }
 
     private static WebApplicationFactory<Program> Start(ApiFactory database, HelpdeskIncidentSimulation jira) =>

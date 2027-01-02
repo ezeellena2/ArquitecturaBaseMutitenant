@@ -6,6 +6,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Se
 /// <summary>Una reserva por incidente. La lectura verificada y el inicio del comentario se confirman antes de salir.</summary>
 public interface IHelpdeskIncidentDispatchService
 {
+    Task<Result<int>> ReportAsync(IReadOnlyList<HelpdeskTicketChange> changes, CancellationToken ct);
     Task<Result<HelpdeskIncidentDispatch?>> ClaimAsync(Guid incidentId, CancellationToken ct);
     Task<Result<HelpdeskIncidentDispatch?>> ClaimPlatformAsync(Guid incidentId, CancellationToken ct);
     Task<Result<bool>> BeginCreateAsync(HelpdeskIncidentDispatch work, CancellationToken ct);

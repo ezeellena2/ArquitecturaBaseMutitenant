@@ -1,4 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Platform;
+using ArquitecturaBaseMultitenant.Domain.Results;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 
@@ -6,5 +8,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.In
 public interface IHelpdeskIncidentAutomation
 {
     Task<bool> AfterCommitAsync(HelpdeskFailureKey key, CancellationToken ct);
-    Task<bool> ReconcileAsync(CancellationToken ct);
+
+    /// <summary>Anota qué fallas cambiaron en Jira según una página de la búsqueda diaria.</summary>
+    Task<Result<int>> ReportAsync(IReadOnlyList<HelpdeskTicketChange> changes, CancellationToken ct);
+
+    /// <summary>Procesa solo lo pendiente, hasta agotar el tiempo. Lo que queda sigue anotado para la corrida siguiente.</summary>
+    Task<ScheduledJobResult> ReconcileAsync(CancellationToken ct);
 }

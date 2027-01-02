@@ -5,10 +5,10 @@ using System.Text.Json.Nodes;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Security;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
-using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
@@ -44,7 +44,7 @@ public sealed partial class PlatformJiraConsumerTests
         await using var scope = host.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var incidents = services.GetRequiredService<ApplicationDbContext>().Set<HelpdeskIncident>().AsNoTracking();
-        var runner = services.GetRequiredService<IHelpdeskIncidentAutomation>();
+        var daily = services.GetRequiredService<HelpdeskDailyJob>();
         var first = await incidents.SingleAsync(Ct);
         Assert.Equal(first.Reference, sop.Reference);
         Assert.Equal("12", first.JiraId);
@@ -52,12 +52,12 @@ public sealed partial class PlatformJiraConsumerTests
         {
             var at = now.AddHours(episode);
             sop.Close(at);
-            Assert.True(await runner.ReconcileAsync(Ct));
+            Assert.Equal(JobRunOutcome.Completed, (await daily.RunAsync(Ct)).Outcome);
             var closed = await incidents.SingleAsync(Ct);
             Assert.Equal(HelpdeskRequestStatus.Resolved, closed.Status);
             Assert.Equal(Domain.Common.StoredInstant.Truncate(at), closed.ClosedAtUtc);
             Assert.Equal(HelpdeskFailureAction.Reopen, await CaptureAsync(host, null, key, at.AddMinutes(1)));
-            Assert.True(await runner.ReconcileAsync(Ct));
+            Assert.Equal(JobRunOutcome.Completed, (await daily.RunAsync(Ct)).Outcome);
             Assert.Null((await incidents.SingleAsync(Ct)).PendingMessageId);
             Assert.Equal((1, episode, episode), (sop.Creates, sop.Reopens, sop.Comments));
         }
@@ -99,6 +99,8 @@ public sealed partial class PlatformJiraConsumerTests
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!;
             switch (uri.AbsolutePath)
             {
+                case "/rest/api/3/search/jql" when IsDailySearch(body):
+                    return Daily(this);
                 case "/rest/api/3/search/jql":
                     if (Reference is not null)
                         Assert.Contains(Reference, body["jql"]!.GetValue<string>(), StringComparison.Ordinal);
@@ -132,6 +134,19 @@ public sealed partial class PlatformJiraConsumerTests
             }
             throw new HttpRequestException("Se perdió la confirmación después de guardar.");
         }
+
+        internal static bool IsDailySearch(JsonNode body) =>
+            body["jql"]!.GetValue<string>().Contains("updated >=", StringComparison.Ordinal);
+
+        /// <summary>La búsqueda diaria ve juntas las fallas de Plataforma y las de cada organización.</summary>
+        internal static HttpResponseMessage Daily(params IncidentSop[] all) => Ok(new
+        {
+            issues = all.Where(row => row.Reference is not null).OrderBy(row => row.updated).ThenBy(row => row.Id, StringComparer.Ordinal)
+                .Select(row => row.Issue()).ToArray(),
+            isLast = true,
+        });
+
+        private string Id => id;
 
         private object Issue() => new
         {

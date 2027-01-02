@@ -21,6 +21,8 @@ internal sealed class HelpdeskIncidentConfiguration : IEntityTypeConfiguration<H
         builder.HasIndex(row => new { row.OrganizationId, row.OccurredAtUtc, row.Id });
         builder.HasIndex(row => new { row.OccurredAtUtc, row.Id });
         builder.HasIndex(row => new { row.LastChangedAtUtc, row.Id });
+        builder.HasIndex(row => new { row.OrganizationId, row.Id }, "IX_HelpdeskIncidents_Pending")
+            .HasFilter("\"UnverifiedSinceUtc\" IS NOT NULL OR \"PendingMessageId\" IS NOT NULL OR \"JiraId\" IS NULL");
         builder.HasIndex(row => row.Id).HasFilter("\"SummaryPending\"");
         builder.HasIndex(row => new { row.ClosedAtUtc, row.Id }).HasFilter("\"ClosedAtUtc\" IS NOT NULL");
     }

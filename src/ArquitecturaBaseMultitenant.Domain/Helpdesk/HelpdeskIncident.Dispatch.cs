@@ -16,6 +16,9 @@ public sealed partial class HelpdeskIncident
     public Guid? PendingMessageId { get; private set; }
     public DateTime? CommentStartedAtUtc { get; private set; }
 
+    /// <summary>Último cambio que informó la búsqueda diaria de Jira. No acredita que ya se haya leído.</summary>
+    public DateTime? JiraUpdatedAtUtc { get; private set; }
+
     public DateTime LastOccurrence() => LastRepeatedAtUtc ?? OccurredAtUtc;
 
     public bool Claim(DateTime nowUtc, TimeSpan duration)
@@ -25,6 +28,18 @@ public sealed partial class HelpdeskIncident
         AttemptId = Guid.CreateVersion7();
         UnverifiedSinceUtc ??= StoredInstant.Truncate(nowUtc);
         ClaimedUntilUtc = StoredInstant.Truncate(nowUtc.Add(duration));
+        return true;
+    }
+
+    /// <summary>Deja pendiente una sola relectura por cambio informado. Hasta hacerla, la falla cerrada no se borra.</summary>
+    public bool RequireReading(DateTime jiraUpdatedAtUtc, DateTime nowUtc)
+    {
+        // Una lectura en curso pudo empezar antes del cambio: lo vuelve a informar la búsqueda siguiente.
+        var reported = StoredInstant.Truncate(jiraUpdatedAtUtc);
+        if (JiraId is null || jiraUpdatedAtUtc.Kind != DateTimeKind.Utc || nowUtc.Kind != DateTimeKind.Utc
+            || ClaimedUntilUtc > nowUtc || JiraUpdatedAtUtc >= reported) return false;
+        JiraUpdatedAtUtc = reported;
+        UnverifiedSinceUtc ??= StoredInstant.Truncate(nowUtc);
         return true;
     }
 

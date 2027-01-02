@@ -7,5 +7,6 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Pe
 public interface IHelpdeskIncidentDispatchRepository
 {
     Task<HelpdeskIncident?> LockAsync(HelpdeskIncidentTarget target, CancellationToken ct);
+    Task<HelpdeskIncident[]> LockLinkedAsync(string[] jiraIds, CancellationToken ct);
     Task<bool> CanLinkAsync(Guid id, string jiraId, CancellationToken ct);
 }

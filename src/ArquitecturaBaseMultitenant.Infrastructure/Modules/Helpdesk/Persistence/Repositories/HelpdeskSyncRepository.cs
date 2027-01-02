@@ -16,8 +16,9 @@ internal sealed class HelpdeskSyncRepository(ApplicationDbContext db, ITenantCon
         db.Set<HelpdeskTicket>().AsNoTracking().Where(ticket => ticket.JiraId == jiraId)
             .Select(ticket => new HelpdeskTicketLink(ticket.OrganizationId, ticket.Id)).SingleOrDefaultAsync(ct);
 
-    public Task<bool> HasLinksAsync(CancellationToken ct) =>
-        db.Set<HelpdeskTicket>().AnyAsync(ticket => ticket.JiraId != null && ticket.Status != HelpdeskRequestStatus.Deleted, ct);
+    public async Task<bool> HasLinksAsync(CancellationToken ct) =>
+        await db.Set<HelpdeskTicket>().AnyAsync(ticket => ticket.JiraId != null && ticket.Status != HelpdeskRequestStatus.Deleted, ct)
+        || await db.Set<HelpdeskIncident>().AnyAsync(incident => incident.JiraId != null, ct);
 
     public async Task<IReadOnlyList<HelpdeskLinkedTicket>> ListLinksAsync(string[] jiraIds, CancellationToken ct) =>
         await db.Set<HelpdeskTicket>().AsNoTracking().Where(ticket => ticket.JiraId != null && jiraIds.Contains(ticket.JiraId)

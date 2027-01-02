@@ -15,6 +15,17 @@ internal sealed class HelpdeskIncidentDispatchService(IHelpdeskIncidentDispatchR
     TimeProvider clock, ILogger<HelpdeskIncidentDispatchService> logger)
     : IHelpdeskIncidentDispatchService
 {
+    /// <summary>De una página de la búsqueda diaria, deja pendientes solo las fallas que cambiaron desde la última vez.</summary>
+    public Task<Result<int>> ReportAsync(IReadOnlyList<HelpdeskTicketChange> changes, CancellationToken ct) =>
+        OperationLog.RunAsync<int>(logger, clock, "ReportIncidentChanges", () =>
+            unit.ExecuteInTransactionAsync<Result<int>>(async token =>
+            {
+                var updated = changes.ToDictionary(change => change.JiraId, change => change.UpdatedAtUtc, StringComparer.Ordinal);
+                var nowUtc = clock.GetUtcNow().UtcDateTime;
+                return (await incidents.LockLinkedAsync([.. updated.Keys], token))
+                    .Count(row => row.RequireReading(updated[row.JiraId!], nowUtc));
+            }, CommitPolicy.OnSuccess, ct));
+
     public Task<Result<HelpdeskIncidentDispatch?>> ClaimAsync(Guid incidentId, CancellationToken ct) =>
         OperationLog.RunAsync<HelpdeskIncidentDispatch?>(logger, clock, "ClaimIncidentDispatch", () =>
             unit.ExecuteInTransactionAsync<Result<HelpdeskIncidentDispatch?>>(async token =>

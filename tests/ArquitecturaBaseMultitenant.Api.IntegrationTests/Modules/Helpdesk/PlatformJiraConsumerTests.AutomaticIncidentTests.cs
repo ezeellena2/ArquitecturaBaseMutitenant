@@ -9,6 +9,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integr
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Resources;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
+using ArquitecturaBaseMultitenant.Domain.Platform;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
 using Microsoft.AspNetCore.TestHost;
@@ -97,7 +98,7 @@ public sealed partial class PlatformJiraConsumerTests
         CheckOrganization(first, "13", one);
         CheckOrganization(other, "14", two);
         one.Close(clock.GetUtcNow().UtcDateTime);
-        Assert.True(await scope.ServiceProvider.GetRequiredService<IHelpdeskIncidentAutomation>().ReconcileAsync(Ct));
+        Assert.Equal(JobRunOutcome.Completed, (await scope.ServiceProvider.GetRequiredService<HelpdeskDailyJob>().RunAsync(Ct)).Outcome);
         Log(first);
         Log(first);
         var after = await WaitForDispatchAsync(db, 6);
@@ -126,6 +127,8 @@ public sealed partial class PlatformJiraConsumerTests
             var path = request.RequestUri!.AbsolutePath;
             var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
             Assert.DoesNotContain(Hidden, body);
+            if (path == "/rest/api/3/search/jql" && IncidentSop.IsDailySearch(JsonNode.Parse(body)!))
+                return IncidentSop.Daily([.. issues.Values]);
             var id = path.StartsWith("/rest/api/3/issue/", StringComparison.Ordinal) ? path.Split('/')[5]
                 : body.Contains($"org-{first:N}", StringComparison.Ordinal) ? "13"
                 : body.Contains($"org-{other:N}", StringComparison.Ordinal) ? "14" : "12";
