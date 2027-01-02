@@ -12,4 +12,7 @@ public sealed record OrganizationAssistantSettingsResponse(AssistantMode Mode, G
     public bool UnsupportedProvider { get; init; }
 
     public bool EmployeeWhatsAppEnabled { get; init; }
+
+    /// <summary>Si corresponde mostrar la opción: esta versión ya la admite y la organización tiene WhatsApp prendido.</summary>
+    public bool EmployeeWhatsAppAvailable { get; init; }
 }

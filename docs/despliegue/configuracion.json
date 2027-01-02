@@ -376,6 +376,21 @@
       "tarea": null
     },
     {
+      "clave": "Assistant:Channel:PersonQuestionsEnabled",
+      "grupo": "Asistente",
+      "descripcion": "Habilita que un empleado le pregunte a su Asistente por el WhatsApp interno de su organización. Se prende un despliegue después, cuando todas las copias leen el motor 8 (ADR 0060). Apagado, la configuración no muestra la opción y nadie clasifica un mensaje como consulta. Además, cada organización lo prende y cada persona lo permite.",
+      "tipo": "bool",
+      "defecto": "false",
+      "dondeEstaElDefecto": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "secreto": false,
+      "obligatoriaEnProduccion": false,
+      "seValidaAlArrancar": true,
+      "lector": "src/ArquitecturaBaseMultitenant.Application/Modules/Assistant/Configuration/AssistantOptions.cs",
+      "enLocal": "no hace falta",
+      "estado": "existe",
+      "tarea": null
+    },
+    {
       "clave": "Assistant:Channel:ProviderModelId",
       "grupo": "Asistente",
       "descripcion": "Respaldo de compatibilidad antes del primer guardado de Funcionamiento en Plataforma. Después manda la política guardada en la base. Modelo del proveedor que usa el asistente en el canal de WhatsApp.",

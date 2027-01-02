@@ -375,6 +375,10 @@ public static class WhatsAppModule
         services.AddScoped<IWhatsAppInboundService, WhatsAppInboundService>();
         services.AddScoped<WhatsAppInboundGuard>();
         services.AddScoped<WhatsAppAssistantAccessGuard>();
+        services.AddScoped<WhatsAppAssistantConsentGuard>();
+        services.AddScoped<WhatsAppAssistantConsentWriter>();
+        services.AddScoped<IWhatsAppAssistantConsentService, WhatsAppAssistantConsentService>();
+        services.AddScoped<IWhatsAppAssistantConsentReadService, WhatsAppAssistantConsentReadService>();
         services.AddScoped<WhatsAppInboundRetryWriter>();
     }
 

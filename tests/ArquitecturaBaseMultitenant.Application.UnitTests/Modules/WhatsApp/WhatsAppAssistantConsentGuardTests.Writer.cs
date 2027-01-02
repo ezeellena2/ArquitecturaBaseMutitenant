@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Common.Validation;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Tenancy;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Integrations;
@@ -22,6 +23,7 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
     private WhatsAppAssistantConsentTarget? _target;
     private Action? _duringNotice;
     private int _notices;
+    private int _accepted;
     private int _cuts;
     private bool _eligible = true;
 
@@ -105,6 +107,7 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
         _duringNotice = () => _active = false;
         Assert.True((await service.SetPhoneAsync(target.PhoneId, true, "v1", Ct)).IsFailure);
         Assert.Empty(_grants);
+        Assert.Equal(0, _accepted);
         Assert.Equal(0, _work.Commits);
     }
 
@@ -237,6 +240,14 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
                 _duringNotice?.Invoke();
                 return Task.FromResult(_eligible && (string?)args[4] == "v1" ? Result.Success() : Result.Failure(AccessErrors.Wrong));
             },
+            ["AcceptNoticeAsync"] = args =>
+            {
+                Assert.True(_work.InTransaction);
+                Assert.Equal(_owner, args[0]);
+                Assert.Equal(_access, args[1]);
+                _accepted++;
+                return Task.CompletedTask;
+            },
         });
         var access = InterfaceStub.Of<IWhatsAppAssistantAccessRepository>(new()
         {
@@ -254,6 +265,6 @@ public sealed partial class WhatsAppAssistantConsentGuardTests
             ["GetAsync"] = _ => Task.FromResult(_target?.Link),
         });
         var writer = new WhatsAppAssistantConsentWriter(_guard, targets, access, links, policy, _tenant, _user, _clock);
-        return new(_work, writer, _clock, NullLogger<WhatsAppAssistantConsentService>.Instance);
+        return new(_work, writer, InterfaceStub.Of<IRequestValidator>([]), _clock, NullLogger<WhatsAppAssistantConsentService>.Instance);
     }
 }

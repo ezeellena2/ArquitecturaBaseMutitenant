@@ -22,8 +22,12 @@ public sealed partial class TenantScopeUsageTests
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppBroadcastTriggerService");
     }
 
-    static partial void ContributeClassifiedTenantScopeCallers(HashSet<string> declared) =>
+    static partial void ContributeClassifiedTenantScopeCallers(HashSet<string> declared)
+    {
         declared.Add("ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services.WhatsAppFormActionMirrorService");
+        // E2: el permiso del Asistente se decide también desde Personal. Lee en la organización del vínculo propio, en otro alcance.
+        declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Persistence.WhatsAppAssistantOrganizationScope");
+    }
 
     static partial void ContributeAccessInitializerCallers(HashSet<string> declared) =>
         declared.Add("ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp.Inbound.WhatsAppInboundDrain");

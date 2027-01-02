@@ -1,7 +1,10 @@
 # Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
+DELETE api/organization/whatsapp/members/{memberid}/assistant	todos	Exclusión: una credencial no decide sobre el acceso de una persona.
 DELETE api/organization/whatsapp/numbers/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 DELETE api/organization/whatsapp/teams/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 DELETE api/organization/whatsapp/templates/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+GET api/me/whatsapp/assistant	todos	Exclusión: muestra a cada persona sus propios teléfonos. El Asistente explica los pasos y manda a la app.
+GET api/organization/whatsapp/members/{memberid}/assistant	todos	Exclusión: el acceso de otra persona se revisa en su ficha, al lado del botón que lo corta.
 POST api/organization/whatsapp/broadcasts	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/broadcasts/{id}/cancel	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/broadcasts/{id}/reschedule	mcp	La nueva ventana requiere que el operador revise y confirme la audiencia pendiente y el plazo en Difusiones, como el resto de envíos de KAN-334.
@@ -30,6 +33,7 @@ POST api/organization/whatsapp/phone-imports	pendiente-mcp	KAN-334: nivelación 
 POST api/organization/whatsapp/phone-imports/preview	mcp	Exclusión: operación auxiliar de previsualización o validación de la pantalla.
 POST api/organization/whatsapp/teams	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 POST api/organization/whatsapp/templates	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
+PUT api/me/whatsapp/assistant	todos	Exclusión: cada persona lo permite o lo corta con su propia sesión en la app. El que tiene el teléfono en la mano no es siempre su dueño.
 PUT api/organization/whatsapp/contacts/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 PUT api/organization/whatsapp/numbers/{id}	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.
 PUT api/organization/whatsapp/numbers/{id}/bot	pendiente-mcp	KAN-334: nivelación de acciones de WhatsApp y de sus efectos en Meta.

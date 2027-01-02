@@ -182,6 +182,7 @@ public static class AssistantModule
         services.AddScoped<AssistantOperationsWriter>();
         services.AddScoped<AssistantRuntimePolicy>();
         services.AddScoped<IEmployeeAssistantAccess, EmployeeAssistantAccessPolicy>();
+        services.AddScoped<IEmployeeAssistantConsent, EmployeeAssistantConsentPolicy>();
         services.AddScoped<AssistantSettingsBuilder>();
         services.AddScoped<AssistantSettingsSelectionPolicy>();
         services.AddScoped<AssistantSettingsWriter>();

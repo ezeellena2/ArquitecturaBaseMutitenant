@@ -6,6 +6,7 @@ using ArquitecturaBaseMultitenant.Domain.Authentication;
 using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
@@ -28,6 +29,7 @@ internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGua
             return await AllowAsync(target, noticeVersion, session, ct);
 
         target.Link?.RevokeAssistant();
+        foreach (var other in target.OtherLinks) other.RevokeAssistant();
         if (target.Grant is { } grant) targets.Remove(grant);
         return Result.Success();
     }
@@ -83,12 +85,16 @@ internal sealed class WhatsAppAssistantConsentWriter(WhatsAppAssistantConsentGua
         if (!owns || session != Session || phone.VerifiedAtUtc != verified || !Matches(target))
             return Result.Failure(AccessErrors.Wrong);
 
+        await policy.AcceptNoticeAsync(target.UserId, session.Kind == TenantKind.Personal ? Access.Consumer : Access.Business, noticeVersion, ct);
         var now = clock.GetUtcNow().UtcDateTime;
         if (target.Link is { } link)
         {
             if (link.State != WhatsAppConversationLinkState.Linked) return Result.Failure(AccessErrors.Wrong);
-            if (link.AssistantAllowedAtUtc < verified) link.RevokeAssistant();
-            link.AllowAssistant(now);
+            foreach (var chat in target.OtherLinks.Where(other => other.State == WhatsAppConversationLinkState.Linked).Append(link))
+            {
+                if (chat.AssistantAllowedAtUtc < verified) chat.RevokeAssistant();
+                chat.AllowAssistant(now);
+            }
             return Result.Success();
         }
 

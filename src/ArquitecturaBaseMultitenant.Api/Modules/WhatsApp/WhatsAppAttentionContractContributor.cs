@@ -35,6 +35,7 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
         ("WhatsAppTeamDetailResponse", "members", WhatsAppFeature.MaxTeamMembers), ("WhatsAppTeamResponse", "memberPreview", WhatsAppFeature.MaxMemberPreview),
         ("WhatsAppTemplateResponse", "languages", WhatsAppFeature.MaxTemplateLanguages),
         ("WhatsAppNumberSelectionResponse", "candidates", 100),
+        ("WhatsAppAssistantConsentResponse", "phones", WhatsAppFeature.MaxAccountPhones), ("WhatsAppMemberAssistantResponse", "phones", WhatsAppFeature.MaxAccountPhones),
         ("WhatsAppChatMessageFormResponse", "values", WhatsAppFeature.MaxFlowQuestions),
         ("WhatsAppChatMessageFormResponse", "files", StructuredRecordFileResponse.MaxFilesPerResponse),
         ("WhatsAppFormDocumentPrefillResponse", "fieldLabels", WhatsAppFeature.MaxFlowQuestions),
@@ -91,12 +92,12 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
                     Append(operation, "Envía un código al teléfono verificado de la cuenta y cuenta en su tope diario.");
                 if (path == "/api/me/whatsapp/chats/{linkId}/link")
                     Append(operation, "Verifica el código y vincula el chat. El linkId de una fila vinculada se puede usar en DELETE /api/me/whatsapp/conversations/{id}/link.");
+                DescribeAssistantConsent(path, operation);
                 DescribePersonalChatContractExamples(path, operation);
                 if (method == HttpMethod.Get && path.EndsWith("/forms", StringComparison.Ordinal))
                     Append(operation, " En E19, optionCounts y offerProblems incluyen las preguntas de catálogo del bloque con sus filtros por destinatario.");
                 operation.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-                operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(path.StartsWith("/api/me/", StringComparison.Ordinal) ? "consumer"
-                    : path.StartsWith("/api/organization/", StringComparison.Ordinal) ? "business" : "platform")!);
+                operation.Extensions["x-access"] = new JsonNodeExtension(JsonValue.Create(AccessOf(path))!);
                 operation.Extensions["x-permissions"] = new JsonNodeExtension(new JsonArray(Permission(path, method) is { } permission ? [JsonValue.Create(permission)] : []));
                 operation.Extensions["x-module-gate"] = new JsonNodeExtension(JsonValue.Create(path.StartsWith("/api/platform/", StringComparison.Ordinal)
                     ? "installed-management" : "feature:" + WhatsAppFeature.Key)!);
@@ -123,6 +124,15 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
         media.Examples.TryAdd("e21.contract", new OpenApiExample { Value = JsonNode.Parse(sample) });
     }
 
+    private static string AccessOf(string path) => path switch
+    {
+        // «Mi cuenta» en Empresa decide para la organización de la sesión.
+        OwnAssistantPath => "business",
+        _ when path.StartsWith("/api/me/", StringComparison.Ordinal) => "consumer",
+        _ when path.StartsWith("/api/platform/", StringComparison.Ordinal) => "platform",
+        _ => "business",
+    };
+
     private static bool IsOwnPath(string path) => path.StartsWith("/api/organization/whatsapp/", StringComparison.Ordinal)
         || path.StartsWith("/api/platform/whatsapp/", StringComparison.Ordinal) || path.StartsWith("/api/me/whatsapp/", StringComparison.Ordinal);
 
@@ -133,6 +143,7 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
     private static string? Permission(string path, HttpMethod method) => path switch
     {
         _ when path.StartsWith("/api/me/", StringComparison.Ordinal) => null,
+        MemberAssistantPath => Permissions.Users.Manage,
         // La configuración de WhatsApp (B18): la de Plataforma con su permiso de configuración; la de la organización, con los suyos.
         "/api/platform/whatsapp/settings" => PlatformPermissions.Settings.Manage,
         "/api/organization/whatsapp/settings" => method == HttpMethod.Get ? Permissions.Settings.Read : Permissions.Settings.Manage,
@@ -184,6 +195,7 @@ internal sealed partial class WhatsAppAttentionContractContributor(IEnumerable<I
             }
         }
         AddBroadcastAndImportErrors(path, method, errors, Add);
+        AddAssistantConsentErrors(path, method, errors, Add);
         return errors;
     }
 

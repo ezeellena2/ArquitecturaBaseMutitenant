@@ -217,6 +217,10 @@ public static class WhatsAppInfrastructureModule
         services.AddScoped<IWhatsAppChannelReader, WhatsAppChannelReader>();
         services.AddScoped<IWhatsAppServiceNoticeReader, WhatsAppServiceNoticeReader>();
         services.AddScoped<IChannelSender, WhatsAppServiceNoticeReplySender>();
+        services.AddScoped<WhatsAppAssistantOrganizationScope>();
+        services.AddScoped<IWhatsAppAssistantConsentRepository, WhatsAppAssistantConsentRepository>();
+        services.AddScoped<IWhatsAppAssistantConsentReader, WhatsAppAssistantConsentReader>();
+        services.AddScoped<IWhatsAppAssistantConsentPolicy, WhatsAppAssistantConsentPolicy>();
         services.AddScoped<WhatsAppAssistantChatReader>();
         services.AddScoped<IWhatsAppAssistantAccessReader, WhatsAppAssistantAccessReader>();
         services.AddScoped<IWhatsAppAccountReader, WhatsAppFlowAccountReader>();

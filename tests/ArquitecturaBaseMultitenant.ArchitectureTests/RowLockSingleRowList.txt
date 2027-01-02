@@ -43,3 +43,4 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/Platform
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/RoleRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ScheduledJobRunRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/UnitOfWork.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppAssistantConsentRepository.cs | 1
