@@ -52,6 +52,46 @@ El operador ve «Difusiones · Demorada» en la vista general, elige una organiz
 
 **Pantallas:** `ARQ-Colas`, `ARQ-Operacion` y `ARQ-Salidas`, con sus pares de teléfono.
 
+### K3 · Ejemplos de lectura para TR-09
+
+Contrato previsto, separado de las lecturas agregadas de K1. Las tres rutas exigen `platform.jobs.inspect`, que incluye consulta. Elegir la organización usa el permiso de consulta de organizaciones. El selector conserva el orden actual. Priorizar organizaciones con problemas sigue pendiente de decisión.
+
+Abrir con `POST scopes`, `Idempotency-Key` (UUID por apertura) y este cuerpo de prueba
+
+```json
+{ "kind": "business", "tenantId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "reason": "incident" }
+```
+
+Para Plataforma usar `{"kind":"platform","reason":"control"}` sin organización. Los motivos admitidos son `incident`, `organizationRequest` y `control`. Un cuerpo incompatible da 400 `Validation.Failed`. Un espacio personal o una organización inexistente da 404 antes del evento. Un operador sin permiso recibe 403. No se acepta una organización desde la URL del listado ni del detalle.
+
+Respuesta 200 tras confirmar el evento
+
+```json
+{ "scope": "ejemplo-norte", "expiresAtUtc": "2026-12-27T12:15:00Z" }
+```
+
+Las referencias de ejemplo son ficticias. En B13 asociar la intención al evento con idempotencia durable. Una repetición autorizada recupera la misma apertura con el vencimiento original, sin duplicar el evento. No guardar la respuesta con la referencia firmada en la tabla de idempotencia. Si falla el registro, no entregar la referencia. Vencida la consulta, pedir una nueva apertura. En el navegador mantener la referencia solo en memoria y descartarla junto con los resultados al salir, perder permisos o cambiar de organización. Respuestas privadas con `Cache-Control: no-store`.
+
+`GET cases?functionKey=whatsapp.broadcasts&state=late` con `X-Case-Scope`. Filtros opcionales. Para continuar agregar `cursor` sin cambiar los filtros. Orden por fecha descendente con desempate estable.
+
+```json
+{ "items": [{ "caseRef": "ejemplo-d42", "functionKey": "whatsapp.broadcasts", "state": "late", "label": "D42", "sinceUtc": "2026-12-27T06:15:00Z" }], "hasMore": false, "nextCursor": null }
+```
+
+`GET cases/ejemplo-d42` con el mismo encabezado. El cursor del detalle pagina solo las partes de ese caso. La historia va de lo más antiguo a lo más reciente.
+
+```json
+{ "caseRef": "ejemplo-d42", "functionKey": "whatsapp.broadcasts", "state": "late", "label": "D42", "sinceUtc": "2026-12-27T06:15:00Z",
+  "history": [{ "atUtc": "2026-12-27T06:15:00Z", "text": "Se programó la difusión." }],
+  "summary": { "recipients": 2, "accepted": 1, "delivered": 0, "pending": 1 },
+  "nextStep": "Revisá los envíos pendientes en Difusiones.",
+  "parts": { "items": [{ "label": "Envío 01", "status": "accepted" }, { "label": "Envío 02", "status": "pending" }], "hasMore": false, "nextCursor": null } }
+```
+
+El estado del envío puede ser `accepted`, `unconfirmed` o `pending`. El total de entregados es independiente de la aceptación. Para `files`, el resumen tiene `deleted`, `pending` y `lastAttemptAtUtc`. Para `assistant.budget`, `thresholdPercent`, `month` y `hasRecipient`. Cuando no hay desglose, `parts` devuelve una página vacía. No inferir entregas ni destinatarios a partir de reintentos.
+
+En TR-09 probar la referencia de otra apertura o de otro operador, el cambio de filtros con cursor y el intercambio de cursores entre lista y detalle. Referencia ausente, inválida o vencida, caso ajeno, oculto o dado de baja y cursor ajeno devuelven el mismo 404 `Platform.StuckWork.CaseNotFound`, sin totales. Permiso revocado da 403 aun con una referencia válida. Una ventana de 30 días limita lista y detalle por igual. El doble de pruebas representa la vigencia y el aislamiento en memoria. La firma, la confirmación del evento y los filtros de base se verifican con B13 y B14.
+
 ## Intervenir (entrega 4)
 
 Solo con evidencia y con vista previa. La IA no interviene: explica y da el enlace.
