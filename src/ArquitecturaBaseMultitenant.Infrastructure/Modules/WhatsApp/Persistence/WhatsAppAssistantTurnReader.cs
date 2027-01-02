@@ -39,11 +39,24 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
         return draft is not null && WhatsAppAssistantActionDetails.Read(draft.Details)?.Text is { } text ? new(draft.TurnId, text) : null;
     }
 
-    public async Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, CancellationToken ct)
+    public Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, CancellationToken ct) =>
+        ListHistoryAsync(chatId, triggerMessageId, sinceUtc, null, ct);
+
+    public async Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryUntilAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        var untilUtc = await db.Set<WhatsAppChatMessage>().AsNoTracking()
+            .Where(message => message.TenantId == tenantId && message.ChatId == chatId && message.Id == triggerMessageId)
+            .Select(message => (DateTime?)message.CreatedAtUtc).SingleOrDefaultAsync(ct);
+        return untilUtc is null ? [] : await ListHistoryAsync(chatId, triggerMessageId, sinceUtc, untilUtc, ct);
+    }
+
+    private async Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, DateTime? untilUtc,
+        CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         return await db.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId && message.ChatId == chatId &&
-                message.CreatedAtUtc > sinceUtc &&
+                message.CreatedAtUtc > sinceUtc && (untilUtc == null || message.CreatedAtUtc <= untilUtc) &&
                 (message.Kind == WhatsAppChatMessageKind.Text && message.Text != null || message.Transcript != null) &&
                 (message.Direction == WhatsAppMessageDirection.Inbound || message.SentFromPhone ||
                     db.OutboxMessages.Any(item => item.Id == message.OutboxMessageId && item.TenantId == tenantId && item.Status == OutboxStatus.Sent)))

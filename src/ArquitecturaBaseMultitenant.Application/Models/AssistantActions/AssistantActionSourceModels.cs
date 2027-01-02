@@ -63,6 +63,9 @@ public sealed record AssistantActionValueView(string Field, JsonElement Value, s
 /// <summary>Una propuesta guardada, vuelta a resolver con los permisos de ahora: el destino de ahora y lo que se muestra.</summary>
 public sealed record AssistantActionReview(AssistantActionTargetView? Target, IReadOnlyList<AssistantActionValueView> Values)
 {
+    /// <summary>Lo que se pidió no se puede repetir en un canal que lee otra persona. Solo la fuente lo sabe.</summary>
+    public bool IsPrivate { get; init; }
+
     /// <summary>Antes de marcar Aplicada, el área debe comprobar el guardado bajo bloqueo.</summary>
     internal bool RequiresWriteGuard { get; init; }
 

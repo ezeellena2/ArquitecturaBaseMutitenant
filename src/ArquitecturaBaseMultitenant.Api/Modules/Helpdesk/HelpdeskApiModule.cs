@@ -1,6 +1,7 @@
 using ArquitecturaBaseMultitenant.Api.Features;
 using ArquitecturaBaseMultitenant.Api.Mcp;
 using ArquitecturaBaseMultitenant.Api.OpenApi;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 
@@ -18,6 +19,7 @@ public static class HelpdeskApiModule
         services.AddScoped<IHelpdeskVideoSessionReader, HelpdeskVideoSessionReader>();
         services.AddSingleton<IHttpContractContributor, HelpdeskContractContributor>();
         services.AddScoped<IMcpActionWriter, HelpdeskMcpWriter>();
+        services.AddScoped<IAssistantActionWriter, HelpdeskActionWriter>();
         services.AddSingleton<IInstalledModuleRouteAvailability, ManagementAvailability>();
         services.AddSingleton<IInstalledModuleRouteAvailability, WebhookAvailability>();
         return services;

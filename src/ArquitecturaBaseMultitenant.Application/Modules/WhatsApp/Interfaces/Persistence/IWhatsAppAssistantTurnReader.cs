@@ -8,6 +8,9 @@ public interface IWhatsAppAssistantTurnReader
 {
     Task<string?> FindLatestInboundWamidAsync(Guid chatId, Guid messageId, CancellationToken ct);
     Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, CancellationToken ct);
+    /// <summary>Lo mismo hasta ese mensaje, sin lo que llegó después. Sin ese mensaje en el chat no devuelve nada.</summary>
+    Task<IReadOnlyList<ConversationTurnMessage>> ListHistoryUntilAsync(Guid chatId, Guid triggerMessageId, DateTime sinceUtc, CancellationToken ct) =>
+        ListHistoryAsync(chatId, triggerMessageId, sinceUtc, ct);
     /// <summary>Todo lo recibido desde esa hora, de cualquier tipo, del más viejo al más nuevo y con tope.</summary>
     Task<IReadOnlyList<WhatsAppInboundRow>> ListInboundAsync(Guid chatId, DateTime sinceUtc, int take, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<WhatsAppInboundRow>>([]);

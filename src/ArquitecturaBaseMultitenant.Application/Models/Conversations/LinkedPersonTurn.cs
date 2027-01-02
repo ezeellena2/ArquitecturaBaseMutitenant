@@ -22,6 +22,9 @@ public sealed record LinkedPersonAnswer(LinkedPersonAnswerState State, string? T
     /// <summary>Lo que se puede elegir para seguir, con los nombres que esa persona puede ver ahora.</summary>
     public IReadOnlyList<LinkedPersonChoice> Choices { get; init; } = [];
 
+    /// <summary>Lo que preparó para confirmar, si el pedido era un cambio.</summary>
+    public LinkedPersonProposal? Proposal { get; init; }
+
     /// <summary>El mensaje del Asistente que ofreció las opciones.</summary>
     public Guid MessageId { get; init; }
 

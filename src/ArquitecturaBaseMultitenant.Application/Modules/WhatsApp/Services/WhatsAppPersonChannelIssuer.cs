@@ -14,7 +14,11 @@ internal sealed class WhatsAppPersonChannelIssuer(WhatsAppAssistantAccessGuard a
         tenant.TenantId is { } organization && await access.CheckAsync(origin.ChatId, userId,
             new(organization, origin.ChatId, userId, origin.PeriodId, origin.PhoneId, origin.AllowedAtUtc), ct) is not null;
 
-    public Task AnswerReadyAsync(LinkedPersonTurn turn, CancellationToken ct) => queue.SendAsync(new DeliverWhatsAppPersonAnswer(turn.TenantId,
+    public Task AnswerReadyAsync(LinkedPersonTurn turn, CancellationToken ct) => queue.SendAsync(Deliver(turn), ct);
+
+    public Task QuestionRemovedAsync(LinkedPersonTurn turn, CancellationToken ct) => queue.SendAsync(Deliver(turn) with { Removed = true }, ct);
+
+    private static DeliverWhatsAppPersonAnswer Deliver(LinkedPersonTurn turn) => new(turn.TenantId,
         turn.AccountId, turn.Origin.ChatId, turn.Origin.MessageId, turn.Origin.PeriodId, turn.Origin.PhoneId, turn.Origin.AllowedAtUtc,
-        turn.ConversationId, turn.TurnId), ct);
+        turn.ConversationId, turn.TurnId);
 }

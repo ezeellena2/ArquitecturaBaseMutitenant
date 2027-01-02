@@ -37,6 +37,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/2026122912
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/PersonalDataExports.Routes.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216012125_DispatchTurnReservations.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20270102060202_WhatsAppPersonQuestionRoutes.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20270102140000_WhatsAppActionButtonRoute.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountDeletionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountRecoveryRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ConsumerDataRetentionRepository.cs | 1
