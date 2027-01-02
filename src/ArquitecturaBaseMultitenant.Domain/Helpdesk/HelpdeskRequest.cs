@@ -237,6 +237,15 @@ public sealed class HelpdeskRequest : Entity, ITenantOwned, IVersioned, IGrowsWi
         return RequestRefresh(nowUtc);
     }
 
+    /// <summary>La cuenta se dio de baja mientras Jira creaba el ticket. La baja frenó la entrega, pero el ticket existe.</summary>
+    public bool KeepCreatedTicket(string jiraId, string jiraKey, DateTime nowUtc)
+    {
+        if (JiraId is not null || AuthorId is not null || CredentialId is not null
+            || DeliveryState != HelpdeskDeliveryState.Stopped) return false;
+        DeliveryState = HelpdeskDeliveryState.Uncertain;
+        return LinkTicket(jiraId, jiraKey, nowUtc);
+    }
+
     public bool RequestRefresh(DateTime nowUtc)
     {
         if (JiraId is null || RefreshPendingSinceUtc is not null || Status == HelpdeskRequestStatus.Deleted

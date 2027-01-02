@@ -135,12 +135,12 @@ Photos · {4}</value></data>
   <data name="Action.helpdesk.create@1.Field.description" xml:space="preserve"><value>Request details</value></data>
   <data name="Helpdesk.Integration.Receipt" xml:space="preserve"><value>Support received the request. The link requires sign-in. Anyone with permission to view all organization requests can track it in Support.</value></data>
   <data name="WorkFunction.helpdesk.requests.Name" xml:space="preserve"><value>Support requests</value></data>
-  <data name="WorkFunction.helpdesk.requests.Includes" xml:space="preserve"><value>Platform inbox updates</value></data>
-  <data name="WorkFunction.helpdesk.requests.Meanwhile" xml:space="preserve"><value>New requests may take longer to appear in the Platform inbox.</value></data>
-  <data name="WorkFunction.helpdesk.requests.NextStep" xml:space="preserve"><value>Check whether the request is already in the inbox before repeating the sync.</value></data>
-  <data name="WorkFunction.helpdesk.requests.Unit" xml:space="preserve"><value>turns</value></data>
-  <data name="WorkFunction.helpdesk.requests.UnitOne" xml:space="preserve"><value>turn</value></data>
-  <data name="WorkFunction.helpdesk.requests.Measurement" xml:space="preserve"><value>We count queued turns. Each turn can cover several requests.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Includes" xml:space="preserve"><value>Platform inbox and Jira deliveries</value></data>
+  <data name="WorkFunction.helpdesk.requests.Meanwhile" xml:space="preserve"><value>New requests may take longer to appear in the Platform inbox. Stopped ones are not updated from Jira until someone reviews them.</value></data>
+  <data name="WorkFunction.helpdesk.requests.NextStep" xml:space="preserve"><value>Open the Support inbox and review the stopped requests. If a request is missing, make sure it is not there before repeating the sync.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Unit" xml:space="preserve"><value>stopped requests</value></data>
+  <data name="WorkFunction.helpdesk.requests.UnitOne" xml:space="preserve"><value>stopped request</value></data>
+  <data name="WorkFunction.helpdesk.requests.Measurement" xml:space="preserve"><value>We count requests whose Jira delivery is stopped. If there are none, we count queued turns, each of which can cover several requests.</value></data>
   <data name="Job.helpdesk.daily.Name" xml:space="preserve"><value>Support review and cleanup</value></data>
   <data name="Job.helpdesk.daily.Purpose" xml:space="preserve"><value>Checks for status changes, queues updates for changed requests and removes expired requests.</value></data>
   <data name="Job.helpdesk.daily.Meanwhile" xml:space="preserve"><value>Recent changes may take longer to appear and requests may be kept longer.</value></data>

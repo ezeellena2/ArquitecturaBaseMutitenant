@@ -8,6 +8,7 @@ using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Authorization;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
@@ -102,6 +103,7 @@ public sealed class HelpdeskRequestDeletionTests(ApiFactory factory)
         }
         var removed = expected == HttpStatusCode.NoContent;
         await AssertStorageAsync(host.Services, tenant, id, fileId, scenario, present: !removed);
+        await AssertAuditAsync(host.Services, tenant, id, removed && scenario == Scenario.Delegate ? account.UserId : null);
         if (removed)
             await HelpdeskFileDeletion.DeliverAsync(host, tenant, fileId, Ct);
         else
@@ -110,6 +112,22 @@ public sealed class HelpdeskRequestDeletionTests(ApiFactory factory)
         Assert.Equal(removed || expected == HttpStatusCode.NotFound ? HttpStatusCode.NotFound : HttpStatusCode.OK, after.StatusCode);
         Assert.Empty(jira.Calls);
         Assert.Equal(0, jira.Posts);
+    }
+
+    /// <summary>Borrar lo de otra persona deja quién, cuándo y cuál. Nunca qué decía ni que era privado.</summary>
+    private static async Task AssertAuditAsync(IServiceProvider provider, Guid tenant, Guid id, Guid? actor)
+    {
+        await using var scope = OpenScope(provider, tenant);
+        var entries = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Set<AuditEntry>().AsNoTracking()
+            .Where(entry => entry.TenantId == tenant && entry.EntityType == nameof(HelpdeskRequest)).ToListAsync(Ct);
+        if (actor is null)
+        {
+            Assert.Empty(entries);
+            return;
+        }
+        var entry = Assert.Single(entries);
+        Assert.Equal((AuditAction.Deleted, AuditActorKind.User, actor, id), (entry.Action, entry.ActorKind, entry.ActorId, entry.EntityId));
+        Assert.Equal("{}", entry.Changes);
     }
 
     private static HttpClient Client(WebApplicationFactory<Program> host) =>

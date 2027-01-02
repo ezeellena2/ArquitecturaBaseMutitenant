@@ -1,4 +1,5 @@
 using System.Reflection;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk.Persistence;
@@ -50,6 +51,7 @@ public static class HelpdeskModule
         services.AddScoped<IHelpdeskSimilarReader, HelpdeskSimilarReader>();
         services.AddScoped<IHelpdeskRequestRepository, HelpdeskRequestRepository>();
         services.AddScoped<IPlatformHelpdeskReader, PlatformHelpdeskReader>();
+        services.AddScoped<IWorkBacklogReader, HelpdeskDeliveryBacklogReader>();
         services.AddScoped<IHelpdeskInboxRepository, HelpdeskInboxRepository>();
         services.AddScoped<IHelpdeskAccountDeletionCleanupRepository, HelpdeskAccountDeletionCleanupRepository>();
         services.AddScoped<IHelpdeskRetentionRepository, HelpdeskRetentionRepository>();

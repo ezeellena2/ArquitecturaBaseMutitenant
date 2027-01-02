@@ -2,8 +2,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
+using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
@@ -84,6 +87,40 @@ public sealed class HelpdeskDeliveryTests(ApiFactory factory)
             return Assert.IsType<HelpdeskRequest>(await services.GetRequiredService<IHelpdeskInboxRepository>()
                 .ReadRequestAsync(id, Ct));
         }
+    }
+
+    [Fact]
+    public async Task A_ticket_created_while_the_author_deletes_the_account_keeps_its_number()
+    {
+        using var installed = HelpdeskTestHost.Installed(factory);
+        using var host = new LocalClient().Attach(installed);
+        using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        var owner = await AccountJourney.RegisterAsync(host, client, Ct);
+        var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, owner, "Baja en curso");
+        using var started = await HelpdeskRequestPersistenceTests.SubmitAsync(client, Guid.NewGuid().ToString("N"), "Problema al guardar");
+        var id = (await started.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        await using var scope = HelpdeskPermissionChange.Open(host.Services, tenant);
+        var services = scope.ServiceProvider;
+        var delivery = services.GetRequiredService<IHelpdeskDeliveryService>();
+        var work = (await delivery.PrepareAsync(id, Ct)).Value!;
+        Assert.NotNull(work.Draft);
+
+        var deletion = new AccountDeletionContext(owner.UserId, TimeProvider.System.GetUtcNow().UtcDateTime, tenant, TenantKind.Business);
+        var participant = Assert.Single(services.GetServices<IAccountDeletionParticipant>(),
+            item => item.GetType().Name == "HelpdeskAccountDeletionParticipant");
+        Assert.True((await services.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(async token =>
+        {
+            await participant.ExecuteAsync(deletion, token);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, Ct)).IsSuccess);
+
+        // Jira contestó recién ahora. Un acuse repetido o de otro ticket no reemplaza al primero.
+        foreach (var number in new[] { "64001", "64002" })
+            Assert.True((await delivery.RecordAsync(work, new(HelpdeskTicketOutcome.Linked, number, "SOP-" + number), Ct)).IsSuccess);
+        var row = (await services.GetRequiredService<IHelpdeskInboxRepository>().ReadRequestAsync(id, Ct))!;
+        Assert.Equal(("64001", "SOP-64001", HelpdeskDeliveryState.Delivered), (row.JiraId, row.JiraKey, row.DeliveryState));
+        Assert.Null(row.AuthorId);
+        Assert.NotNull(row.RefreshPendingSinceUtc);
     }
 
     private sealed class PlatformBudget(bool? day, bool? month)

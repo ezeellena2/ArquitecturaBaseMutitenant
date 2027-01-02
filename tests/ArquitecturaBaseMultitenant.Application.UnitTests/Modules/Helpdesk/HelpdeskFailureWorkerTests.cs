@@ -5,7 +5,9 @@ using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Helpdesk;
@@ -56,11 +58,33 @@ public sealed class HelpdeskFailureWorkerTests
         Assert.True(consumer.Canceled);
     }
 
-    private static HelpdeskFailureWorker Worker(ServiceProvider services, HelpdeskFailureQueue queue, bool listening)
+    [Fact]
+    public async Task Discarded_failures_leave_one_warning_with_their_count()
+    {
+        var collector = new FakeLogCollector();
+        using var logs = LoggerFactory.Create(builder => builder.AddProvider(new FakeLoggerProvider(collector)));
+        var consumer = new PausedConsumer();
+        consumer.Release.TrySetResult();
+        await using var services = new ServiceCollection().AddSingleton<IHelpdeskFailureService>(consumer).BuildServiceProvider();
+        var queue = new HelpdeskFailureQueue();
+        for (var i = 0; i < HelpdeskFailureQueue.Capacity + 3; i++)
+            queue.Write(new(new(null, "fixture"), DateTime.UnixEpoch, "source", 12, null, null));
+        using var worker = Worker(services, queue, true, logs);
+        await worker.StartAsync(Ct);
+        while (collector.Count == 0) await Task.Delay(10, Ct);
+        await worker.StopAsync(Ct);
+
+        var record = Assert.Single(collector.GetSnapshot());
+        Assert.Equal(LogLevel.Warning, record.Level);
+        Assert.Contains("3", record.Message, StringComparison.Ordinal);
+    }
+
+    private static HelpdeskFailureWorker Worker(ServiceProvider services, HelpdeskFailureQueue queue, bool listening,
+        ILoggerFactory? logs = null)
     {
         var runner = new TenantJobRunner(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<TenantJobRunner>.Instance);
         return new(new HelpdeskAvailability(true, false), new HelpdeskFailurePump(queue, runner), queue,
-            NullLoggerFactory.Instance, new FakeTimeProvider(), listening ? new HelpdeskFailureSources([], () => null, []) : null);
+            logs ?? NullLoggerFactory.Instance, new FakeTimeProvider(), listening ? new HelpdeskFailureSources([], () => null, []) : null);
     }
 
     private sealed class PausedConsumer : IHelpdeskFailureService

@@ -4,6 +4,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Services.Files;
+using ArquitecturaBaseMultitenant.Domain.Auditing;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -13,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Services;
 /// <summary>Comparte el bloqueo de la bandeja con la proyección y la limpieza. La visibilidad se decide antes de mirar la versión.</summary>
 internal sealed class HelpdeskDeletionService(HelpdeskAccessGuard access, IHelpdeskRetentionRepository requests,
     IHelpdeskRequestReader reader, StoredFileWriter files, HelpdeskLiveNoticeIssuer notices,
-    IUnitOfWork unitOfWork, TimeProvider clock, ILogger<HelpdeskDeletionService> logger) : IHelpdeskDeletionService
+    IAuditLog audit, IUnitOfWork unitOfWork, TimeProvider clock, ILogger<HelpdeskDeletionService> logger) : IHelpdeskDeletionService
 {
     public Task<Result> DeleteAsync(Guid requestId, uint version, CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "HelpdeskDelete", async () =>
@@ -36,6 +37,9 @@ internal sealed class HelpdeskDeletionService(HelpdeskAccessGuard access, IHelpd
                 await requests.WithdrawAsync([requestId], token);
                 var linked = await requests.DeleteAsync(rows, token);
                 if (linked.Length > 0) await files.ReleaseAsync(linked, token);
+                // Solo quién, cuándo y cuál: ni el contenido ni la privacidad quedan en el historial.
+                if (!current.Value.Policy.IsOwn(scope))
+                    audit.Record(AuditAction.Deleted, nameof(HelpdeskRequest), requestId, new Dictionary<string, object?>());
                 await notices.ChangedAsync(row, token);
                 return Result.Success();
             }, CommitPolicy.OnSuccess, ct);

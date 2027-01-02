@@ -49,6 +49,13 @@ internal sealed class HelpdeskDeliveryService(IHelpdeskSyncRepository requests, 
             unit.ExecuteInTransactionAsync(async token =>
             {
                 var row = await requests.LockAsync(work.Target.RequestId, token);
+                if (row is not null && row.TenantId == work.Target.OrganizationId && !work.Refresh
+                    && reply is { Outcome: HelpdeskTicketOutcome.Linked, JiraId: { } created, JiraKey: { } number }
+                    && row.KeepCreatedTicket(created, number, clock.GetUtcNow().UtcDateTime))
+                {
+                    await notices.ChangedAsync(row, token);
+                    return Result.Success();
+                }
                 if (row is null || row.TenantId != work.Target.OrganizationId || row.Revision != work.Revision
                     || row.DeliveryState != work.State || row.JiraId != work.JiraId) return Result.Success();
                 var now = clock.GetUtcNow().UtcDateTime;

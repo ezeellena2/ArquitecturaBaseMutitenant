@@ -135,12 +135,12 @@ Fotos · {4}</value></data>
   <data name="Action.helpdesk.create@1.Field.description" xml:space="preserve"><value>Detalle del pedido</value></data>
   <data name="Helpdesk.Integration.Receipt" xml:space="preserve"><value>Soporte recibió el pedido. El enlace requiere iniciar sesión. En Soporte lo puede consultar quien tenga permiso para ver los pedidos de toda la organización.</value></data>
   <data name="WorkFunction.helpdesk.requests.Name" xml:space="preserve"><value>Pedidos de Soporte</value></data>
-  <data name="WorkFunction.helpdesk.requests.Includes" xml:space="preserve"><value>Actualización de la bandeja de Plataforma</value></data>
-  <data name="WorkFunction.helpdesk.requests.Meanwhile" xml:space="preserve"><value>Los pedidos recibidos pueden tardar en aparecer en la bandeja de Plataforma.</value></data>
-  <data name="WorkFunction.helpdesk.requests.NextStep" xml:space="preserve"><value>Revisá si el pedido ya figura en la bandeja antes de repetir la sincronización.</value></data>
-  <data name="WorkFunction.helpdesk.requests.Unit" xml:space="preserve"><value>turnos</value></data>
-  <data name="WorkFunction.helpdesk.requests.UnitOne" xml:space="preserve"><value>turno</value></data>
-  <data name="WorkFunction.helpdesk.requests.Measurement" xml:space="preserve"><value>Contamos los turnos en espera. Cada turno puede abarcar varios pedidos.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Includes" xml:space="preserve"><value>Bandeja de Plataforma y entregas a Jira</value></data>
+  <data name="WorkFunction.helpdesk.requests.Meanwhile" xml:space="preserve"><value>Los pedidos recibidos pueden tardar en aparecer en la bandeja de Plataforma. Los frenados no se actualizan con Jira hasta que alguien los revise.</value></data>
+  <data name="WorkFunction.helpdesk.requests.NextStep" xml:space="preserve"><value>Abrí la bandeja de Soporte y revisá los pedidos frenados. Si falta un pedido, comprobá que no figure antes de repetir la sincronización.</value></data>
+  <data name="WorkFunction.helpdesk.requests.Unit" xml:space="preserve"><value>pedidos frenados</value></data>
+  <data name="WorkFunction.helpdesk.requests.UnitOne" xml:space="preserve"><value>pedido frenado</value></data>
+  <data name="WorkFunction.helpdesk.requests.Measurement" xml:space="preserve"><value>Contamos los pedidos con la entrega a Jira frenada. Si no hay ninguno, los turnos en espera, que pueden abarcar varios pedidos.</value></data>
   <data name="Job.helpdesk.daily.Name" xml:space="preserve"><value>Revisión y limpieza de Soporte</value></data>
   <data name="Job.helpdesk.daily.Purpose" xml:space="preserve"><value>Revisa cambios de estado, pide actualizar los pedidos que cambiaron y borra los vencidos.</value></data>
   <data name="Job.helpdesk.daily.Meanwhile" xml:space="preserve"><value>Los últimos cambios pueden tardar en verse y los pedidos pueden quedar guardados más tiempo.</value></data>

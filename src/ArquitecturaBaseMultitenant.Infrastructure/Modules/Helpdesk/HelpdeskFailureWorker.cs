@@ -9,7 +9,7 @@ internal sealed record HelpdeskFailureSources(IReadOnlyCollection<Type> Categori
     IReadOnlyCollection<Type> Exceptions);
 
 /// <summary>Escucha la cola local por señal. No consulta la base para buscar trabajo ni inicia entregas externas.</summary>
-internal sealed class HelpdeskFailureWorker(HelpdeskAvailability availability, HelpdeskFailurePump pump,
+internal sealed partial class HelpdeskFailureWorker(HelpdeskAvailability availability, HelpdeskFailurePump pump,
     HelpdeskFailureQueue queue, ILoggerFactory logs, TimeProvider time, HelpdeskFailureSources? sources = null)
     : IHostedService, IDisposable
 {
@@ -17,6 +17,8 @@ internal sealed class HelpdeskFailureWorker(HelpdeskAvailability availability, H
     private readonly Lock gate = new();
     private bool disposed;
     private Task listener = Task.CompletedTask;
+    private readonly ILogger log = logs.CreateLogger<HelpdeskFailureWorker>();
+    private long reported;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -38,13 +40,32 @@ internal sealed class HelpdeskFailureWorker(HelpdeskAvailability availability, H
         try
         {
             while (!ct.IsCancellationRequested)
+            {
                 await pump.ProcessNextAsync(ct);
+                ReportDropped();
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // El host se detuvo mientras se esperaba una captura o se consumía una.
         }
+        finally
+        {
+            ReportDropped();
+        }
     }
+
+    // Una línea por captura procesada como mucho: durante una tormenta junta todo lo que no entró en la cola.
+    private void ReportDropped()
+    {
+        var total = queue.Dropped;
+        if (total == reported) return;
+        LogDropped(log, total - reported, total);
+        reported = total;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Discarded {Count} captured failures without an incident ({Total} since startup)")]
+    private static partial void LogDropped(ILogger logger, long count, long total);
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
