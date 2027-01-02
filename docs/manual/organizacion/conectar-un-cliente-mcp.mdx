@@ -246,7 +246,11 @@ Si tu programa puede mostrar pantallas dentro del chat, conectalo con la misma d
   </Step>
 </Steps>
 
-Revisar no guarda nada ni manda correos. Las consultas y los reportes funcionan igual en las dos direcciones. Si tu programa no muestra pantallas, recibís el mismo resumen en texto con el enlace a la aplicación.
+<Frame caption="La tarjeta muestra cómo quedaría la invitación. El botón Invitar queda apagado hasta que se verifique el programa.">
+  <img src="/manual/organizacion/img/revisar-antes-de-guardar.jpg" alt="Tarjeta Invitar usuario con el correo, los roles, la empresa, lo que va a poder hacer la persona y el botón Abrir en la aplicación." />
+</Frame>
+
+Revisar no guarda nada ni manda correos. La tarjeta vale 30 minutos: después, pedí el cambio de nuevo. Las consultas y los reportes funcionan igual en las dos direcciones. Si tu programa no muestra pantallas, recibís el mismo resumen en texto con el enlace a la aplicación.
 
 La tarjeta sirve para las personas, los roles, las carpetas, las opciones de un catálogo y la configuración de Formularios y de WhatsApp. Las opciones de un catálogo se ven, pero se corrigen en la aplicación. Cambiar la marca sigue como antes.
 
@@ -272,7 +276,7 @@ Las credenciales de una integración de la organización no dan acceso a la copi
 
 ## Para probar
 
-**Revisar sin guardar.** Conectá un programa a la dirección terminada en `/mcp/vistas` con una credencial que pueda invitar. Pedile la lista de herramientas: tiene que figurar `users_invite_review_v1` y no `users_invite_v1`. Pedí invitar a alguien con un rol que la integración no pueda dar. Comprobá que el rol quede vacío con el motivo, que se conserve el correo y que en **Usuarios** no aparezca nadie nuevo. Repetí con la dirección terminada en `/mcp`: ahí `users_invite_v1` sigue como siempre.
+**Revisar sin guardar.** Conectá un programa a la dirección terminada en `/mcp/vistas` con una credencial que pueda invitar. Pedile la lista de herramientas: tiene que figurar `users_invite_review_v1` y no `users_invite_v1`. Pedí invitar a alguien con un rol que la integración no pueda dar. Comprobá que el rol quede vacío con el motivo, que se conserve el correo y que en **Usuarios** no aparezca nadie nuevo. El botón **Invitar** tiene que seguir apagado también con todo completo. Repetí con la dirección terminada en `/mcp`: ahí `users_invite_v1` sigue como siempre.
 
 **Permiso retirado.** Con la tarjeta abierta, sacale a la integración el rol que le permite invitar y tocá **Revisar cambios**. La tarjeta tiene que retirar los datos y decir que ya no hay permiso.
 
