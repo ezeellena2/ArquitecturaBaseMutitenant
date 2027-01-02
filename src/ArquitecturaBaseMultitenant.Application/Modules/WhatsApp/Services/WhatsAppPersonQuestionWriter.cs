@@ -23,6 +23,7 @@ internal sealed class WhatsAppPersonQuestionWriter(IWhatsAppChatRepository chats
     // El mismo mensaje puede tener además un borrador o la respuesta del bot, que se numeran desde cero.
     private const int QuestionPosition = 1000;
     private const int MaxPending = 50;
+    private static readonly TimeSpan LateRetry = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan FirstRetry = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan LastRetry = TimeSpan.FromHours(1);
 
@@ -35,17 +36,7 @@ internal sealed class WhatsAppPersonQuestionWriter(IWhatsAppChatRepository chats
         if (step == WhatsAppPersonStep.Ask)
         {
             if (await actions.GetPersonQuestionForUpdateAsync(chat.Id, burst.MessageId, ct) is null)
-            {
-                var details = new WhatsAppPersonDetails(context.Access.Grant!, burst.MessageId)
-                {
-                    Selection = context.Selection,
-                    Messages = [.. context.Burst.Select(message => message.Id)],
-                    LeavesPending = mixed || context.RequestsPerson,
-                    NeedsPerson = context.RequestsPerson && !burst.Manual,
-                };
-                actions.Add(Decide(chat, burst.MessageId, QuestionPosition, WhatsAppPersonActionKind.Question, details, nowUtc));
-                await queue.SendAsync(new AskWhatsAppPersonQuestion(burst.TenantId, chat.Id, burst.MessageId), ct);
-            }
+                await AskAsync(new(burst.TenantId, chat.Id, burst.MessageId), chat, context, mixed, burst.Manual, nowUtc, ct);
             chat.CompleteAssistantBurst(burst.MessageId, burst.DueAtUtc, burst.Manual);
             return true;
         }
@@ -58,6 +49,39 @@ internal sealed class WhatsAppPersonQuestionWriter(IWhatsAppChatRepository chats
         var notice = new WhatsAppAssistantActionDetails(null, null, null) { PersonNotice = step == WhatsAppPersonStep.Consent ? context.Access.Notice : null };
         await SendAsync(chat, WhatsAppAssistantAction.Decide(chat.Id, Guid.CreateVersion7(), 0, kind, null, null, notice.Write(), nowUtc), text, nowUtc, ct);
         return false;
+    }
+
+    /// <summary>Sin decidir todavía, o con otra ráfaga por atender en el chat, vuelve un rato después. Si otra pregunta ya se lo llevó, no hace nada.</summary>
+    internal async Task<Result> ApplyLateAsync(AskWhatsAppPersonQuestion ask, WhatsAppPersonContext context, (WhatsAppPersonStep Step, bool Mixed)? decided,
+        CancellationToken ct)
+    {
+        if (await chats.GetByIdForUpdateAsync(ask.ChatId, ct) is not { } chat) return Result.Success();
+        var nowUtc = clock.GetUtcNow().UtcDateTime;
+        if (decided is null || chat.HasAssistantBurstDue)
+        {
+            var due = (chat.TurnDueAtUtc ?? nowUtc) - nowUtc;
+            await queue.SendAsync(ask, (due > TimeSpan.Zero ? due : TimeSpan.Zero) + LateRetry, ct);
+            return Result.Success();
+        }
+        var asked = await actions.ListPersonRowsAsync(chat.Id, WhatsAppPersonActionKind.Question, context.Trigger.AtUtc, MaxPending, ct);
+        if (decided is { Step: WhatsAppPersonStep.Ask, Mixed: var mixed }
+            && !asked.Any(row => row.TurnId == context.Trigger.Id || Read(row)?.Messages.Contains(context.Trigger.Id) == true))
+            await AskAsync(ask, chat, context, mixed, chat.AttentionMode == WhatsAppAttentionMode.Person, nowUtc, ct);
+        return Result.Success();
+    }
+
+    private async Task AskAsync(AskWhatsAppPersonQuestion ask, WhatsAppChat chat, WhatsAppPersonContext context, bool mixed, bool manual, DateTime nowUtc,
+        CancellationToken ct)
+    {
+        var details = new WhatsAppPersonDetails(context.Access.Grant!, context.Trigger.Id)
+        {
+            Selection = context.Selection,
+            Messages = [.. context.Burst.Select(message => message.Id)],
+            LeavesPending = mixed || context.RequestsPerson,
+            NeedsPerson = context.RequestsPerson && !manual,
+        };
+        actions.Add(Decide(chat, context.Trigger.Id, QuestionPosition, WhatsAppPersonActionKind.Question, details, nowUtc));
+        await queue.SendAsync(ask, ct);
     }
 
     /// <summary>

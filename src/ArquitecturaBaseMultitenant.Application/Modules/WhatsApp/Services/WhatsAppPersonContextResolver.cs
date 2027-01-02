@@ -27,7 +27,7 @@ internal sealed record WhatsAppPersonContext(WhatsAppChat Chat, ConversationTurn
 
 /// <summary>Junta el contexto sin clasificar ni escribir. Devuelve null cuando el mensaje sigue como hoy. Apagado no abre ningún alcance.</summary>
 internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityReadOnlyScope accounts, IWhatsAppAssistantTurnReader history,
-    IWhatsAppAssistantActionRepository actions, IEnumerable<IEmployeeAssistantConsent> employees, TimeProvider clock)
+    IWhatsAppAssistantActionRepository actions, IWhatsAppChatRepository chats, IEnumerable<IEmployeeAssistantConsent> employees, TimeProvider clock)
 {
     private static readonly TimeSpan FollowWindow = TimeSpan.FromHours(1);
     private static readonly TimeSpan DailyNotice = TimeSpan.FromDays(1);
@@ -41,7 +41,8 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
             (resolver, token) => resolver.ReadAsync(chat.Id, member, token), ct);
         if (access.IsFailure || !access.Value.Offered) return null;
 
-        var recent = await history.ListHistoryAsync(chat.Id, messageId, nowUtc - WhatsAppChatBase.Window, ct);
+        // Lo que llegó después es otra cosa: un botón que ya se atendió, o el texto que siguió a un audio que tardó en transcribirse.
+        var recent = await history.ListHistoryUntilAsync(chat.Id, messageId, nowUtc - WhatsAppChatBase.Window, ct);
         if (recent.FirstOrDefault(item => item.IsIncoming) is not { } trigger || trigger.Id != messageId || string.IsNullOrWhiteSpace(trigger.Text)) return null;
         var burst = await BurstAsync(chat.Id, trigger, ct);
         var said = burst.Where(message => !WhatsAppGuidancePolicy.IsGreeting(message.Text)).ToArray();
@@ -75,6 +76,15 @@ internal sealed class WhatsAppPersonContextResolver(ILinkedChannelCapabilityRead
         }
         return await FollowAsync(context, member, ct);
     }
+
+    /// <summary>
+    /// Un audio que se terminó de transcribir cuando ya había otro mensaje después. Solo interesa si todavía le toca a su Asistente: con el
+    /// permiso dado, sin una persona atendiendo y sin que alguien haya contestado desde entonces.
+    /// </summary>
+    internal async Task<WhatsAppPersonContext?> ReadLateAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        await chats.FindForAssistantTurnAsync(chatId, ct) is { } chat
+        && await ReadAsync(chat, messageId, ct) is { Trigger.Kind: ConversationInputKind.Audio, Access: { Grant: not null, Attended: false } } context
+        && !await history.HasPersonReplySinceAsync(chatId, context.Trigger.AtUtc, ct) ? context : null;
 
     private async Task<IReadOnlyList<ConversationTurnMessage>> BurstAsync(Guid chatId, ConversationTurnMessage trigger, CancellationToken ct)
     {

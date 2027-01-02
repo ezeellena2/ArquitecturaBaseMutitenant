@@ -10,6 +10,7 @@ using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
+using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.WhatsApp;
@@ -95,6 +96,36 @@ public sealed partial class WhatsAppPersonQuestionTests
             db.Add(message);
             chat.RecordInbound(nowUtc, null);
         });
+
+        /// <summary>Entra un audio que todavía no se pasó a texto.</summary>
+        internal async Task<Guid> AddAudioAsync(Employee employee)
+        {
+            Guid id = default;
+            await Journey.InTenantAsync(async db =>
+            {
+                var chat = await db.Set<WhatsAppChat>().SingleAsync(row => row.WaId == employee.Phone, Ct);
+                var nowUtc = TimeProvider.System.GetUtcNow().UtcDateTime.AddSeconds(-20);
+                var message = WhatsAppChatMessage.Inbound(chat.Id, "wamid.media." + Guid.NewGuid().ToString("N"), null, WhatsAppMediaKind.Audio, nowUtc);
+                var link = WhatsAppChatFile.Inbound(message, "fake-media", "audio/ogg", null, null);
+                link.Fail();
+                db.AddRange(message, link);
+                chat.RecordInbound(nowUtc, null);
+                id = message.Id;
+            });
+            return id;
+        }
+
+        /// <summary>La transcripción termina: la escribe el mismo escritor que usa el turno de audios.</summary>
+        internal async Task TranscribeAsync(Employee employee, Guid messageId, string transcript)
+        {
+            var chat = await ChatAsync(employee);
+            await using var scope = Host.Services.CreateAsyncScope();
+            using var organization = scope.ServiceProvider.GetRequiredService<ITenantScope>().Enter(Journey.Tenant);
+            var written = await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(token =>
+                scope.ServiceProvider.GetRequiredService<WhatsAppChatAudioWriter>().WriteAsync(new(Journey.Tenant, chat.Id, messageId), transcript, token),
+                CommitPolicy.OnSuccess, Ct);
+            Assert.True(written.IsSuccess);
+        }
 
         internal async Task BurstAsync(Employee employee)
         {

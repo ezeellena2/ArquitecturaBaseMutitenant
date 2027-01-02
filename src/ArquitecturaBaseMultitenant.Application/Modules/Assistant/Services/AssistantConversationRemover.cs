@@ -9,11 +9,13 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// venció, y quien la borra ya la releyó con su lock.
 /// </summary>
 internal sealed class AssistantConversationRemover(IAssistantConversationRepository conversations, IPlatformAssistantConversationRepository platform,
-    IAssistantDurableRepository durable, AssistantAudioCleanupWriter audio, AssistantFileReleaseIssuer releases)
+    IAssistantDurableRepository durable, AssistantAudioCleanupWriter audio, AssistantFileReleaseIssuer releases,
+    AssistantTurnSignalIssuer signals)
 {
     /// <summary>Verdadero si soltó archivos: quien la borra decide cuándo pedir que salgan del almacén.</summary>
     internal async Task<bool> RemoveAsync(IAssistantConversation row, Access access, CancellationToken ct)
     {
+        if (row is AssistantConversation own) await signals.AnnounceRemovalAsync(own, ct);
         var released = await releases.StageConversationAsync(row.OwnerUserId, access, row.Id, ct);
         await durable.RemoveContentAsync(row.OwnerUserId, access, row.Id, ct);
         if (access == Access.Business) await audio.RemoveConversationAsync(row.OwnerUserId, row.Id, ct);

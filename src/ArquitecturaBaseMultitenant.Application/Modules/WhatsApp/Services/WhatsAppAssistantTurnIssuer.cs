@@ -12,7 +12,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// vence (ADR 0080): muchos chats a la vez dejan sus ráfagas en sus chats y un solo turno por organización.
 /// </summary>
 internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, WhatsAppModulePolicy module, WhatsAppAgentResolver resolver,
-    IEnumerable<IEmployeeAssistantConsent> employees)
+    IEnumerable<IEmployeeAssistantConsent> employees, IMessageQueue queue)
 {
     internal async Task ScheduleAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage message, DateTime nowUtc, CancellationToken ct)
     {
@@ -37,6 +37,15 @@ internal sealed class WhatsAppAssistantTurnIssuer(IOrganizationTurnQueue turns, 
         if (chat.ScheduleAssistantBurst(message.Id, nowUtc, traceParent, manual) is not { } dueAtUtc) return;
         var delay = dueAtUtc - nowUtc;
         await turns.TrySendAsync((id, lane) => new RunWhatsAppAssistantTurns(organizationId, id, lane), delay > TimeSpan.Zero ? delay : TimeSpan.Zero, ct);
+    }
+
+    /// <summary>
+    /// El audio se terminó de transcribir cuando ya había otro mensaje después. Ya no es lo último del chat, así que no abre una ráfaga: si es
+    /// de un empleado, deja la señal para que su Asistente lo conteste igual.
+    /// </summary>
+    internal async Task AskLateAsync(Guid organizationId, WhatsAppChat chat, WhatsAppChatMessage audio, CancellationToken ct)
+    {
+        if (await MayAskAsync(chat, ct)) await queue.SendAsync(new AskWhatsAppPersonQuestion(organizationId, chat.Id, audio.Id), ct);
     }
 
     private async Task<bool> MayAskAsync(WhatsAppChat chat, CancellationToken ct) =>

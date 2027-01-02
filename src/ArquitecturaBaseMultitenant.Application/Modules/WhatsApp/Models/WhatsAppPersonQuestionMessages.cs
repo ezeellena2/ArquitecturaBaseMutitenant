@@ -13,6 +13,9 @@ public sealed record AskWhatsAppPersonQuestion(Guid? TenantId, Guid ChatId, Guid
 public sealed record DeliverWhatsAppPersonAnswer(Guid? TenantId, Guid AccountId, Guid ChatId, Guid MessageId, Guid PeriodId, Guid PhoneId,
     DateTime AllowedAtUtc, Guid ConversationId, Guid TurnId) : IQueuedMessage
 {
+    /// <summary>La persona borró la conversación mientras se contestaba: no hay respuesta, solo lo que quedó para después de ella.</summary>
+    public bool Removed { get; init; }
+
     internal LinkedPersonTurn Receipt(Guid organizationId) => new(organizationId, AccountId,
         new(ChatId, MessageId, PeriodId, PhoneId, AllowedAtUtc), MessageId, ConversationId, TurnId);
 }
