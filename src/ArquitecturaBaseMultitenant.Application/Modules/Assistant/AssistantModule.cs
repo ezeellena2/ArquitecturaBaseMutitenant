@@ -219,6 +219,7 @@ public static class AssistantModule
         services.AddScoped<IAssistantPersonTurnService, AssistantPersonTurnService>();
         services.AddScoped<Interfaces.Integrations.ILinkedPersonTurnSource, LinkedPersonTurnRequester>();
         services.AddScoped<ILinkedPersonAssistant, LinkedPersonAssistantRequester>();
+        services.AddScoped<ILinkedPersonClassifier, AssistantPersonIntentRequester>();
     }
 
     private static void AddProposalWriters(IServiceCollection services)
