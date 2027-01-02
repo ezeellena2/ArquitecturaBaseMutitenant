@@ -35,6 +35,7 @@ internal sealed class HelpdeskFailureLoggerProvider(HelpdeskFailureQueue queue, 
     private static bool Excluded(string name) =>
         name.Contains(".Modules.Helpdesk.", StringComparison.Ordinal)
         || name.Contains(".Infrastructure.Messaging.", StringComparison.Ordinal)
+        || name.Contains(".Infrastructure.Queues.", StringComparison.Ordinal)
         || name.Contains(".Infrastructure.BackgroundJobs.", StringComparison.Ordinal)
         || name.StartsWith("Microsoft.EntityFrameworkCore.", StringComparison.Ordinal)
         || name.StartsWith("Npgsql", StringComparison.Ordinal)

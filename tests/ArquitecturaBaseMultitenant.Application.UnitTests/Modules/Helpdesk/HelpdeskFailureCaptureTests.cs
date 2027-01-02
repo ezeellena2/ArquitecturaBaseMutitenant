@@ -3,6 +3,7 @@ using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Modules.Helpdesk.Models;
 using ArquitecturaBaseMultitenant.Infrastructure.Modules.Helpdesk;
+using ArquitecturaBaseMultitenant.Infrastructure.Queues;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -205,6 +206,7 @@ public sealed class HelpdeskFailureCaptureTests
         {
             "Microsoft.EntityFrameworkCore.Database.Command", "Npgsql.Connection", "RabbitMQ.Client",
             "Hangfire.Server", "ArquitecturaBaseMultitenant.Infrastructure.Messaging.DispatchWire",
+            typeof(QueuedMessageRunner).FullName!,
             typeof(HelpdeskFailureQueue).FullName!, Private,
         })
             Assert.False(provider.CreateLogger(category).IsEnabled(LogLevel.Error));
@@ -274,7 +276,7 @@ public sealed class HelpdeskFailureCaptureTests
     }
 
     private HelpdeskFailureLoggerProvider Provider() =>
-        new(queue, clock, [typeof(TimeProvider), typeof(HelpdeskFailureQueue)], () => origin,
+        new(queue, clock, [typeof(TimeProvider), typeof(HelpdeskFailureQueue), typeof(QueuedMessageRunner)], () => origin,
             [typeof(InvalidOperationException), typeof(DatabaseFailure), typeof(OperationCanceledException)]);
 
     private HelpdeskFailure Read()
