@@ -3,6 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
+using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
+using ArquitecturaBaseMultitenant.Domain.Users;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Notifications;
@@ -14,6 +18,7 @@ using ArquitecturaBaseMultitenant.Domain.Notifications;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,7 +38,7 @@ public sealed partial class FormActionExecutionTests
         var record = await PendingAsync(stage);
 
         // Dos copias deciden a la vez: una gana y queda una sola novedad.
-        var decisions = await Task.WhenAll(DecideAsync(approver, stage.FormId, record), DecideAsync(approver, stage.FormId, record));
+        var decisions = await Task.WhenAll(DecideAsync(approver, stage, record), DecideAsync(approver, stage, record));
         Assert.Single(decisions, status => status == HttpStatusCode.OK);
 
         var bell = (await ReadAsync(author, "/api/notifications")).GetProperty("items").EnumerateArray()
@@ -58,6 +63,11 @@ public sealed partial class FormActionExecutionTests
         foreach (var (search, count) in new[] { ("1", 1), (subject, 1), (subject.Replace("-000001", "-1", StringComparison.Ordinal), 1),
             ("10", 0), ("OTRO-1", 0), (entry.GetProperty("label").GetString()!, 1) })
             Assert.Equal(count, (await ReadAsync(author, $"{Entries}?search={Uri.EscapeDataString(search)}")).GetProperty("items").GetArrayLength());
+
+        // El Asistente encuentra la misma, sin marcarla, y a quien decidió no le muestra nada. Por MCP no existe.
+        Assert.Equal([subject], await AskHistoryAsync(stage, stage.AuthorId, "1"));
+        Assert.Empty(await AskHistoryAsync(stage, stage.ApproverId, "1"));
+        Assert.Single((await ReadAsync(author, Entries + "?state=Unread")).GetProperty("items").EnumerateArray());
 
         Assert.Equal(HttpStatusCode.NoContent, await SendAsync(author, HttpMethod.Put, $"{Entries}/{id}/saved"));
         Assert.Equal(HttpStatusCode.NoContent, await SendAsync(author, HttpMethod.Put, $"{Entries}/{id}/saved"));
@@ -112,7 +122,7 @@ public sealed partial class FormActionExecutionTests
         Assert.True(undone.IsFailure);
         Assert.Empty((await ReadAsync(author, Entries)).GetProperty("items").EnumerateArray());
 
-        var crossed = await Task.WhenAll(DecideAsync(approver, stage.FormId, fromAuthor), DecideAsync(author, stage.FormId, fromApprover));
+        var crossed = await Task.WhenAll(DecideAsync(approver, stage, fromAuthor), DecideAsync(author, stage, fromApprover));
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK], crossed);
         Assert.Single((await ReadAsync(author, Entries)).GetProperty("items").EnumerateArray());
         Assert.Single((await ReadAsync(approver, Entries)).GetProperty("items").EnumerateArray());
@@ -171,6 +181,28 @@ public sealed partial class FormActionExecutionTests
         return new DecisionStage(owner, approver, tenantId, ownerId, ownerMember, account.UserId, capture.DefinitionId, capture);
     }
 
+    private async Task<string[]> AskHistoryAsync(DecisionStage stage, Guid userId, string search)
+    {
+        using var chat = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<ICurrentUser>(_ => new HistoryReader(userId))));
+        return await InTenantAsync(chat.Services, stage.TenantId, provider => provider.GetRequiredService<ICapabilityReadOnlyScope>()
+            .RunAsync<IEnumerable<IReadCapabilitySource>, string[]>(async (sources, ct) =>
+            {
+                var source = sources.Single(item => item.Capabilities.Any(read => read.Key == "my_notice_history"));
+                var capability = source.Capabilities.Single(item => item.Key == "my_notice_history");
+                Assert.False(capability.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
+                var answer = await source.ExecuteAsync(capability, new CapabilityArguments(JsonSerializer.SerializeToElement(new { search })), ct);
+                Assert.True(answer.IsSuccess, answer.IsFailure ? answer.Error.Code : null);
+                return [.. Assert.IsType<CapabilityValue<NoticeEntryListResponse>>(answer.Value).Value.Items.Select(item => item.Subject)];
+            }, Ct));
+    }
+
+    private sealed class HistoryReader(Guid userId) : ICurrentUser
+    {
+        public Guid? UserId => userId;
+        public Access? Access => Domain.Users.Access.Business;
+    }
+
     private async Task<Guid> PendingAsync(DecisionStage stage, Guid? userId = null)
     {
         var input = userId is { } respondent
@@ -183,11 +215,12 @@ public sealed partial class FormActionExecutionTests
         return saved.Value.RecordId;
     }
 
-    private static async Task<HttpStatusCode> DecideAsync(HttpClient client, Guid formId, Guid recordId)
+    private async Task<HttpStatusCode> DecideAsync(HttpClient client, DecisionStage stage, Guid recordId)
     {
-        var queue = await ReadAsync(client, $"{FormsTestData.Forms}/{formId:D}/approvals");
-        var version = queue.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("version").GetUInt32()).FirstOrDefault(1u);
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{formId:D}/records/{recordId:D}/decision")
+        // Sin filtrar por estado: la segunda de dos decisiones a la vez manda la versión que leyó, aunque ya esté decidida.
+        var version = await InTenantAsync(factory.Services, stage.TenantId, provider => provider.GetRequiredService<ApplicationDbContext>()
+            .Set<FormApprovalTask>().AsNoTracking().Where(row => row.RecordId == recordId).Select(row => row.Version).SingleAsync(Ct));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{FormsTestData.Forms}/{stage.FormId:D}/records/{recordId:D}/decision")
         {
             Content = JsonContent.Create(new { decision = "Approve", version }),
         };

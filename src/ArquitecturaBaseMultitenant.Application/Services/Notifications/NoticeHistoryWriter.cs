@@ -15,12 +15,13 @@ internal sealed class NoticeHistoryWriter(INoticeHistoryRepository repository, I
     {
         ArgumentNullException.ThrowIfNull(item);
         ct.ThrowIfCancellationRequested();
-        if (item.UserId == Guid.Empty || context.TenantKind != TenantKind.Business
+        // Un trabajo de fondo entra a la organización sin su clase: solo se rechaza el espacio personal.
+        if (item.UserId == Guid.Empty || context.TenantKind == TenantKind.Personal
             || context.TenantId is not { } tenantId || tenantId == Guid.Empty) return false;
 
         var (member, days) = await repository.LockAsync(tenantId, item.UserId, ct);
         ct.ThrowIfCancellationRequested();
-        if (context.TenantKind != TenantKind.Business || context.TenantId != tenantId
+        if (context.TenantKind == TenantKind.Personal || context.TenantId != tenantId
             || member is not { Status: MemberStatus.Active } || member.UserId != item.UserId
             || member.PeriodId == Guid.Empty || member.MemberId == Guid.Empty) return false;
 

@@ -67,7 +67,7 @@ internal sealed class NoticeHistoryRepository(ApplicationDbContext context, ITen
             && row.OccurrenceId == entry.OccurrenceId);
 
     private bool InScope(Guid tenantId) => tenantId != Guid.Empty
-        && tenantContext.TenantKind == TenantKind.Business && tenantContext.TenantId == tenantId;
+        && tenantContext.TenantKind != TenantKind.Personal && tenantContext.TenantId == tenantId;
 
     private async Task<bool> StillCurrentAsync(Guid tenantId, Guid userId, Guid periodId, CancellationToken ct) =>
         InScope(tenantId) && IsCurrent(await reader.FindByUserIdAsync(userId, ct), tenantId, userId, periodId)
