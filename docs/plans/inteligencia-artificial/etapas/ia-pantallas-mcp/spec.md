@@ -40,7 +40,7 @@ Una persona le pide algo a su programa de IA. En vez de hacerlo o de contestar s
 - **Una declaración, todos los lugares.** El área declara su acción o su consulta una sola vez, sin tocar los lugares donde se ve.
 - **WhatsApp muestra lo mismo con sus piezas:** botones, lista y formulario, porque no puede mostrar una pantalla nuestra. Va en la entrega V3, con E2 y E3 de la [base común](../ia-base-comun/plan.md).
 - **Lo que se cree después la tiene desde el primer día.** Una acción o una consulta nueva se ve sin programar nada en pantalla, y una prueba falla si usa un tipo de campo que las vistas no saben mostrar.
-- **La IA nunca confirma,** y el servidor lo comprueba. Se guarda exactamente lo último que la persona vio, con un comprobante que solo recibe la vista.
+- **La IA nunca confirma.** Lo asegura el programa verificado, que reserva a la vista el borrador, el comprobante y la herramienta de confirmar. El servidor asegura que se guarda exactamente lo último que la persona vio, pero no puede saber quién llama.
 - **Alcance de V1.** Primero las cinco con clave, invitar, crear un rol, una carpeta o un asistente y quitar a una persona. Después las 13 ediciones, incluidas las dos versiones de `forms.settings.edit`. Al final las seis restantes. Cada una se activa cuando pasa sus pruebas. En `01e8cf931` hay 37 definiciones de 36 acciones y 26 coinciden con rutas de escritores MCP antes de filtrar permisos y módulos. Las dos adicionales, `brand.edit@1` y `helpdesk.create@1`, conservan su vía técnica fuera de estas tandas.
 - **Rige lo mismo que en la web:** opciones, permisos, errores, avisos y auditoría.
 - **Si falta un dato, la vista lo pide.** «Invitá a Martín», sin correo, abre con el correo vacío y el botón explica qué falta.
@@ -157,7 +157,7 @@ K0b contrasta 1, 2, 5b y 6 en el cliente real. Si no se muestra la vista o no se
 | 3 | `ModelContextProtocol.Extensions.Apps` 2.4.0 funciona con nuestro servidor sin sesión | Sí. Es experimental: su aviso `MCPEXP003` se silencia solo en `McpViewCatalog.cs` |
 | 4 | `@modelcontextprotocol/ext-apps` y `vite-plugin-singlefile` compilan con nuestro Vite, React y Zod | Sí, por sus versiones declaradas |
 | 5 | Recuperar por la clave el resultado de un alta y de una baja, sin volver a escribir, en los seis momentos de VM-03 | Sí, con el vínculo durable y no con la consulta global. Si no, V1 dice «Sin confirmar» al volver a abrir |
-| 5b | ¿Solo la vista recibe la respuesta privada? | **Parcial.** Los datos reservados en la respuesta inicial podían llegar a la IA. En simulación el pedido separado entregó el marcador solo a la vista y el control positivo detectó la mezcla deliberada. No se probaron la firma, el vencimiento ni una confirmación real. En Claude no hubo respuesta al pedido rechazado. La descripción del programa no demuestra el aislamiento |
+| 5b | ¿Solo la vista recibe la respuesta privada? Incluye el borrador que acompaña a la revisión: con él se puede pedir el comprobante | **Parcial.** Falta comprobar que el borrador no llegue a la IA. Los datos reservados en la respuesta inicial podían llegar a la IA. En simulación el pedido separado entregó el marcador solo a la vista y el control positivo detectó la mezcla deliberada. No se probaron la firma, el vencimiento ni una confirmación real. En Claude no hubo respuesta al pedido rechazado. La descripción del programa no demuestra el aislamiento |
 | 6 | Qué pasa en Claude en la web, en el celular y en ChatGPT | No se promete. Se anota |
 
 ## Decisiones tomadas

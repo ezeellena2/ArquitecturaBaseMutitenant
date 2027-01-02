@@ -100,6 +100,23 @@
   <data name="Action.users.status.edit@1.CatalogDescription" xml:space="preserve"><value>Le corta el acceso a una persona, o se lo devuelve, sin quitarla de la organización.</value></data>
   <data name="Action.users.status.edit@1.Effect" xml:space="preserve"><value>La persona deja de poder entrar a la organización y se le avisa.</value></data>
   <data name="Action.users.status.edit@1.EffectActivate" xml:space="preserve"><value>La persona vuelve a poder entrar a la organización con los roles que tenía.</value></data>
+  <data name="Action.users.invite@1.Confirm" xml:space="preserve"><value>Invitar</value></data>
+  <data name="Action.users.invite@1.InCompany" xml:space="preserve"><value>{0} en {1}</value></data>
+  <data name="Action.users.remove@1.Confirm" xml:space="preserve"><value>Quitar</value></data>
+  <data name="Action.users.remove@1.Effect" xml:space="preserve"><value>Se le avisa a la persona.</value></data>
+  <data name="Action.users.remove@1.Detail" xml:space="preserve"><value>Pierde sus roles y el acceso a la organización y a sus empresas. Se borran sus datos privados en la organización, incluidas sus conversaciones. No se pueden recuperar.</value></data>
+  <data name="Action.users.remove@1.Detail.Account" xml:space="preserve"><value>Su cuenta y su perfil personal siguen funcionando.</value></data>
+  <data name="Action.users.remove@1.Detail.Invited" xml:space="preserve"><value>La invitación deja de servir. Todavía no la había aceptado.</value></data>
+  <data name="Action.roles.remove@1.Confirm" xml:space="preserve"><value>Dar de baja</value></data>
+  <data name="ActionView.Button.Create" xml:space="preserve"><value>Crear</value></data>
+  <data name="ActionView.Button.Edit" xml:space="preserve"><value>Guardar cambios</value></data>
+  <data name="ActionView.Button.Remove" xml:space="preserve"><value>Quitar</value></data>
+  <data name="ActionView.Button.Other" xml:space="preserve"><value>Confirmar</value></data>
+  <data name="ActionView.Effect.Message" xml:space="preserve"><value>Al guardar se envía un mensaje.</value></data>
+  <data name="ActionView.Effect.Published" xml:space="preserve"><value>Al guardar cambia lo que ven tus clientes.</value></data>
+  <data name="ActionView.Issue.Required" xml:space="preserve"><value>Completá «{0}» para seguir.</value></data>
+  <data name="ActionView.Issue.NoChanges" xml:space="preserve"><value>Todavía no hay ningún cambio para guardar.</value></data>
+  <data name="ActionView.Issue.Similar" xml:space="preserve"><value>Hay más de una opción parecida. Revisá «{0}».</value></data>
   <data name="Action.tenants.approve@1.Name" xml:space="preserve"><value>Aprobar organización</value></data>
   <data name="Action.tenants.approve@1.Description" xml:space="preserve"><value>Prepara la aprobación de una organización que espera en Plataforma. La persona la revisa en su ficha, escribe el motivo y confirma con su segundo factor. No pidas el motivo ni ningún código.</value></data>
   <data name="Action.tenants.approve@1.Example" xml:space="preserve"><value>Aprobá Gamma S.A.</value></data>

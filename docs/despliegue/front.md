@@ -45,7 +45,7 @@ $env:VITE_AUTH_ISSUER = "https://<tu-dominio>/"
 npm run build
 ```
 
-`npm run build` corre `tsc -b` y `vite build`, y deja en `dist/` dos páginas de entrada, `index.html` y `silent-renew.html`, con sus archivos. Ese contenido va a la carpeta `wwwroot` de la Api. Con `wwwroot/index.html` presente, la Api:
+`npm run build` corre `tsc -b` y `vite build`, y después compila la [vista de acciones para otros programas](../features/mcp.md#revisar-y-confirmar-en-una-vista) en `dist/mcp-views/accion.html`, un solo archivo. Deja en `dist/` dos páginas de entrada, `index.html` y `silent-renew.html`, con sus archivos. Ese contenido va a la carpeta `wwwroot` de la Api. Con `wwwroot/index.html` presente, la Api:
 
 - sirve los archivos que existen;
 - devuelve `index.html` en cada navegación del navegador que no es de la Api, con `Cache-Control: no-cache`, para que después de un despliegue no se pidan archivos viejos;
@@ -55,6 +55,7 @@ npm run build
 
 - **Sin `VITE_AUTH_ISSUER` al compilar**, el build queda con `https://localtest.me:5174/` adentro: en producción el ingreso apunta a la máquina de quien lo abre y no funciona. Nada lo frena.
 - **Si el emisor del front y el de la Api no coinciden**, el ingreso falla.
+- **Sin `wwwroot/mcp-views/accion.html`**, la dirección `/mcp/vistas` contesta en texto, con el enlace a la aplicación, y queda un aviso en los registros.
 - **Sin `wwwroot/index.html`**, la Api no sirve el front: en desarrollo es lo esperado, porque lo sirve Vite.
 - **Si se agrega un prefijo del backend solo en la Api**, en desarrollo esas rutas las contesta Vite con el front.
 

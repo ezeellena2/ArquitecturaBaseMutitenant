@@ -795,4 +795,8 @@
   <data name="Proposal.Empty" xml:space="preserve"><value>Sin valor</value></data>
   <data name="Folder.Assigned" xml:space="preserve"><value>Con asignación</value></data>
   <data name="Folder.Unassigned" xml:space="preserve"><value>Sin asignación</value></data>
+  <data name="Action.formfolders.move@1.Confirm" xml:space="preserve"><value>Mover</value></data>
+  <data name="Action.formfolders.remove@1.Confirm" xml:space="preserve"><value>Borrar</value></data>
+  <data name="Action.formcatalogs.discard@1.Confirm" xml:space="preserve"><value>Descartar</value></data>
+  <data name="Action.missingforms.dismiss@1.Confirm" xml:space="preserve"><value>Descartar</value></data>
 </root>

@@ -45,6 +45,10 @@ public sealed record AssistantActionField
     /// <summary>En un <c>Items</c>, los campos de cada fila: de esta misma lista, pero nunca otro <c>Items</c>.</summary>
     public IReadOnlyList<AssistantActionField>? ItemFields { get; init; }
 
+    /// <summary>El nombre visible de una columna que armó la organización, como la de un catálogo. Las demás lo toman de los recursos.</summary>
+    [JsonIgnore]
+    public string? Label { get; init; }
+
     /// <summary>Comprueba el tipo y los límites de entrada. La fuente resuelve las referencias y valida sus reglas.</summary>
     public bool Accepts(JsonElement value) => Type switch
     {

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Resources;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.ErrorHandling;
 using ArquitecturaBaseMultitenant.Application.Common.Text;
@@ -23,9 +25,6 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
     internal static bool NeedsKey(AssistantActionDefinition action) =>
         action.Kind == AssistantActionKind.Create || action.Effect != AssistantActionEffect.None;
 
-    internal static string? CompanyArgumentFor(AssistantActionDefinition action) =>
-        action.Requirement.CompanyField ?? action.Fields.SingleOrDefault(field => field is { Name: "company", Type: AssistantActionFieldType.Record })?.Name;
-
     internal static int ItemsLimit(AssistantActionField field) => field.MaxItems ?? AssistantActionLimits.Candidates;
 
     private static bool Accepts(AssistantActionField field, JsonElement value) =>
@@ -44,7 +43,7 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
         if (!ReadVersion(fields, action, out var version)) return Invalid(VersionField);
         if (!ReadId(fields, IdempotencyField, NeedsKey(action), out var key))
             return NeedsKey(action) ? Error.Validation(ApiErrorCodes.IdempotencyKeyRequired, "An idempotency key is required.") : Invalid(IdempotencyField);
-        var companyField = CompanyArgumentFor(action);
+        var companyField = action.CompanyFieldName;
         Guid? companyId = null;
         if (fields.Remove(CompanyField, out var company))
         {
@@ -73,6 +72,75 @@ internal sealed record McpActionArguments(AssistantActionDraft Draft, uint? Vers
             RequireExactReferences = true,
         };
         return new McpActionArguments(draft, version, key);
+    }
+
+    /// <summary>Si hay que decir sobre qué registro. La configuración de la organización es una sola y sale de la credencial.</summary>
+    internal static bool NeedsTarget(AssistantActionDefinition action, ResourceManager texts) =>
+        action.Target is not null && texts.GetString($"Action.{action.Key}.Target", CultureInfo.InvariantCulture) is null;
+
+    /// <summary>
+    /// Lo pedido para revisar: admite nombres y que falten datos. Un dato que no cumple su tipo queda afuera con su motivo; uno que
+    /// la acción no tiene es un error de quien llama.
+    /// </summary>
+    internal static Result<AssistantActionReviewInput> ParseForReview(AssistantActionDefinition action, ResourceManager texts, JsonElement arguments)
+    {
+        if (arguments.ValueKind != JsonValueKind.Object) return Invalid(string.Empty);
+        string? target = null;
+        var values = new List<AssistantActionInput>();
+        var issues = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var property in arguments.EnumerateObject())
+        {
+            var value = TextNormalizer.CleanJson(property.Value);
+            if (property.Name == TargetField && action.Target is not null)
+            {
+                if (value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: <= AssistantActionLimits.TextLength } written)
+                    return Invalid(TargetField);
+                target = written;
+                continue;
+            }
+            var name = property.Name == CompanyField && action.CompanyFieldName is { } company ? company : property.Name;
+            var field = action.Fields.SingleOrDefault(item => item.Name == name)
+                ?? (action.DynamicItemsField is { } items && items.Name == name ? items : null);
+            if (field is null || values.Exists(item => item.Field == name)) return Invalid(property.Name);
+            // Un vacío es un dato que todavía no está.
+            if (value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetString()))) continue;
+            if (Accepts(field, value)) values.Add(new AssistantActionInput(name, value));
+            else issues[name] = ValidationError.ErrorCode;
+        }
+        if (NeedsTarget(action, texts) && string.IsNullOrWhiteSpace(target)) return Invalid(TargetField);
+        return new AssistantActionReviewInput(action, target, Guid.TryParse(target, out var id) && id != Guid.Empty ? id : null, values) { Issues = issues };
+    }
+
+    /// <summary>
+    /// Lo que corrigió la persona sobre lo revisado. Lo que no tocó queda como estaba, con su motivo si todavía lo tiene. Un vacío
+    /// saca el dato.
+    /// </summary>
+    internal static Result<AssistantActionReviewInput> ParseChanges(AssistantActionDefinition action, AssistantActionReviewInput previous,
+        IReadOnlyList<AssistantActionInput> changes)
+    {
+        var values = previous.Values.ToDictionary(value => value.Field, value => value.Value, StringComparer.Ordinal);
+        var issues = previous.Issues.Where(issue => issue.Key.Length > 0).ToDictionary(StringComparer.Ordinal);
+        foreach (var change in changes)
+        {
+            // Las filas se corrigen en la aplicación, y un consentimiento no se propone.
+            var field = action.Fields.SingleOrDefault(item => item.Name == change.Field
+                && item.Type is not (AssistantActionFieldType.Items or AssistantActionFieldType.Consent));
+            if (field is null) return Invalid(change.Field);
+            issues.Remove(field.Name);
+            values.Remove(field.Name);
+            var value = TextNormalizer.CleanJson(change.Value);
+            // Al editar, un texto vacío borra lo que había; al crear, no hay nada que mandar.
+            var empty = value.ValueKind == JsonValueKind.Null || (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 0)
+                || (value.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(value.GetString())
+                    && (action.Kind == AssistantActionKind.Create || field.Required));
+            if (empty)
+            {
+                if (field.Required) issues[field.Name] = AssistantActionViewIssues.Required;
+            }
+            else if (Accepts(field, value)) values[field.Name] = value;
+            else issues[field.Name] = ValidationError.ErrorCode;
+        }
+        return previous with { Values = [.. values.Select(value => new AssistantActionInput(value.Key, value.Value))], Issues = issues };
     }
 
     private static bool ReadId(Dictionary<string, JsonElement> fields, string name, bool required, out Guid? value)

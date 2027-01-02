@@ -51,6 +51,8 @@ public sealed class HelpArticleCatalogTests
         var request = new HelpArticleRequest(topic.TopicKey, null);
         var document = Assert.Single(await reader.SearchAsync(request, context, Ct));
         Assert.Contains("Probar la conexión", document.Text, StringComparison.Ordinal);
+        var changes = await reader.SearchAsync(new HelpArticleRequest(null, "hacer cambios desde Claude"), context, Ct);
+        Assert.Contains(changes, row => row.Text.Contains("/mcp/vistas", StringComparison.Ordinal));
         Assert.Empty(await reader.SearchAsync(request, context with { Permissions = [] }, Ct));
         Assert.False(topic.ForIntegrations);
     }

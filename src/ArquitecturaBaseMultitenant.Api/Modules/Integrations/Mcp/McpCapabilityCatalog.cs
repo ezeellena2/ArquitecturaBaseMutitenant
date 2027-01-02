@@ -165,14 +165,16 @@ internal sealed class McpCapabilityCatalog(IEnumerable<IReadCapabilitySource> re
                 Annotations = new ToolAnnotations
                 {
                     ReadOnlyHint = false,
-                    DestructiveHint = action.Kind == AssistantActionKind.Remove
-                        || action.Confirmation == AssistantActionConfirmation.RemoveConfirmation
-                        || action.SaveRoute.StartsWith("DELETE ", StringComparison.Ordinal),
+                    DestructiveHint = IsDestructive(action),
                 },
                 InputSchema = McpActionSchema.Of(action, source.Texts),
             }, Action: new McpAction(source, action)));
         }
     }
+
+    internal static bool IsDestructive(AssistantActionDefinition action) => action.Kind == AssistantActionKind.Remove
+        || action.Confirmation == AssistantActionConfirmation.RemoveConfirmation
+        || action.SaveRoute.StartsWith("DELETE ", StringComparison.Ordinal);
 
     private async Task AddBuiltInToolsAsync(List<McpCapability> list, string? toolName,
         ICapabilityCaller organization, CancellationToken ct)

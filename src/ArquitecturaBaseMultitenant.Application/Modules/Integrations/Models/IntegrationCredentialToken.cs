@@ -13,6 +13,10 @@ public static class IntegrationCredentialToken
 
     public static string Compose(string prefix, string suffix) => string.Concat(Marker, prefix, Separator, suffix);
 
+    /// <summary>La parte pública del secreto, la que cambia cada vez que se rota.</summary>
+    public static bool IsPrefix(string value) => value is { Length: IntegrationCredentialSecret.PrefixLength }
+        && value.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+
     public static bool TryReadPrefix(string? secret, out string prefix)
     {
         prefix = string.Empty;
@@ -23,7 +27,7 @@ public static class IntegrationCredentialToken
             return false;
 
         var candidate = secret[Marker.Length..SeparatorIndex];
-        if (!candidate.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_')) return false;
+        if (!IsPrefix(candidate)) return false;
         prefix = candidate;
         return true;
     }

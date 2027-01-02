@@ -122,6 +122,7 @@ El árbol ubica responsabilidades. Solo enumera archivos que sirven como modelo 
 │   │   │   │   ├── Contracts/  peticiones y respuestas de administración
 │   │   │   │   ├── Controllers/  configuración de organización y Plataforma
 │   │   │   │   └── Mcp/  registro de herramientas de Integraciones
+│   │   │   │       ├── Views/  revisar y confirmar una acción en una vista, en `/mcp/vistas`
 │   │   │   │       └── Writers/  adaptadores de escritura de herramientas
 │   │   │   └── WhatsApp/
 │   │   │       ├── Contracts/  peticiones y consultas

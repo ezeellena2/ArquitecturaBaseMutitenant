@@ -34,7 +34,7 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
     [
         new()
         {
-            Id = ActionId, Version = 2, Kind = AssistantActionKind.Edit,
+            Id = ActionId, HasView = true, Version = 2, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage), Module = WhatsAppFeature.Key,
             AlsoRequires = [AssistantModule], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page,
             ConfirmIn = AssistantActionConfirmIn.Screen, Exposure = CapabilityExposure.Organization, Screen = "business.whatsapp.assistants.detail",
@@ -181,7 +181,8 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
                     ? current.Cases.SingleOrDefault(item => item.Id == row.Key)?.Name
                     : current.Knowledge?.Faq.SingleOrDefault(item => item.Id == row.Key)?.Question;
                 var label = WhatsAppAgentActionRowsPolicy.ReadFormId(row.Row) is { } id ? formNames[id] : name;
-                yield return new(value.Field, JsonSerializer.SerializeToElement(row, JsonSerializerOptions.Web), label, null);
+                yield return new(value.Field, JsonSerializer.SerializeToElement(row, JsonSerializerOptions.Web), label, null)
+                { RowLabels = RowLabelsOf(row.Row, formNames) };
             }
             yield break;
         }
@@ -189,7 +190,8 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
         if (value.Field == WhatsAppAgentActionFields.Limits)
         {
             foreach (var row in value.Resolved?.Deserialize<WhatsAppAgentActionRowsPolicy.InboxChange[]>(WhatsAppAgentActionRowsPolicy.InboxJson) ?? [])
-                yield return new(value.Field, JsonSerializer.SerializeToElement(row, WhatsAppAgentActionRowsPolicy.InboxJson), OptionLabel(row.Key.ToString()), null);
+                yield return new(value.Field, JsonSerializer.SerializeToElement(row, WhatsAppAgentActionRowsPolicy.InboxJson), OptionLabel(row.Key.ToString()), null)
+                { RowLabels = RowLabelsOf(row.Row, formNames) };
             yield break;
         }
 
@@ -201,6 +203,19 @@ internal sealed partial class WhatsAppAgentActionSource(ITenantContext tenant, I
         }
 
         yield return new(value.Field, value.Resolved ?? value.Written, value.Resolved is { } option ? OptionLabel(option.GetString()!) : null, value.Doubt);
+    }
+
+    // El nombre de cada opción y del formulario que propone una fila: la vista no muestra ni deduce un identificador.
+    private static Dictionary<string, string>? RowLabelsOf(JsonElement? row, Dictionary<Guid, string> formNames)
+    {
+        if (row is not { ValueKind: JsonValueKind.Object } cells) return null;
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var cell in cells.EnumerateObject())
+            if (cell.Name is "audience" or "input" or "action" or "reofferDeclined" && cell.Value.GetString() is { } option)
+                labels[cell.Name] = OptionLabel(option);
+        if (WhatsAppAgentActionRowsPolicy.ReadFormId(row) is { } form && formNames.TryGetValue(form, out var name))
+            labels[WhatsAppAgentActionFields.Form] = name;
+        return labels.Count == 0 ? null : labels;
     }
 
     private static AssistantActionResolvedValue? ChoiceValue<T>(AssistantActionInput input, bool exact) where T : struct, Enum =>

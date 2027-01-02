@@ -41,7 +41,7 @@ internal sealed class WhatsAppAttentionActionSource(IWhatsAppAttentionReader set
     [
         new()
         {
-            Id = ActionId, Version = 1, Kind = AssistantActionKind.Edit,
+            Id = ActionId, HasView = true, Version = 1, Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.WhatsApp.Manage), Module = WhatsAppFeature.Key,
             AlsoRequires = ["assistant"], SaveRoute = SaveRoute, Confirmation = AssistantActionConfirmation.Page,
             ConfirmIn = AssistantActionConfirmIn.Screen, Exposure = CapabilityExposure.Organization, Screen = "business.whatsapp.assistant",
@@ -98,7 +98,24 @@ internal sealed class WhatsAppAttentionActionSource(IWhatsAppAttentionReader set
         var values = resolution.Values.Select(value => value.Resolved is { } choice
             ? new AssistantActionValueView(value.Field, choice, WhatsAppConfigurationActionPolicy.Label(ActionKey, "Option." + choice.GetString()), value.Doubt)
             : new AssistantActionValueView(value.Field, value.Written, null, null)).ToArray();
-        return new AssistantActionReview(new(id, TargetLabel, Version(row)), values);
+        return new AssistantActionReview(new(id, TargetLabel, Version(row)), values)
+        {
+            Current =
+            [
+                .. CurrentOf(row.Customers, CustomersMode, CustomersReturnRule, CustomersIdleMinutes),
+                .. CurrentOf(row.Internal, InternalMode, InternalReturnRule, InternalIdleMinutes),
+            ],
+        };
+    }
+
+    private static AssistantActionValueView[] CurrentOf(WhatsAppInboxAttentionSettings inbox, string modeField, string returnField,
+        string minutesField)
+    {
+        return [Option(modeField, inbox.Mode.ToString()), Option(returnField, inbox.ReturnRule.ToString()),
+            new(minutesField, JsonSerializer.SerializeToElement(inbox.IdleMinutes), null, null)];
+
+        static AssistantActionValueView Option(string field, string value) =>
+            new(field, JsonSerializer.SerializeToElement(value), WhatsAppConfigurationActionPolicy.Label(ActionKey, "Option." + value), null);
     }
 
     async Task<Result<AssistantActionSaveRequest>> IAssistantActionPreparationSource.PrepareSaveAsync(

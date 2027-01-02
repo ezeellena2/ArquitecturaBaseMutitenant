@@ -71,6 +71,7 @@ internal sealed class RoleActionSource(
         new()
         {
             Id = "roles.create",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Create,
             Requirement = AssistantActionRequirement.Organization(Permissions.Roles.Manage),
@@ -91,6 +92,7 @@ internal sealed class RoleActionSource(
         new()
         {
             Id = "roles.edit",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Edit,
             Requirement = AssistantActionRequirement.Organization(Permissions.Roles.Manage),
@@ -105,6 +107,7 @@ internal sealed class RoleActionSource(
         new()
         {
             Id = "roles.remove",
+            HasView = true,
             Version = 1,
             Kind = AssistantActionKind.Remove,
             Requirement = AssistantActionRequirement.Organization(Permissions.Roles.Manage),
@@ -120,7 +123,7 @@ internal sealed class RoleActionSource(
     public IReadOnlyList<AssistantActionDefinition> Definitions => Actions;
 
     /// <summary>
-    /// Los alcances, o los permisos que quien pide puede dar: los del catálogo del alcance del campo del que depende, o de los
+    /// Los alcances, las empresas que puede ver o los permisos que quien pide puede dar: los del catálogo del alcance del campo del que depende, o de los
     /// dos catálogos si no hay.
     /// </summary>
     public async Task<Result<PagedResult<AssistantActionChoiceRow>>> ListChoicesAsync(AssistantActionChoiceRequest request,
@@ -143,6 +146,8 @@ internal sealed class RoleActionSource(
                 .Select(code => new AssistantActionChoiceRow(code, PermissionTexts.Permission(code)))
                 .OrderBy(row => row.Name, StringComparer.CurrentCulture)];
         }
+        else if (request.Field == CompanyField)
+            return await companies.PageAsync(await delegation.ReadHeldAsync(cancellationToken), request.Search, request.Page, cancellationToken);
         else return Invalid(request.Field, ValidationError.ErrorCode);
         // Los alcances y los permisos son catálogos cerrados, no una tabla.
         return AssistantActionInputs.PageOf(rows, request.Search, request.Page);
@@ -212,8 +217,8 @@ internal sealed class RoleActionSource(
 
         if (draft.RequireExactReferences && errors.Values.Any(codes => codes.Contains(RoleErrors.PermissionsNotHeldCode, StringComparer.Ordinal)))
             return RoleErrors.PermissionsNotHeld;
-        if (errors.Count > 0) return new ValidationError(errors);
-        return new AssistantActionResolution(action, target?.Id, target?.Version, values) { CompanyId = companyId };
+        return AssistantActionInputs.Close(draft,
+            new AssistantActionResolution(action, target?.Id, target?.Version, values) { CompanyId = companyId }, errors);
     }
 
     // Sus campos son fijos: ninguna de sus acciones arma los campos desde su destino.
@@ -230,12 +235,14 @@ internal sealed class RoleActionSource(
         var action = resolution.Action;
         var held = await delegation.ReadHeldAsync(cancellationToken);
         AssistantActionTargetView? target = null;
+        AssistantActionValueView[] current = [];
         RoleScope? scope = null;
         if (action.Target is not null)
         {
             if (await FindTargetAsync(resolution.TargetId, cancellationToken) is not { } role) return RoleErrors.NotFound;
             target = new(role.Id, RoleTexts.Name(role.Name), role.Version);
             scope = role.Scope;
+            if (action.Kind == AssistantActionKind.Edit) current = CurrentOf(role);
         }
 
         var views = new List<AssistantActionValueView>();
@@ -266,8 +273,15 @@ internal sealed class RoleActionSource(
             views.Add(new(PermissionsField, JsonSerializer.SerializeToElement(new { op = element.Op, id = element.Id }),
                 PermissionTexts.Permission(element.Id), element.Doubt));
         }
-        return new AssistantActionReview(target, views);
+        return new AssistantActionReview(target, views) { Current = current };
     }
+
+    private static AssistantActionValueView[] CurrentOf(RoleRow role) =>
+    [
+        new(NameField, JsonSerializer.SerializeToElement(RoleTexts.Name(role.Name)), null, null),
+        new(DescriptionField, JsonSerializer.SerializeToElement(role.Description), null, null),
+        .. role.Permissions.Select(code => AssistantActionInputs.Chosen(PermissionsField, code, PermissionTexts.Permission(code))),
+    ];
 
     /// <summary>
     /// Arma el pedido de la pantalla con lo resuelto (al editar, las operaciones sobre los permisos que el rol tiene ahora, con
