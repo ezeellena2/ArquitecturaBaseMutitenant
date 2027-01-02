@@ -73,12 +73,12 @@ internal sealed class HelpdeskVideoRepository(ApplicationDbContext db, ITenantCo
     {
         db.RequireTransaction();
         if (grant.Owner.TenantId != tenant.RequiredTenantId || grant.Owner.Use != HelpdeskVideoGrant.Use
-            || grant.MediaType != FileMediaTypes.VideoMp4 || grant.CompletedFileId.HasValue)
+            || !FileMediaTypes.ConvertibleVideos.Contains(grant.MediaType) || grant.CompletedFileId.HasValue)
             throw new ArgumentException("Invalid video grant.", nameof(grant));
 
         var previous = previousGrantId.HasValue ? Tracked(previousGrantId.Value) : null;
         db.Add(HelpdeskVideoGrant.Create(grant.GrantId, grant.Owner.UserId, grant.Owner.PeriodId, grant.ByteLength,
-            createdAtUtc, grant.ExpiresAtUtc, previous));
+            createdAtUtc, grant.ExpiresAtUtc, previous, grant.MediaType));
     }
 
     public async Task ReplaceAsync(FileUploadBlock block, CancellationToken ct)
@@ -113,7 +113,7 @@ internal sealed class HelpdeskVideoRepository(ApplicationDbContext db, ITenantCo
             ORDER BY "Id" FOR UPDATE
             """).AsTracking().SingleOrDefaultAsync(ct);
         if (grant?.CompletedFileId is not { } fileId || await LimitsAsync(ct) is not { } limits
-            || !limits.Allows(grant.ByteLength, FileMediaTypes.VideoMp4)) return null;
+            || !limits.Allows(grant.ByteLength, grant.MediaType)) return null;
 
         var available = await db.Set<StoredFile>().AsNoTracking().AnyAsync(file =>
             file.TenantId == tenantId && file.Id == fileId && file.Use == HelpdeskVideoGrant.Use
@@ -150,6 +150,6 @@ internal sealed class HelpdeskVideoRepository(ApplicationDbContext db, ITenantCo
 
     private static FileUploadGrant Map(HelpdeskVideoGrant row) => new(row.Id,
         new FileUploadOwner(row.TenantId, row.UserId, row.PeriodId, HelpdeskVideoGrant.Use), row.ByteLength,
-        FileMediaTypes.VideoMp4, row.ExpiresAtUtc)
+        row.MediaType, row.ExpiresAtUtc)
     { CompletedFileId = row.CompletedFileId };
 }

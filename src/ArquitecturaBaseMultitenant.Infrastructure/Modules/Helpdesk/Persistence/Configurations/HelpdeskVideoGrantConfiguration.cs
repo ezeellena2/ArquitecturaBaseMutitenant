@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Domain.Common;
 using ArquitecturaBaseMultitenant.Domain.Files;
 using ArquitecturaBaseMultitenant.Domain.Helpdesk;
 using ArquitecturaBaseMultitenant.Infrastructure.Persistence;
@@ -18,6 +19,8 @@ internal sealed class HelpdeskVideoGrantConfiguration : IEntityTypeConfiguration
             table.HasCheckConstraint("CK_HelpdeskVideoGrants_Transfer", """NOT "Consumed" OR "CompletedFileId" IS NULL""");
         });
         builder.HasKey(item => new { item.TenantId, item.Id });
+        // Una copia anterior no manda el formato: solo admitía MP4.
+        builder.Property(item => item.MediaType).HasMaxLength(TextLimits.ShortName).HasDefaultValue(FileMediaTypes.VideoMp4);
         builder.HasOne<Domain.Tenancy.Tenant>().WithMany().HasForeignKey(item => item.TenantId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<StoredFile>().WithMany().HasForeignKey(item => new { item.TenantId, item.CompletedFileId })
             .OnDelete(DeleteBehavior.Restrict);

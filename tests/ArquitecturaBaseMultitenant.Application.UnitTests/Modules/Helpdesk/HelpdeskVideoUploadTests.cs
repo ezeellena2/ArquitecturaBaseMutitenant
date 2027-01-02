@@ -52,7 +52,7 @@ public sealed class HelpdeskVideoUploadTests
         Assert.NotNull(enabled);
         Assert.Equal(limits.MaxBytes, enabled.MaxBytes);
         Assert.Equal(300, enabled.MaxDurationSeconds);
-        Assert.Equal(FileMediaTypes.VideoMp4, Assert.Single(enabled.MediaTypes));
+        Assert.Equal(FileMediaTypes.ConvertibleVideos, enabled.MediaTypes);
         var large = grant with { ByteLength = 4 * 1024 * 1024 + 1 };
         Assert.Equal(large.BlockLength(0), enabled.BlockBytes);
         Assert.Equal(1, large.BlockLength(1));

@@ -59,7 +59,7 @@ Si cambiás el ancho de la ventana o volvés de la vista de impresión, se conse
 
 ## Grabar la pantalla para mostrar el problema
 
-En computadora, **Grabar pantalla** aparece cuando Soporte admite video y el navegador permite grabar y reproducir MP4. Podés mostrar qué sucede mientras navegás desde el pedido o desde el panel de error. Antes de empezar, ocultá las notificaciones y los datos privados.
+En computadora, **Grabar pantalla** aparece cuando Soporte admite video y el navegador permite grabar en MP4 o WebM. Podés mostrar qué sucede mientras navegás desde el pedido o desde el panel de error. Antes de empezar, ocultá las notificaciones y los datos privados.
 
 1. Elegí **Grabar pantalla**, leé el aviso y tocá **Grabar**. El navegador te pide que elijas qué compartir. La grabación es sin audio. Si cancelás o denegás el permiso, podés seguir escribiendo.
 2. Repetí los pasos que causan el problema. La barra muestra el tiempo transcurrido y el límite.
@@ -71,12 +71,18 @@ Si tenés un solo destino, podés elegir **Cambiar organización** en la barra. 
 
 ## Revisar y subir el video
 
-Podés adjuntar un solo video MP4 por pedido si tu organización tiene habilitada la carga de video y el navegador puede reproducir MP4. Si no aparece **Adjuntar video**, podés seguir con el pedido por escrito.
+Podés adjuntar un solo video por pedido, en MP4, MOV o WebM, si la instalación admite la carga de video y el navegador puede reproducir MP4. Cualquiera de los tres se convierte y se guarda como MP4. Si no aparece **Adjuntar video**, podés seguir con el pedido por escrito.
 
-- **En computadora**, elegí **Adjuntar video** y seleccioná el archivo MP4.
-- **En el celular**, tocá **Adjuntar video**. Elegí **Galería** para buscar un MP4 guardado o **Cámara** para grabar uno nuevo si tu dispositivo lo permite.
+- **En computadora**, elegí **Adjuntar video** y seleccioná el archivo.
+- **En el celular**, tocá **Adjuntar video**. Elegí **Galería** para buscar un video guardado o **Cámara** para grabar uno nuevo si tu dispositivo lo permite.
 
 En **Video del pedido**, revisá el nombre, la duración y el tamaño. La aplicación quita los datos de ubicación del archivo, pero revisá lo que se ve y se escucha antes de compartirlo. Si la aplicación no puede leer el archivo o te avisa que no cumple los límites, elegí **Quitar video** y probá con otro. Cambiar la extensión no convierte el archivo.
+
+Algunos MOV de celular no se pueden ver en todos los navegadores antes de subirlos. En ese caso la pantalla lo avisa. Revisá el video en tu dispositivo y tocá **Subir video**. Si aparece **Video rechazado**, la aplicación no pudo convertirlo o dura más de lo permitido. Volvé a intentarlo o elegí otro.
+
+<Frame caption="Aunque no se vea la vista previa, podés subir el MOV. La aplicación lo comprueba al recibirlo.">
+  <img src="/manual/organizacion/img/soporte-video-mov.jpg" alt="Nuevo pedido con un archivo MOV, el aviso de que el navegador no puede mostrarlo y el botón Subir video." />
+</Frame>
 
 <Frame caption="En computadora, revisá el contenido del video antes de subirlo.">
   <img src="/manual/organizacion/img/soporte-video.jpg" alt="Nuevo pedido privado con la vista previa del MP4 y el botón Subir video." />
@@ -299,10 +305,11 @@ Si estás revisando el pedido en el celular y cambia el espacio disponible, al e
 - En computadora y celular, revisá **Lo que recibe soporte** con y sin clasificación disponible. Solo cuando está disponible debe aparecer **Lo ordena** con **La IA de la app**. No se muestran la prioridad, el componente ni el motivo interno. En ambos casos podés enviar el pedido.
 - Con una falla simulada, abrí la fila de **Sistema** en **De todos**. Comprobá que la referencia coincida con la de la ficha y que no aparezcan datos técnicos ni una caja para responder. Quitá el permiso de lectura general con la ficha abierta y verificá que desaparezca. Volvé a abrir el enlace y comprobá que siga sin mostrar la falla.
 - Prepará un video de prueba sin enviar el pedido. Al vencer el plazo para recuperarlo, comprobá que no se pueda adjuntar. El video de otro pedido que sí enviaste debe seguir disponible.
-- Con el grabador de prueba, probá un navegador que solo graba WebM. Verificá que no se ofrezca grabar ni se abra el selector. Probá con MP4 y comprobá que la barra muestre el límite en segundos que informó el servidor. Si el grabador entrega otro formato, verificá que vuelva el borrador sin adjuntar el video.
+- Con el grabador de prueba, probá un navegador que solo graba WebM. Grabá, detené y comprobá que la vista previa muestre la duración. Subí el video, enviá el pedido y reproducilo desde la ficha en otro navegador. Probá con MP4 y comprobá que la barra muestre el límite en segundos que informó el servidor. Si el grabador entrega otro formato, verificá que vuelva el borrador sin adjuntar el video.
 
 - En computadora, elegí **Adjuntar video** y seleccioná un MP4 de prueba. En el celular, tocá **Adjuntar video** y elegí el MP4 desde **Galería**. En ambos casos, comprobá la vista previa, tocá **Subir video** e interrumpí la carga al 64 %. Tocá **Reanudar** y comprobá que siga desde la última parte confirmada. Repetí con permiso vencido y con una versión distinta. Comprobá que no se mezclen partes ni se duplique el video. Quitalo y verificá que el texto siga en el borrador.
 - Elegí **Descargar video** y comprobá que el archivo se abra completo en tu dispositivo. Empezá otra descarga y, desde otra sesión, quitá el acceso. Verificá que no se guarde ningún archivo y que el video deje de ofrecerse. Repetí la descarga y cancelala.
+- Adjuntá un MOV grabado con un iPhone y un WebM. Subilos en dos pedidos distintos y comprobá que ambos se reproduzcan desde la ficha y que al descargarlos sean MP4, sin la ubicación del original. Cambiale la extensión a una imagen por **.mov** y verificá que se rechace sin perder el texto.
 - En un pedido privado, tocá **Reproducir video**. Desde otra sesión, quitá el acceso antes de que termine la autorización y comprobá que el video no empiece a reproducirse. Restablecé el acceso, reproducí una parte y volvé a quitarlo desde la otra sesión. Adelantá el video a una parte que todavía no se cargó. Verificá que la reproducción se detenga, que esa parte no aparezca y que no puedas volver a ver el video.
 
 - Con el grabador de prueba, prepará un pedido privado con título, detalle y captura. Probá desde el alta y desde el panel. Confirmá el aviso, navegá y detené la grabación. Verificá que vuelvan los cuatro datos y que el pedido siga sin enviarse. Quitá el video y comprobá que se conserve el texto.

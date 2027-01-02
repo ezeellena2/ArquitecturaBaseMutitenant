@@ -15,7 +15,7 @@ public sealed class LocalVideoAssemblerTests : IDisposable
     private readonly string root = Directory.CreateTempSubdirectory("s3-ensamble-").FullName;
     private readonly FakeTimeProvider clock = new();
     private readonly LocalFileStore store;
-    private readonly FileUploadGrant grant;
+    private FileUploadGrant grant;
     private readonly Inspector inspector = new();
     private readonly Intake intake = new();
     private bool revoked;
@@ -37,6 +37,17 @@ public sealed class LocalVideoAssemblerTests : IDisposable
         Assert.Equal(1, intake.Calls);
         Assert.False(intake.Discarded);
         Assert.Equal(grant.Owner.TenantId, file.OrganizationId);
+    }
+
+    [Theory]
+    [InlineData("video/quicktime")]
+    [InlineData("video/webm")]
+    public async Task Another_accepted_format_is_stored_as_the_same_clean_mp4(string mediaType)
+    {
+        grant = grant with { MediaType = mediaType };
+        inspector.MediaType = mediaType;
+        var file = await PrepareAsync(await PartsAsync());
+        Assert.Equal("video/mp4", file?.MediaType);
     }
 
     [Theory]
@@ -115,7 +126,8 @@ public sealed class LocalVideoAssemblerTests : IDisposable
 
     private sealed class Inspector : IVideoSanitizer
     {
-        public bool IsAvailable => true;
+        public VideoToolStatus Status => VideoToolStatus.Ready;
+        public string MediaType { get; set; } = "video/mp4";
         public int Calls { get; private set; }
         public TimeSpan? Duration { get; set; } = TimeSpan.FromMinutes(5);
         public Action? After { get; set; }
@@ -125,7 +137,7 @@ public sealed class LocalVideoAssemblerTests : IDisposable
             Calls++;
             Assert.Equal(0, source.Position);
             Assert.Equal(Chunk + 2, source.Length);
-            Assert.Equal("video/mp4", mediaType);
+            Assert.Equal(MediaType, mediaType);
             await clean.WriteAsync("clean"u8.ToArray(), ct);
             After?.Invoke();
             return Duration;

@@ -18,6 +18,8 @@ public sealed class HelpdeskVideoGrant : Entity, ITenantOwned
     public Guid ChainId { get; private set; }
     public long Revision { get; private set; }
     public long ByteLength { get; private set; }
+    /// <summary>Formato que se va a subir. El archivo terminado siempre es MP4.</summary>
+    public string MediaType { get; private set; } = FileMediaTypes.VideoMp4;
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime ExpiresAtUtc { get; private set; }
     public Guid? CompletedFileId { get; private set; }
@@ -30,15 +32,16 @@ public sealed class HelpdeskVideoGrant : Entity, ITenantOwned
     }
 
     public static HelpdeskVideoGrant Create(Guid id, Guid userId, Guid periodId, long byteLength, DateTime createdAtUtc,
-        DateTime expiresAtUtc, HelpdeskVideoGrant? previous)
+        DateTime expiresAtUtc, HelpdeskVideoGrant? previous, string mediaType = FileMediaTypes.VideoMp4)
     {
         if (userId == Guid.Empty) throw new ArgumentException("A user is required.", nameof(userId));
         if (periodId == Guid.Empty) throw new ArgumentException("An active period is required.", nameof(periodId));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(byteLength);
+        if (!FileMediaTypes.ConvertibleVideos.Contains(mediaType)) throw new ArgumentException("An accepted video type is required.", nameof(mediaType));
         if (createdAtUtc.Kind != DateTimeKind.Utc || expiresAtUtc.Kind != DateTimeKind.Utc || expiresAtUtc <= createdAtUtc)
             throw new ArgumentException("An ordered UTC window is required.", nameof(expiresAtUtc));
         if (previous is not null && (previous.Id == id || previous.UserId != userId || previous.PeriodId != periodId
-            || previous.ByteLength != byteLength || previous.ExpiresAtUtc > createdAtUtc || !previous.Retained(createdAtUtc)
+            || previous.ByteLength != byteLength || previous.MediaType != mediaType || previous.ExpiresAtUtc > createdAtUtc || !previous.Retained(createdAtUtc)
             || previous.CompletedFileId.HasValue || previous.Consumed))
             throw new ArgumentException("Cannot renew this video grant.", nameof(previous));
 
@@ -49,6 +52,7 @@ public sealed class HelpdeskVideoGrant : Entity, ITenantOwned
             ChainId = previous?.ChainId ?? id,
             Revision = previous is null ? 0 : checked(previous.Revision + 1),
             ByteLength = byteLength,
+            MediaType = mediaType,
             CreatedAtUtc = createdAtUtc,
             ExpiresAtUtc = expiresAtUtc,
         };
