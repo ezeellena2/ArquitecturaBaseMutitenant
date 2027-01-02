@@ -1,11 +1,14 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantBrowser;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.AssistantQualification;
 using ArquitecturaBaseMultitenant.Application.Models.AssistantActions;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Actions;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
+using ArquitecturaBaseMultitenant.Domain.Results;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 
@@ -136,15 +139,89 @@ public sealed class AssistantActionQualificationTests
         ChatMessage[] messages = [new(ChatRole.User, new string('a', 2_500))];
         Assert.Throws<InvalidOperationException>(() => budget.Reserve(messages, null));
         budget.SetPrices(2m, 10m);
-        // 1.000 tokens de entrada y 2.000 de salida: USD 0,022.
+        // 2.500 de texto y 2.000 de salida son USD 0,025; lo demás es lo que suma el sobre del pedido.
         var options = new ChatOptions { MaxOutputTokens = 2_000 };
-        Assert.Equal(0.022m, budget.Reserve(messages, options));
-        budget.Settle(0.022m, null);
-        Assert.Equal(0.022m, budget.SpentUsd);
-        budget.Reserve(messages, options);
+        var reserved = budget.Reserve(messages, options);
+        Assert.InRange(reserved, 0.025m, 0.029m);
+        budget.Settle(reserved, null);
+        Assert.Equal((reserved, reserved), (budget.SpentUsd, budget.LargestReserveUsd));
         Assert.Throws<QualificationBudgetException>(() => budget.Reserve(messages, options));
         Assert.True(budget.Exhausted);
-        Assert.Equal(2, budget.Calls);
+        Assert.Equal(1, budget.Calls);
+    }
+
+    [Fact]
+    public void The_last_call_cannot_pass_the_budget_even_if_the_provider_charges_every_byte_and_the_resent_reasoning()
+    {
+        const decimal cap = 0.50m;
+        var reasoning = string.Concat(Enumerable.Repeat("¿Cuál de los dos? 🤔 ", 200));
+        var signature = new string('S', 4_000);
+        var answer = string.Concat(Enumerable.Repeat("7f3c-áéñ-", 300));
+        ChatMessage[] messages =
+        [
+            new(ChatRole.System, "Reglas"), new(ChatRole.User, "Sacale el rol a Martín Paz"),
+            new(ChatRole.Assistant, [new TextReasoningContent(reasoning) { ProtectedData = signature },
+                new FunctionCallContent("1", "buscar", new Dictionary<string, object?> { ["texto"] = "Martín" })]),
+            new(ChatRole.Tool, [new FunctionResultContent("1", answer)]),
+        ];
+        var options = new ChatOptions { MaxOutputTokens = 2_048 };
+        var charged = System.Text.Encoding.UTF8.GetByteCount(reasoning + signature + answer + "ReglasSacale el rol a Martín PazbuscartextoMartín1");
+        var budget = new QualificationBudget(cap);
+        budget.SetPrices(2m, 10m);
+
+        while (!budget.Exhausted)
+        {
+            try { budget.Settle(budget.Reserve(messages, options), new() { InputTokenCount = charged, OutputTokenCount = 2_048 }); }
+            catch (QualificationBudgetException) { break; }
+        }
+
+        Assert.True(budget.Calls > 3, $"{budget.Calls}");
+        Assert.InRange(budget.SpentUsd, cap / 2, cap);
+    }
+
+    [Fact]
+    public void What_cannot_be_bounded_is_not_sent()
+    {
+        var budget = new QualificationBudget(60m);
+        budget.SetPrices(2m, 10m);
+        Assert.Throws<QualificationBudgetException>(() => budget.Reserve([new(ChatRole.User, [new UriContent("https://example.com/a.png", "image/png")])], null));
+        Assert.Equal(0, budget.Calls);
+    }
+
+    [Fact]
+    public async Task A_stream_that_breaks_after_its_first_count_is_charged_in_full()
+    {
+        var budget = new QualificationBudget(1m);
+        budget.SetPrices(2m, 10m);
+        using var client = (await new BudgetedChatClientFactory(new BrokenStream(), budget).CreateAsync(Ct)).Value;
+        await Assert.ThrowsAsync<HttpRequestException>(async () =>
+        {
+            await foreach (var _ in client.GetStreamingResponseAsync([new(ChatRole.User, "Hola")], null, Ct)) { }
+        });
+        Assert.Equal(budget.LargestReserveUsd, budget.SpentUsd);
+    }
+
+    /// <summary>Informa la entrada al empezar, como el proveedor, y se corta antes de decir cuánto contestó.</summary>
+    private sealed class BrokenStream : IChatClientFactory, IChatClient
+    {
+        public Task<Result<IChatClient>> CreateAsync(CancellationToken cancellationToken) => Task.FromResult(Result.Success<IChatClient>(this));
+
+        public Task<Result> ValidateKeyAsync(string key, Guid modelId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
+            ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            yield return new() { Contents = [new UsageContent(new() { InputTokenCount = 10, OutputTokenCount = 1 })] };
+            throw new HttpRequestException("The connection was cut.");
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose() { }
     }
 
     [Fact]
@@ -177,6 +254,7 @@ public sealed class AssistantActionQualificationTests
             model = plan.ProviderModelId,
             capUsd = cap,
             spentUsd = decimal.Round(report.SpentUsd, 4, MidpointRounding.AwayFromZero),
+            largestReserveUsd = decimal.Round(report.LargestReserveUsd, 4, MidpointRounding.ToPositiveInfinity),
             calls = report.Calls,
             stoppedBy = report.StoppedBy,
             cases = report.Results.Select(row => new

@@ -31,7 +31,7 @@ namespace ArquitecturaBaseMultitenant.Api.IntegrationTests.TestFeatures.Assistan
 internal sealed record QualificationPlan(IReadOnlyList<string> Actions, int Attempts, int Generals, string ProviderModelId, decimal CapUsd);
 
 internal sealed record QualificationReport(IReadOnlyList<QualificationResult> Results, IReadOnlyList<AssistantActionQualification> Qualified,
-    decimal SpentUsd, int Calls, string? StoppedBy);
+    decimal SpentUsd, decimal LargestReserveUsd, int Calls, string? StoppedBy);
 
 /// <summary>
 /// Corre los casos por la API de verdad, con PostgreSQL, permisos y fuentes reales, y cambia solo de dónde contesta el modelo. Cada caso
@@ -62,7 +62,7 @@ internal sealed class QualificationRunner(ApiFactory factory, QualificationPlan 
             await RunStageAsync(host, await GeneralAsync(host), attempt);
         var today = DateOnly.FromDateTime(host.Services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
         var qualified = QualificationGrader.Qualified(plan.Actions, results, plan.Attempts, plan.Generals, plan.ProviderModelId, today);
-        return new(results, qualified, budget.SpentUsd, budget.Calls, stoppedBy);
+        return new(results, qualified, budget.SpentUsd, budget.LargestReserveUsd, budget.Calls, stoppedBy);
     }
 
     private WebApplicationFactory<Program> CreateHost() => factory.WithWebHostBuilder(builder =>
@@ -99,7 +99,9 @@ internal sealed class QualificationRunner(ApiFactory factory, QualificationPlan 
             var db = services.GetRequiredService<ApplicationDbContext>();
             var model = await db.Set<AssistantModelPrice>().SingleOrDefaultAsync(row => row.ProviderModelId == plan.ProviderModelId, ct)
                 ?? throw new InvalidOperationException($"The catalog has no model {plan.ProviderModelId}.");
-            budget.SetPrices(model.InputPrice.Amount, model.OutputPrice.Amount);
+            // Con el tramo caro de los pedidos largos, si el modelo tiene uno.
+            budget.SetPrices(Math.Max(model.InputPrice.Amount, model.Technical?.LongInput?.Amount ?? 0),
+                Math.Max(model.OutputPrice.Amount, model.Technical?.LongOutput?.Amount ?? 0));
             var settings = await db.Set<AssistantPlatformSettings>().SingleAsync(ct);
             settings.Update(model.Id, [model.Id], settings.Effort, 100, new Money(1000m, CurrencyCode.Create("USD").Value), settings.PersonalEnabled,
                 settings.RetentionDays);

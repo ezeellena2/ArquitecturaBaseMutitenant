@@ -84,6 +84,7 @@ function correr() {
   for (const caso of resultado.cases.filter((fila) => fila.verdict !== 'Passed'))
     console.log(`  ${caso.verdict === 'Failed' ? 'FALLÓ' : 'INCONCLUSO'} ${caso.id} (vuelta ${caso.attempt}): ${caso.reason}`)
   console.log(`Gasto medido: ${pedido.real ? dolares(resultado.spentUsd) : 'ninguno'} · ${resultado.calls} llamadas${resultado.stoppedBy ? ` · cortó por ${resultado.stoppedBy}` : ''}`)
+  console.log(`Lo más que se reservó para una llamada: ${dolares(resultado.largestReserveUsd)}. El tope tiene que dejar libre eso además de lo que se estima gastar.`)
   console.log(`Pasaron: ${resultado.qualified.map((fila) => `${fila.action}@${fila.version}`).join(', ') || 'ninguna'}`)
   console.log(`Detalle: ${pedido.salida}`)
   if (!pedido.guardar) return
