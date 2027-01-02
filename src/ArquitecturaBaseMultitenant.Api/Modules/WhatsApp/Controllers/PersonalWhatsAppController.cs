@@ -19,7 +19,8 @@ namespace ArquitecturaBaseMultitenant.Api.Modules.WhatsApp.Controllers;
 [Access(Access.Consumer)]
 [FeatureGate(WhatsAppFeature.Key)]
 public sealed partial class PersonalWhatsAppController(IPersonalWhatsAppService service, IPersonalWhatsAppAccountService accountChats,
-    IPersonalWhatsAppChatLinkService chatLinks)
+    IPersonalWhatsAppChatLinkService chatLinks, IWhatsAppAssistantConsentService assistantConsent,
+    IWhatsAppAssistantConsentReadService assistantStates)
     : ControllerBase
 {
     [HttpGet("conversations")]

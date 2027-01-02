@@ -1396,6 +1396,9 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BindingId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ChannelReads")
+                        .HasColumnType("text");
+
                     b.PrimitiveCollection<Guid[]>("ContextMessageIds")
                         .IsRequired()
                         .HasColumnType("uuid[]");
@@ -1465,6 +1468,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("CallStarted")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Channel")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<Guid?>("ChannelConversationId")
                         .HasColumnType("uuid");

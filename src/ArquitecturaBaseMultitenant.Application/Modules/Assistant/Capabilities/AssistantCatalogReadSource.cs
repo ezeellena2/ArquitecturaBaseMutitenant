@@ -30,7 +30,7 @@ internal sealed class AssistantCatalogReadSource(Func<IAssistantCapabilityCatalo
                 [Access.Business] = Permissions.Assistant.Use,
                 [Access.Platform] = PlatformPermissions.Assistant.Use,
             },
-            Exposure = CapabilityExposure.Person.Without(CapabilityChannel.WhatsApp, "Esta guía está disponible en el Asistente de la aplicación."),
+            Exposure = CapabilityExposure.Person,
             Routes = ["GET api/me/assistant/capabilities", "GET api/organization/assistant/capabilities", "GET api/platform/assistant/capabilities"],
             Screen = CapabilityScreen.PerAccess(business: "business.assistant.capabilities",
                 consumer: "personal.assistant.capabilities", platform: "platform.assistant.capabilities"),

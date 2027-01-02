@@ -1,3 +1,6 @@
+using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
+using Microsoft.Extensions.Options;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
@@ -9,7 +12,8 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 
 /// <summary>Arma la configuración visible del Asistente con los modelos y precios disponibles para cada cuenta.</summary>
 internal sealed class AssistantSettingsBuilder(IAssistantSettingsReader settings, IAssistantModelReader models,
-    ITenantAdminReader owners, ITenantContext tenant, AssistantConnectionPolicy connection, ModuleLimitResolver limits)
+    ITenantAdminReader owners, ITenantContext tenant, AssistantConnectionPolicy connection, ModuleLimitResolver limits,
+    IFeatureService features, IOptions<AssistantOptions> options)
 {
     internal async Task<OrganizationAssistantSettingsResponse> BuildAsync(CancellationToken ct)
     {
@@ -44,6 +48,7 @@ internal sealed class AssistantSettingsBuilder(IAssistantSettingsReader settings
             ProviderIssue = issue,
             UnsupportedProvider = unsupported,
             EmployeeWhatsAppEnabled = organization?.EmployeeWhatsAppEnabled ?? false,
+            EmployeeWhatsAppAvailable = options.Value.Channel.PersonQuestionsEnabled && await features.IsEnabledAsync("whatsapp", ct),
         };
     }
 

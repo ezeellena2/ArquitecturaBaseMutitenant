@@ -137,6 +137,23 @@ public sealed class LinkedPersonAssistantTests
         Assert.Equal(AccessErrors.Wrong, (await f.Port.ReadAsync(turn, Ct)).Error);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_read_that_changed_is_not_reported_as_a_lost_permission(bool permitted)
+    {
+        var f = new Fixture();
+        var turn = (await f.Port.AskAsync(f.Question, Ct)).Value;
+        // La misma consulta ya no trae lo mismo.
+        var read = new ReadCapability("probe_read", 1, Access.Business, [Permissions.Company.Members.Read], null, [])
+        { Exposure = CapabilityExposure.Person, Routes = [], Screen = null };
+        f.Reads = [f.Reads![0] with { Recheck = CapabilityReadCheck.Restore(read, System.Text.Json.JsonSerializer.SerializeToElement(new { }), _ => false) }];
+        if (!permitted) f.Companies.Remove(f.Company);
+        var answer = await f.Port.ReadAsync(turn, Ct);
+        if (!permitted) Assert.Equal(AccessErrors.Wrong, answer.Error);
+        else Assert.Equal((LinkedPersonAnswerState.Changed, null), (answer.Value.State, answer.Value.Text));
+    }
+
     [Fact]
     public async Task A_different_message_cannot_reuse_a_receipt_and_revocation_during_admission_hides_it()
     {

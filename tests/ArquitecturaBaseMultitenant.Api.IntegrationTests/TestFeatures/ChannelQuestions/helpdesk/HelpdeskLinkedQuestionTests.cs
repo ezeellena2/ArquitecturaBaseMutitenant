@@ -1,9 +1,9 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.Helpdesk;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Modules.WhatsApp;
 using ArquitecturaBaseMultitenant.Api.IntegrationTests.Support;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Models.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Models.Conversations;
@@ -11,7 +11,6 @@ using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Request;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Integrations;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
-using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Tools;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Models;
@@ -40,13 +39,17 @@ public sealed class HelpdeskLinkedQuestionTests(ApiFactory factory)
     {
         var state = new Simulation();
         using var installed = HelpdeskTestHost.Installed(factory);
-        using var host = installed.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        using var host = installed.WithWebHostBuilder(builder =>
         {
-            services.AddScoped<WhatsAppLinkedQuestionRequester>();
-            services.AddScoped<ILinkedPersonAssistant, LinkedPersonAssistantRequester>();
-            services.AddSingleton(state);
-            services.AddScoped<ILinkedPersonTurnSource, SimulatedTurn>();
-        }));
+            builder.UseSetting("Assistant:Channel:PersonQuestionsEnabled", "true");
+            builder.ConfigureTestServices(services =>
+            {
+                services.TryAddScoped<WhatsAppLinkedQuestionRequester>();
+                services.AddSingleton(state);
+                services.RemoveAll<ILinkedPersonTurnSource>();
+                services.AddScoped<ILinkedPersonTurnSource, SimulatedTurn>();
+            });
+        });
         using var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
         var account = await AccountJourney.RegisterAsync(host, client, Ct);
         var tenant = await HelpdeskRequestPersistenceTests.EnableAsync(host, client, account, "Mis consultas");
@@ -94,7 +97,9 @@ public sealed class HelpdeskLinkedQuestionTests(ApiFactory factory)
             return Result.Success();
         }, CommitPolicy.OnSuccess, Ct);
         Assert.True(saved.IsSuccess);
-        Assert.True((await ReadAsync()).IsFailure);
+        // Conserva el permiso y cambió el contenido: no sale el texto, y tampoco se dice que perdió el acceso.
+        var replaced = await ReadAsync();
+        Assert.Equal((LinkedPersonAnswerState.Changed, null), (replaced.Value.State, replaced.Value.Text));
         Assert.Equal(1, state.Admissions);
         Assert.Equal(2, state.Reads);
     }

@@ -112,6 +112,9 @@ public sealed class CapabilityCoverageTests
             .Concat(FormDocumentReviewRoutes()).Concat(AssistantChannelRoutes()).Concat(HelpdeskPersonalWrites())
             .Append("POST api/organization/modules/{key}/requests")
             .Append("DELETE api/organization/modules/requests/{id}")
+            // E2: cada persona decide con su sesión sobre su WhatsApp, y una credencial no decide por ella.
+            .Append("PUT api/me/whatsapp/assistant")
+            .Append("DELETE api/organization/whatsapp/members/{memberid}/assistant")
             .Append("POST api/me/data-export")
             .Append("DELETE api/organization/forms/catalogs/{id}/deletion")
             .Append("POST api/organization/whatsapp/broadcasts/{id}/reschedule").ToHashSet(Routes);

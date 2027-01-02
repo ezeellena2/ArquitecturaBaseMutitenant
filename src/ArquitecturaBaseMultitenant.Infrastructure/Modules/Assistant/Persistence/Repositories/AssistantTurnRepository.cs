@@ -24,6 +24,18 @@ internal sealed class AssistantTurnRepository(ApplicationDbContext db, IEnumerab
         if (row is not null && db.Entry(row).State == EntityState.Unchanged) await db.Entry(row).ReloadAsync(ct);
         return row;
     }
+    public async Task<AssistantChannelQuestionRow?> FindChannelQuestionAsync(Guid owner, Guid turnId, CancellationToken ct)
+    {
+        if (tenant.TenantId is not { } organization) return null;
+        var row = await (from turn in db.Set<AssistantTurn>().AsNoTracking()
+                         join message in db.Set<AssistantMessage>().AsNoTracking()
+                             on new { turn.TenantId, Id = turn.UserMessageId } equals new { message.TenantId, message.Id }
+                         where turn.TenantId == organization && turn.Id == turnId && db.Set<AssistantConversation>().Any(parent =>
+                             parent.TenantId == organization && parent.Id == turn.ConversationId && parent.OwnerUserId == owner)
+                         select new { turn.ConversationId, message.ContextJson }).SingleOrDefaultAsync(ct);
+        return AssistantMessageContextStorage.TryReadChannel(row?.ContextJson) is { } origin ? new(row!.ConversationId, origin) : null;
+    }
+
     public Task BindAttachmentsAsync(Guid owner, Access access, Guid conversationId, Guid messageId, IReadOnlyList<Guid> ids, CancellationToken ct) => attachments.BindAsync(owner, access, conversationId, messageId, ids, ct);
     /// <summary>
     /// Un turno listo para tomar: pendiente, o en curso con el lease vencido. 0064 §6: lo que selló un motor más nuevo espera a la

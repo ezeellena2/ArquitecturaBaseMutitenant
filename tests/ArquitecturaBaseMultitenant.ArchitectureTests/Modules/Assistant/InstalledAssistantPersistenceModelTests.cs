@@ -106,7 +106,7 @@ public sealed class InstalledAssistantPersistenceModelTests
         Assert.Equal("platform", work.GetSchema());
         var expected = new[]
         {
-            "Access", "AuthoringHandoffKind", "AuthoringHandoffProposalId", "CallSequence", "CallStarted", "ChannelId",
+            "Access", "AuthoringHandoffKind", "AuthoringHandoffProposalId", "CallSequence", "CallStarted", "Channel", "ChannelId",
             "ChannelConversationId", "CreatedAtUtc", "Culture", "DeadlineAtUtc",
             "Effort", "EngineVersion", "Funding",
             "Id", "LeaseExpiresAtUtc", "LeaseId", "ModelId", "OwnerUserId", "ProviderModelId", "QueuedAtUtc", "ScopeTenantId",

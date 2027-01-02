@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -94,6 +95,19 @@ public static class AssistantMessageContextStorage
         }
         catch (JsonException) { return null; }
     }
+
+    /// <summary>De qué chat vino la pregunta y, si eligió una opción, cuál. No lleva el teléfono ni el texto.</summary>
+    public static string SerializeChannel(LinkedPersonOrigin origin, AssistantMessageChoiceInput? selection) =>
+        JsonSerializer.Serialize(new ChannelContext(origin, selection?.MessageId, selection?.ChoiceId), Json);
+
+    public static LinkedPersonOrigin? TryReadChannel(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return JsonSerializer.Deserialize<ChannelContext>(json, Json)?.WhatsApp; }
+        catch (JsonException) { return null; }
+    }
+
+    private sealed record ChannelContext(LinkedPersonOrigin? WhatsApp, Guid? MessageId, Guid? ChoiceId);
 
     public static string SerializeUser(AssistantMessageContextResponse context)
     {

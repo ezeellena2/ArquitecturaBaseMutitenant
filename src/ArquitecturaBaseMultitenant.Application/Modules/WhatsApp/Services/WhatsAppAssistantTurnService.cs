@@ -23,7 +23,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// </summary>
 internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats,
     WhatsAppAgentResolver resolver, IConversationAgent agent, WhatsAppAssistantTurnPolicy policy, WhatsAppConversationTurnBuilder turns,
-    WhatsAppAssistantTurnWriter writer, IWhatsAppConversationAuthoringService authoring, OrganizationTurnIssuer issuer,
+    WhatsAppAssistantTurnWriter writer, WhatsAppEmployeeRequestRequester employees, OrganizationTurnIssuer issuer,
     IUnitOfWork unitOfWork, TimeProvider clock, ILogger<WhatsAppAssistantTurnService> logger)
     : IWhatsAppAssistantTurnService
 {
@@ -119,6 +119,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
     private async Task<Result?> RunBurstAsync(RunWhatsAppAssistantTurn message, bool park, CancellationToken ct)
     {
         if (await CurrentChatAsync(message, ct) is not { } chat) return await ParkAsync(message, park, ct);
+        if (await employees.TryAskAsync(chat, message, ct)) return await ParkAsync(message, park, ct);
         if (await PrepareAsync(chat, message, ct) is not { } turn)
             return message.Manual
                 ? await StoreDraftAsync(message, null, null, park, ct)
@@ -161,7 +162,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
             !turn.Turn.Messages.Any(item => item.IsIncoming && item.Id != trigger.Id && item.AtUtc >= chat.AssistantBurstStartedAtUtc))
             return await StoreAsync(message, turn, null, null, park, ct);
 
-        if (!requestsPerson && await authoring.TryApplyTurnAsync(message, turn, ct)) return await ParkAsync(message, park, ct);
+        if (!requestsPerson && await employees.TryAuthorAsync(message, turn, ct)) return await ParkAsync(message, park, ct);
         var (prepared, proposed) = await ExecuteWithFallbackAsync(chat, message, turn, agent.ProposeAsync, ct);
         // El pedido lo hizo la persona. También prevalece si la propuesta mixta se descartó o sigue en curso.
         if (requestsPerson)

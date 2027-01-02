@@ -76,6 +76,12 @@ public sealed partial class RouteIsolationMatrixTests
         cases["DELETE /api/platform/whatsapp/templates/{id:guid}"] = Foreign(w => Platform($"/api/platform/whatsapp/templates/{w.B("whatsapp.template")}?version=1"));
         cases["GET /api/me/whatsapp/conversations/{id:guid}"] = Foreign(w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}"));
         cases["DELETE /api/me/whatsapp/conversations/{id:guid}/link"] = Foreign(w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}/link"));
+        cases["GET /api/me/whatsapp/conversations/{id:guid}/assistant"] = Foreign(w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}/assistant"));
+        cases["PUT /api/me/whatsapp/conversations/{id:guid}/assistant"] = Foreign(
+            w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}/assistant", new { allowed = true, noticeVersion = "1" }),
+            w => Consumer($"/api/me/whatsapp/conversations/{w.B("whatsapp.link")}/assistant", new { allowed = false, noticeVersion = (string?)null }));
+        cases[$"GET {root}/members/{{memberid:guid}}/assistant"] = Foreign(w => Business($"{root}/members/{w.B("member")}/assistant"));
+        cases[$"DELETE {root}/members/{{memberid:guid}}/assistant"] = Foreign(w => Business($"{root}/members/{w.B("member")}/assistant"));
         foreach (var path in new[] { "/code", "/link" })
             cases[$"POST /api/me/whatsapp/chats/{{linkid:guid}}{path}"] =
                 Shared("E21 K1 publica un 501 sin leer identificadores. B17 prueba los vínculos ajenos al conectar los servicios.");

@@ -40,6 +40,11 @@ consulta | OutboxRetentionRepository -> platform.OutboxMessages | purga-de-envio
 consulta | PlatformAccountReader -> platform.OutboxMessages | aparente
 # La copia usa PlatformStoredFiles. La rama de StoredFiles del lector compartido no interviene.
 consulta | StoredFileReader -> platform.DataExports | aparente
+consulta | WhatsAppAssistantConsentReader -> engagement.WhatsAppConversationLinks | copia-personal
+consulta | WhatsAppAssistantConsentReader -> tenant.Members | entrada-whatsapp
+consulta | WhatsAppAssistantConsentReader -> tenant.WhatsAppMemberAssistantAccesses | entrada-whatsapp
+consulta | WhatsAppAssistantConsentRepository -> engagement.WhatsAppConversationLinks | copia-personal
+consulta | WhatsAppAssistantConsentRepository -> tenant.WhatsAppMemberAssistantAccesses | entrada-whatsapp
 consulta | WhatsAppAssistantTurnReader -> identity.WhatsAppChannels | numero
 consulta | WhatsAppBroadcastReader -> identity.WhatsAppChannels | numero
 consulta | WhatsAppBroadcastReader -> identity.WhatsAppMessages | estado-de-difusion
@@ -244,6 +249,8 @@ transacción | PlatformWhatsAppTeamService.DeleteAsync -> tenant.WhatsAppChats |
 transacción | PlatformWhatsAppTeamService.DeleteAsync -> tenant.WhatsAppTeams | aparente
 transacción | PlatformWhatsAppTeamService.SaveAsync -> tenant.WhatsAppTeamNotices | aparente
 transacción | RoleService.UpdateAsync -> tenant.WhatsAppChats | cambio-de-acceso
+transacción | WhatsAppAssistantDeliveryService.BeginAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppAssistantDeliveryService.BeginAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppAssistantTurnService.StoreAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppAssistantTurnService.StoreAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppBroadcastDispatchService.DispatchNextAsync -> identity.WhatsAppChannels | frenar-difusion
@@ -282,6 +289,10 @@ transacción | WhatsAppInboundService.ProcessAsync -> tenant.WhatsAppMemberAssis
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredOrganizationChatsAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppMessageRetentionService.ClearExpiredPlatformChatsAsync -> tenant.StoredFiles | aparente
+transacción | WhatsAppPersonQuestionService.ConsumeAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppPersonQuestionService.ConsumeAsync -> engagement.WhatsAppLinkedMessages | copia-personal
+transacción | WhatsAppPersonQuestionService.TryTakeBurstAsync -> engagement.WhatsAppConversationLinks | copia-personal
+transacción | WhatsAppPersonQuestionService.TryTakeBurstAsync -> engagement.WhatsAppLinkedMessages | copia-personal
 transacción | WhatsAppPhoneImportService.ImportAsync -> tenant.WhatsAppChats | aparente
 transacción | WhatsAppSuggestionService.SendAsync -> engagement.WhatsAppConversationLinks | copia-personal
 transacción | WhatsAppSuggestionService.SendAsync -> engagement.WhatsAppLinkedMessages | copia-personal
@@ -295,6 +306,7 @@ bloqueo | AssistantChannelLedgerService.BeginPreviewAsync -> identity.AspNetUser
 bloqueo | AssistantConversationService.CreateAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantConversationService.QuickAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantConversationService.SendAsync -> identity.AspNetUsers | guarda-de-cuenta
+bloqueo | AssistantPersonTurnService.TryAdmitAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.BeginCallAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.BeginTitleAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | AssistantTurnService.CheckpointAsync -> identity.AspNetUsers | guarda-de-cuenta
@@ -322,7 +334,6 @@ bloqueo | OrganizationUserService.RemoveAsync -> identity.AspNetUsers | fin-de-m
 bloqueo | OrganizationUserService.RevokeCompanyInvitationAsync -> identity.AspNetUsers | fin-de-membresia
 bloqueo | OrganizationUserService.RevokeInvitationAsync -> identity.AspNetUsers | fin-de-membresia
 bloqueo | OrganizationUserService.UpdateAsync -> tenant.Roles | cambio-de-acceso
-bloqueo | WhatsAppAssistantDeliveryService.BeginAsync -> engagement.WhatsAppConversationLinks | autoria-por-chat
 bloqueo | WhatsAppFlowReplyLossService.ConsumeAsync -> identity.WhatsAppMessages | respuesta-perdida
 bloqueo | WhatsAppInboundService.ProcessAsync -> identity.AspNetUsers | guarda-de-cuenta
 bloqueo | WhatsAppPhoneImportService.ImportAsync -> tenant.Roles | aparente

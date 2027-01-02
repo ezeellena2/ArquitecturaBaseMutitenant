@@ -5,14 +5,17 @@ using ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 
-/// <summary>Consolida el intento fallido y devuelve el cupo cuando no llegó a salir.</summary>
+/// <summary>Consolida el intento fallido y devuelve el cupo cuando no llegó a salir. Con el envío terminado, sigue lo que lo esperaba.</summary>
 internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, IWhatsAppAssistantActionRepository actions,
-    IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, WhatsAppAssistantTurnIssuer turns, TimeProvider clock)
+    IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, WhatsAppAssistantTurnIssuer turns,
+    WhatsAppPersonHandoffWriter people, TimeProvider clock)
 {
     internal async Task RecordAsync(Guid outboxMessageId, bool expired, CancellationToken ct)
     {
-        if (tenant.TenantId is null || await actions.GetDeliveryForUpdateAsync(outboxMessageId, ct) is not { } action ||
-            !expired && !await actions.IsTerminalFailureAsync(outboxMessageId, ct)) return;
+        if (tenant.TenantId is null || await actions.GetDeliveryForUpdateAsync(outboxMessageId, ct) is not { } action) return;
+        var failed = expired || await actions.IsTerminalFailureAsync(outboxMessageId, ct);
+        await people.RequestAsync(action, failed, ct);
+        if (!failed) return;
 
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         if (!action.TryConsolidate(nowUtc)) return;

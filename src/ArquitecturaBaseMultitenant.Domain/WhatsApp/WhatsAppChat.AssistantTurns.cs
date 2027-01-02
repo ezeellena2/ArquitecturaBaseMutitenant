@@ -4,8 +4,9 @@ namespace ArquitecturaBaseMultitenant.Domain.WhatsApp;
 
 public sealed partial class WhatsAppChat
 {
-    private static readonly TimeSpan AssistantTurnDebounce = TimeSpan.FromSeconds(4);
-    private static readonly TimeSpan AssistantBurstLimit = TimeSpan.FromSeconds(15);
+    /// <summary>Cuánto se espera otro mensaje antes de contestar y cuánto puede durar, como mucho, una ráfaga.</summary>
+    public static readonly TimeSpan AssistantTurnDebounce = TimeSpan.FromSeconds(4);
+    public static readonly TimeSpan AssistantBurstLimit = TimeSpan.FromSeconds(15);
     public const int AssistantTraceParentLength = 55;
 
     public DateTime? AssistantBurstStartedAtUtc { get; private set; }

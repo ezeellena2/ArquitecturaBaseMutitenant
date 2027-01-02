@@ -5,6 +5,8 @@ public static class WhatsAppFeature
 {
     public const string Key = "whatsapp";
     public const int FreeServiceMessagesPerMonth = 1000;
+    /// <summary>Los teléfonos de una cuenta que se muestran para permitir el Asistente: los primeros, con el principal adelante.</summary>
+    public const int MaxAccountPhones = 20;
     public const int MaxMenuOptions = 10;
     public const int MaxPhoneImport = 200;
     public const int MaxImportRows = 5000;

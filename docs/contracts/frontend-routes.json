@@ -80,6 +80,12 @@
     ]
   },
   {
+    "path": "/mensajes/asistente",
+    "accesses": [
+      "consumer"
+    ]
+  },
+  {
     "path": "/org",
     "accesses": [
       "business"
@@ -105,6 +111,12 @@
   },
   {
     "path": "/org/asistente/uso",
+    "accesses": [
+      "business"
+    ]
+  },
+  {
+    "path": "/org/asistente/whatsapp",
     "accesses": [
       "business"
     ]

@@ -121,6 +121,19 @@ internal sealed class WhatsAppQueuedMessageContributor : IQueuedMessageContribut
             requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName, executionTimeout: AssistantTurnTimeout,
             fairness: QueuedMessageFairness.PerItemUntilTurn("Uno por documento que llega por WhatsApp: una organización los recibe en ráfaga; pasa a turno en KAN-705 (ADR 0080).")) with
             { Function = "whatsapp.forms", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
+        // Repetirlos no repite nada: la pregunta entra con la clave de su mensaje y la respuesta deja una sola fila por turno.
+        QueuedMessageDefinition.For<AskWhatsAppPersonQuestion>(
+            "whatsapp.ask-person-question", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
+            fairness: QueuedMessageFairness.Bounded("Una por pregunta de un empleado, con su cupo diario del Asistente como tope.")) with
+            { Function = "whatsapp.assistant", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
+        QueuedMessageDefinition.For<DeliverWhatsAppPersonAnswer>(
+            "whatsapp.deliver-person-answer", DefaultRetries, requiresKeyRing: true, queue: WhatsAppModule.AssistantQueueName,
+            fairness: QueuedMessageFairness.Bounded("Una por pregunta admitida de un empleado, cuando termina su turno.")) with
+            { Function = "whatsapp.assistant", ResolvesTenantKind = true, OnInterruption = QueuedMessageInterruption.Retry },
+        QueuedMessageDefinition.For<ResumeWhatsAppPersonQuestion>(
+            "whatsapp.resume-person-question", DefaultRetries, requiresKeyRing: true, runsAsPlatform: true, queue: WhatsAppModule.AssistantQueueName,
+            fairness: QueuedMessageFairness.Bounded("Una cada vez que una persona permite su Asistente en un chat.")) with
+            { Function = "whatsapp.assistant", OnInterruption = QueuedMessageInterruption.Retry },
         QueuedMessageDefinition.For<SyncWhatsAppTemplates>(
             "whatsapp.sync-templates",
             QueuedMessageDefinition.DoublingDelays(TimeSpan.FromSeconds(30), TimeSpan.FromHours(1), TimeSpan.FromDays(1)),

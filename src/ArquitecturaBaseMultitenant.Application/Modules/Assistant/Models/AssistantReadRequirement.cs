@@ -16,6 +16,8 @@ public sealed record AssistantReadRequirement(IReadOnlyList<string> Permissions,
     IReadOnlySet<Guid>? CompanyIds)
 {
     internal CapabilityReadCheck? Recheck { get; init; }
+    /// <summary>La huella de lo que se leyó, para repetir la consulta al entregar por un canal en otro proceso.</summary>
+    internal AssistantReadProof? Proof { get; init; }
     internal bool ExternalText { get; init; }
     internal IReadOnlyList<PendingItem> PendingItems { get; init; } = [];
     internal IReadOnlyList<string> AlsoRequires { get; init; } = [];

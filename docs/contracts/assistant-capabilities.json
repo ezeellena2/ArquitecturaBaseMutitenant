@@ -28,7 +28,7 @@
         {
           "channel": "whatsapp",
           "on": false,
-          "reason": "Esta gu\u00EDa est\u00E1 disponible en el Asistente de la aplicaci\u00F3n."
+          "reason": "El WhatsApp de una organizaci\u00F3n no accede a la cuenta personal."
         },
         {
           "channel": "mcp",

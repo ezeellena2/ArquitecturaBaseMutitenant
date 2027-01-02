@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Models.Idempotency;
@@ -20,7 +21,7 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         AssistantMessageContextInput? context = null) => preparation.BuildAsync(conversationId, ct, context);
 
     internal async Task<Result<AssistantTurnAdmission>> AdmitAsync(Guid conversationId, SendAssistantMessageRequest input,
-        AssistantTurnPreparation prepared, CancellationToken ct)
+        AssistantTurnPreparation prepared, CancellationToken ct, AssistantPersonAdmission? person = null)
     {
         var actor = prepared.Actor;
         var request = requests.Request ?? throw new InvalidOperationException("A durable request is required.");
@@ -28,7 +29,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         if (locked.IsFailure) return locked.Error;
         if (await durable.GetByKeyAsync(actor.OwnerUserId, actor.Access, request.Key, ct) is { } existing)
             return existing.BodyHash != request.BodyHash || existing.Route != request.Route ? RequestErrors.IdempotencyKeyReused : RequestErrors.InProgress;
-        var conversation = await turns.GetConversationAsync(actor.OwnerUserId, actor.Access, conversationId, input.ConversationVersion, ct);
+        var conversation = person?.Created
+            ?? await turns.GetConversationAsync(actor.OwnerUserId, actor.Access, conversationId, input.ConversationVersion, ct);
         if (conversation is null) return AssistantErrors.ConversationNotFound;
         if (conversation.Version != input.ConversationVersion) throw new ConcurrencyConflictException();
         if (await turns.FindActiveAsync(actor.OwnerUserId, actor.Access, conversationId, ct) is not null) return AssistantErrors.TurnInProgress;
@@ -38,11 +40,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
         var authoring = await preparation.ResolveAuthoringAsync(actor, conversationId, attachmentIds, input.AuthoringKind, ct);
         if (authoring.IsFailure) return authoring.Error;
         var authored = authoring.Value;
-        var resolved = authored is null ? await configuration.ResolveAsync(ct) : Result.Success(authored.Configuration);
-        // La clave ilegible y el proveedor desconocido son códigos del turno (0064 §6 y §7), no de HTTP: antes del stream, el
-        // asistente no está configurado, como dice su estado.
-        if (resolved.IsFailure) return resolved.Error.Code is AssistantErrors.ProviderKeyUnreadableCode or AssistantErrors.ProviderUnsupportedProviderCode
-            ? AssistantErrors.SettingsNotConfigured : resolved.Error;
+        var resolved = await ResolveConfigurationAsync(authored, ct);
+        if (resolved.IsFailure) return resolved.Error;
         var config = resolved.Value;
         var nowUtc = clock.GetUtcNow().UtcDateTime;
         var turn = turns.Add(conversationId, actor.Access, nowUtc);
@@ -51,7 +50,8 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
             config.MonthlyBudget, prepared.OrganizationTimeZoneId, AssistantPriceSnapshotBuilder.Build(config.Model, config.Reference),
             conversation.Title is null && prepared.History.Count == 0 ? config.TitlePrice : null, OffersAuthoring: authored is not null), ct);
         if (reserved.IsFailure) return reserved.Error;
-        var userMessage = turns.AddMessage(conversationId, actor.Access, "User", "Complete", message.Value.Text, nowUtc, contextJson: message.Value.Context);
+        var userMessage = turns.AddMessage(conversationId, actor.Access, "User", "Complete", message.Value.Text, nowUtc,
+            contextJson: person is null ? message.Value.Context : AssistantMessageContextStorage.SerializeChannel(person.Origin, input.Choice));
         if (input.AudioRequestId is { } requestId) admission.AttachAudioToMessage(userMessage, requestId);
         await turns.BindAttachmentsAsync(actor.OwnerUserId, actor.Access, conversationId, userMessage, attachmentIds, ct);
         var assistantMessage = turns.AddMessage(conversationId, actor.Access, "Assistant", "Generating", null, nowUtc.AddTicks(10), prepared.Subjects);
@@ -60,22 +60,41 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
             AssistantTurnJson.Serialize(turn.Id), null, nowUtc, prepared.Subjects);
         turn.Bind(userMessage, assistantMessage, binding.Id);
         turn.CaptureContext(prepared.History.Select(message => message.Id).Append(userMessage).ToArray());
-        turns.Touch(conversation, nowUtc);
-        // 0068 §6: el turno sella lo preparado que pasó la calificación con su modelo, y con acciones va en la versión 2 del
-        // motor: una copia anterior no sabe ofrecerlas y no lo toma (0064 §6).
-        IReadOnlySet<string> handoff = authored is null ? await preparation.OfferHomeAuthoringAsync(actor, ct)
-            : new HashSet<string>(StringComparer.Ordinal);
-        var offered = preparation.Seal(prepared, config.Model.ProviderModelId);
-        turn.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]
-            : [.. offered, .. AssistantAuthoringTools.Seal(authored.Keys)]);
+        if (person?.Created is null) turns.Touch(conversation, nowUtc);
+        var seal = person is null ? await SealAsync(turn, prepared, authored, config.Model.ProviderModelId, ct) : new(0, false);
         var includesAudio = input.AudioRequestId is not null || await admission.HasAudioAsync(actor, conversationId, ct);
         turns.Add(AssistantTurnWork.Create(turn.Id, actor.OwnerUserId, actor.Access, actor.TenantId, actor.TenantKind,
             actor.Culture, actor.TimeZoneId, actor.SessionStartedAtUtc, config.Model.Id, config.Model.ProviderModelId,
-            config.Effort.ToString(), reserved.Value.Funding, nowUtc, nowUtc.Add(prepared.TurnTimeout), offered.Count > 0, includesAudio,
-            offersAuthoring: authored is not null, offersAuthoringHandoff: handoff.Count > 0, hasContext: prepared.ContextJson is not null,
-            hasCompanyChoice: input.Choice is not null));
+            config.Effort.ToString(), reserved.Value.Funding, nowUtc, nowUtc.Add(prepared.TurnTimeout), seal.Actions > 0, includesAudio,
+            offersAuthoring: authored is not null, offersAuthoringHandoff: seal.Handoff, hasContext: prepared.ContextJson is not null,
+            hasCompanyChoice: input.Choice is not null, channel: person is null ? null : AssistantTurnChannel.WhatsApp));
         await signals.EnqueueAsync(turn.Id, actor.OwnerUserId, ct);
         return new AssistantTurnAdmission(reference with { Id = binding.Id }, turn.Id);
+    }
+
+    private async Task<Result<AssistantRuntimeConfiguration>> ResolveConfigurationAsync(AssistantAuthoringAdmission? authored, CancellationToken ct)
+    {
+        if (authored is not null) return authored.Configuration;
+        var resolved = await configuration.ResolveAsync(ct);
+        // La clave ilegible y el proveedor desconocido son códigos del turno (0064 §6 y §7), no de HTTP: antes del stream, el
+        // asistente no está configurado, como dice su estado.
+        return resolved.IsFailure && resolved.Error.Code is AssistantErrors.ProviderKeyUnreadableCode or AssistantErrors.ProviderUnsupportedProviderCode
+            ? AssistantErrors.SettingsNotConfigured : resolved;
+    }
+
+    /// <summary>
+    /// 0068 §6: el turno sella lo preparado que pasó la calificación con su modelo, y con acciones va en la versión 2 del motor: una
+    /// copia anterior no sabe ofrecerlas y no lo toma (0064 §6). Una pregunta de un canal no ofrece ninguna.
+    /// </summary>
+    private async Task<(int Actions, bool Handoff)> SealAsync(IAssistantTurn turn, AssistantTurnPreparation prepared,
+        AssistantAuthoringAdmission? authored, string providerModelId, CancellationToken ct)
+    {
+        IReadOnlySet<string> handoff = authored is null ? await preparation.OfferHomeAuthoringAsync(prepared.Actor, ct)
+            : new HashSet<string>(StringComparer.Ordinal);
+        var offered = preparation.Seal(prepared, providerModelId);
+        turn.OfferActions(authored is null ? [.. offered, .. AssistantHomeAuthoringTool.Seal(handoff)]
+            : [.. offered, .. AssistantAuthoringTools.Seal(authored.Keys)]);
+        return (offered.Count, handoff.Count > 0);
     }
 
     internal async Task<Result> StopAsync(Guid conversationId, Guid turnId, AssistantTurnPreparation prepared, CancellationToken ct)
@@ -100,3 +119,6 @@ internal sealed class AssistantTurnRequester(IAssistantTurnRepository turns, IAs
 
     internal Task<Guid?> ActiveAsync(Guid owner, Domain.Users.Access access, Guid id, CancellationToken ct) => turns.FindActiveAsync(owner, access, id, ct);
 }
+
+/// <summary>Lo propio de una pregunta que llegó por un canal: su origen y, si empieza una conversación, la que se guarda con ella.</summary>
+internal sealed record AssistantPersonAdmission(LinkedPersonOrigin Origin, AssistantConversation? Created);

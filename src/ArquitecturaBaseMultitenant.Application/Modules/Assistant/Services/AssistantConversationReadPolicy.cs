@@ -15,8 +15,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
 /// Asistente y centraliza las reglas del contexto de pantalla y sus fuentes «Ver…».
 /// </summary>
 internal sealed class AssistantConversationReadPolicy(IUserStatusReader users, IAssistantConversationReader conversations,
-    IMemberReader members, AssistantScreenContextPolicy screenContext)
+    IMemberReader members, AssistantScreenContextPolicy screenContext, AssistantPersonChannelGuard channel)
 {
+    internal Task<bool> IsChannelCurrentAsync(AssistantTurnWork work, CancellationToken ct) => channel.IsCurrentAsync(work, ct);
+
     internal bool IsContextWritesEnabled => screenContext.IsWritesEnabled;
 
     internal Result<string?> PrepareContext(Access access, AssistantMessageContextInput? input) =>

@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Domain.Users;
@@ -9,6 +10,11 @@ public interface IAssistantConversationReader
     Task<AssistantConversationSummaryResponse?> FindByIdAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct);
     Task<CursorResult<AssistantConversationSummaryResponse>> ListAsync(Guid ownerUserId, Access access, AssistantConversationListRequest request, CancellationToken ct);
     Task<CursorResult<AssistantMessageResponse>> ListMessagesAsync(Guid ownerUserId, Access access, Guid conversationId, AssistantMessageListRequest request, CancellationToken ct);
+    /// <summary>
+    /// La conversación que ese chat abrió desde <paramref name="sinceUtc"/>, mientras lo último se haya preguntado por ahí: si la persona
+    /// la siguió en la app, o se llenó, empieza otra.
+    /// </summary>
+    Task<AssistantChannelConversationRow> FindChannelConversationAsync(Guid ownerUserId, LinkedPersonOrigin origin, DateTime sinceUtc, CancellationToken ct);
     Task<bool> ExistsAttachmentAsync(Guid ownerUserId, Access access, Guid conversationId, Guid attachmentId, CancellationToken ct);
     Task<Guid[]> ListConversationSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct);
     Task<AssistantConversationSubjectsRow> ListConversationAllSubjectsAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct);

@@ -2,6 +2,7 @@ using ArquitecturaBaseMultitenant.Application.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using ArquitecturaBaseMultitenant.Application.Models.Legal;
 using ArquitecturaBaseMultitenant.Application.Models.Roles;
+using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Configuration;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Interfaces.Persistence;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Models;
 using ArquitecturaBaseMultitenant.Application.Modules.Assistant.Services;
@@ -12,6 +13,7 @@ using ArquitecturaBaseMultitenant.Domain.Legal;
 using ArquitecturaBaseMultitenant.Domain.Results;
 using ArquitecturaBaseMultitenant.Domain.Tenancy;
 using ArquitecturaBaseMultitenant.Domain.Users;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace ArquitecturaBaseMultitenant.Application.UnitTests.Modules.Assistant;
@@ -65,7 +67,8 @@ public sealed partial class AssistantSettingsTests
         var owner = fixture.UserId!.Value;
         var ct = TestContext.Current.CancellationToken;
         var lost = string.Empty;
-        var access = new EmployeeAssistantAccessPolicy(fixture, fixture, fixture, BusinessAccess(fixture, () => lost));
+        var access = new EmployeeAssistantAccessPolicy(fixture, fixture, fixture, BusinessAccess(fixture, () => lost),
+            Options.Create(new AssistantOptions { Channel = { PersonQuestionsEnabled = true } }));
         Assert.False(await access.CanUseAsync(owner, ct));
         fixture.Organization = EnabledOrganization(fixture);
         Assert.False(await access.CanUseAsync(Guid.CreateVersion7(), ct));

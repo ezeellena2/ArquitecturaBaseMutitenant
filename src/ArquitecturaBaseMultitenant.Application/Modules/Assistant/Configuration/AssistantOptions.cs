@@ -55,6 +55,8 @@ public sealed class AssistantChannelOptions
     public string? ProviderModelId { get; set; }
     /// <summary>La plataforma fija este ID cuando el mismo modelo del canal supera la calificación de autoría.</summary>
     public string? AuthoringQualifiedProviderModelId { get; set; }
+    /// <summary>Habilita que un empleado le pregunte a su Asistente por WhatsApp cuando todas las copias leen el motor 8 (ADR 0060).</summary>
+    public bool PersonQuestionsEnabled { get; set; }
 }
 
 /// <summary>Modelo de proveedor configurado para extraer información de documentos en el módulo Asistente.</summary>
