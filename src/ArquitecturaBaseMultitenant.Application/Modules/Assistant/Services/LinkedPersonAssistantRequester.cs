@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Idempotency;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -51,6 +52,8 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
             return AccessErrors.Wrong;
 
         ct.ThrowIfCancellationRequested();
+        // Las huellas de lo consultado se comparan en el idioma en el que se leyó.
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(actor.Culture);
         var reply = await turns.FindAsync(actor, turn.TurnId, ct);
         ct.ThrowIfCancellationRequested();
         if (reply is null || reply.Receipt != turn || !await AuthorizedAsync(actor, turn.Origin, ct))
@@ -64,8 +67,8 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
         }
         var answer = reply.Answer;
         if (answer.State is LinkedPersonAnswerState.Pending or LinkedPersonAnswerState.Failed
-            or LinkedPersonAnswerState.Stopped or LinkedPersonAnswerState.Expired)
-            return answer with { Text = null };
+            or LinkedPersonAnswerState.Stopped or LinkedPersonAnswerState.Expired or LinkedPersonAnswerState.Revoked)
+            return new LinkedPersonAnswer(answer.State, null);
 
         // Las empresas pueden cambiar durante la comprobación del vínculo. La última espera verifica todas las lecturas.
         if (answer.State != LinkedPersonAnswerState.Complete || string.IsNullOrWhiteSpace(answer.Text)

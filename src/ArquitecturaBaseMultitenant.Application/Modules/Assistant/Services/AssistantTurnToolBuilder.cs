@@ -69,7 +69,8 @@ internal sealed class AssistantTurnToolBuilder(AssistantToolCatalog catalog, Ass
     internal IReadOnlyList<AITool> Select(IReadOnlyList<AITool> offered, AssistantMessageResponse question,
         AssistantMessageResponse? previous, AssistantMessageResponse? reply, bool continuing, AssistantReportToolData? data,
         IReadOnlySet<string> availableActions) =>
-        AssistantToolSelectionPolicy.Select(offered, catalog, actors.Actor!.Access, Culture(), question, previous, continuing,
+        // Por WhatsApp no está el catálogo con el que el modelo busca las demás: van todas las que esa persona puede usar.
+        actors.Actor!.Channel == CapabilityChannel.WhatsApp ? offered : AssistantToolSelectionPolicy.Select(offered, catalog, actors.Actor!.Access, Culture(), question, previous, continuing,
             data?.Datasets, reply, availableActions);
     /// <summary>La lista precargada de los datasets que quien pregunta puede usar, como dato; null si no puede usar ninguno.</summary>
     internal async Task<AssistantReportToolData?> PreloadReportsAsync(CancellationToken ct, AssistantToolOffer? limit = null)

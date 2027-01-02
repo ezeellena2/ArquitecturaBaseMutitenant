@@ -88,7 +88,7 @@ internal sealed class AssistantTurnDiscoveryService(
         {
             TenantKind = row.TenantKind,
             SessionStartedAtUtc = row.SessionStartedAtUtc,
-            Channel = row.ChannelId is not null ? CapabilityChannel.WhatsApp : CapabilityChannel.Assistant,
+            Channel = row.ChannelId is not null || row.Channel == AssistantTurnChannel.WhatsApp ? CapabilityChannel.WhatsApp : CapabilityChannel.Assistant,
         },
             row.EngineVersion <= AssistantTurnWork.CurrentEngineVersion, row.TraceParent, lease);
 

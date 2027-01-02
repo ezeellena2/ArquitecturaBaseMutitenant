@@ -25,7 +25,8 @@ public sealed class AssistantTurnOfferedActionsTests
         Assert.Equal(3, AssistantTurnWork.ChannelEngineVersion);
         Assert.Equal(4, AssistantTurnWork.HomeMediaEngineVersion);
         Assert.Equal(6, AssistantTurnWork.ContextEngineVersion);
-        Assert.Equal(7, AssistantTurnWork.CurrentEngineVersion);
+        Assert.Equal(8, AssistantTurnWork.PersonChannelEngineVersion);
+        Assert.Equal(AssistantTurnWork.PersonChannelEngineVersion, AssistantTurnWork.CurrentEngineVersion);
     }
 
     [Fact]

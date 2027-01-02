@@ -213,6 +213,12 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnSignalIssuer>();
         services.AddScoped<AssistantTurnQueueGuard>();
+        services.AddScoped<AssistantPersonChannelGuard>();
+        services.AddScoped<AssistantChannelReadsBuilder>();
+        services.AddScoped<AssistantPersonReplyBuilder>();
+        services.AddScoped<IAssistantPersonTurnService, AssistantPersonTurnService>();
+        services.AddScoped<Interfaces.Integrations.ILinkedPersonTurnSource, LinkedPersonTurnRequester>();
+        services.AddScoped<ILinkedPersonAssistant, LinkedPersonAssistantRequester>();
     }
 
     private static void AddProposalWriters(IServiceCollection services)
