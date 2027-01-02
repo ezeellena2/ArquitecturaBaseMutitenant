@@ -14,6 +14,8 @@ Cada vez que Soporte vuelve a comprobar el acceso en la misma petición, `Helpde
 | Plataforma con `platform.helpdesk.read` | Leer la bandeja de todas las organizaciones. Abrir el detalle y cada captura registra por separado quién accedió, la organización, el pedido y su privacidad. |
 | Plataforma con permiso de configuración | Ajustar [topes y conservación](../manual/plataforma/soporte-topes.mdx). Guardar requiere segundo factor reciente, motivo y versión vigente. |
 
+Al actualizar, los dos permisos de la bandeja llegan a los operadores con `platform.operators.manage`, igual que los de Módulos e Integraciones. Lo comprueba `PlatformOperatorHelpdeskUpgradeTests`.
+
 El servidor vuelve a comprobar el acceso. El título y el texto de un pedido privado no se incluyen en el registro de acceso. Una persona que sale de la organización y vuelve a entrar tiene un nuevo período de membresía. Sus pedidos anteriores ya no figuran en **Míos**.
 
 ## Configuración de Soporte
