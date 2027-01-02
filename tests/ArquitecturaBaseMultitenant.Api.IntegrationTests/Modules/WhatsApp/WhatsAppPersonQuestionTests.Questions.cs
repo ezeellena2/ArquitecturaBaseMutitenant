@@ -98,6 +98,35 @@ public sealed partial class WhatsAppPersonQuestionTests
         Assert.Contains("En Delta Norte hay 1 persona.", scene.Received(ana)[^1], StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Un Dueño puede usar casi todo: cada llamada lleva solo lo que parece hacer falta, y el resto se alcanza buscándolo en el catálogo.
+    /// </summary>
+    [Fact]
+    public async Task Each_call_carries_a_short_selection_and_the_rest_is_found_in_a_second_step()
+    {
+        await using var scene = await Scene.StartAsync(factory);
+        var owner = await scene.Journey.EmployeeAsync([.. Permissions.All]);
+        await scene.AllowAsync(owner);
+        Read(scene, "assistant_catalog", "Listo.", new() { ["search"] = "empresas", ["page"] = 1, ["pageSize"] = 10 });
+        scene.Model.ToolCycles = 2;
+        scene.Model.ToolKeyAt = call => call == 1 ? "assistant_catalog" : "org_companies";
+        scene.Model.ToolArgumentsAt = call => call == 1 ? scene.Model.ToolArguments : new() { ["page"] = 1, ["pageSize"] = 10 };
+        await scene.WriteAsync(owner, "¿Qué invitaciones se vencieron?");
+        await scene.AnswerAsync();
+        var calls = scene.Model.Requests.ToArray();
+        var first = calls[0].Tools.Select(tool => tool.Name).ToArray();
+        TestContext.Current.TestOutputHelper?.WriteLine($"Herramientas: {first.Length}; caracteres: {Size(calls[0])}; tokens aproximados: {Size(calls[0]) / 4}");
+        Assert.Contains("Listo.", Assert.Single(scene.Received(owner)), StringComparison.Ordinal);
+        Assert.InRange(first.Length, 2, 10);
+        Assert.Contains("org_invitations", first);
+        Assert.DoesNotContain("org_companies", first);
+        Assert.Contains("org_companies", calls[1].Tools.Select(tool => tool.Name));
+
+        static int Size((IReadOnlyList<Microsoft.Extensions.AI.ChatMessage> Messages, IReadOnlyList<Microsoft.Extensions.AI.AITool> Tools) call) =>
+            call.Tools.OfType<Microsoft.Extensions.AI.AIFunctionDeclaration>().Sum(tool => tool.Name.Length + tool.Description.Length + tool.JsonSchema.GetRawText().Length)
+            + call.Messages.SelectMany(message => message.Contents).OfType<Microsoft.Extensions.AI.FunctionResultContent>().Sum(result => result.Result?.ToString()?.Length ?? 0);
+    }
+
     private static async Task<Dictionary<string, object?>> ArgumentsAsync(Scene scene, string tool)
     {
         if (tool == "org_role_members")

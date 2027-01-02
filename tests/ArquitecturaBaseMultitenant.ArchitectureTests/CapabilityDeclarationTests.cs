@@ -49,7 +49,9 @@ public sealed partial class CapabilityDeclarationTests
         Assert.Equal([Permissions.Assistant.Use], catalog.PermissionsFor(Access.Business));
         Assert.Equal([PlatformPermissions.Assistant.Use], catalog.PermissionsFor(Access.Platform));
         Assert.False(catalog.Exposure.Allows(CapabilityChannel.Mcp, Access.Business));
-        Assert.False(catalog.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
+        // Por WhatsApp es la forma de alcanzar lo que no entró en la selección corta de cada llamada.
+        Assert.True(catalog.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Business));
+        Assert.False(catalog.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Consumer));
         var incomplete = catalog with { AccessPermissions = new Dictionary<Access, string> { [Access.Business] = Permissions.Assistant.Use } };
         var violation = Assert.Single(ReadViolations(incomplete, ApiRoutes.Value));
         Assert.Contains(PlatformPermissions.Assistant.Use, violation, StringComparison.Ordinal);
