@@ -167,7 +167,9 @@ public sealed class WhatsAppActionButtonTests(ApiFactory factory)
         await scene.AnswerAsync();
         await scene.SendAsync();
 
-        Assert.Contains(expected, scene.Received(ana)[^1], StringComparison.Ordinal);
+        var answer = Assert.Single(scene.Received(ana), text => text.Contains(expected, StringComparison.Ordinal));
+        // Al dejar la organización le llega además el aviso de revisar sus métodos de ingreso, antes o después de esta respuesta.
+        if (change != "member") Assert.Equal(answer, scene.Received(ana)[^1]);
         Assert.Equal(change == "application" ? 1 : 0, await InvitationsAsync(scene));
         Assert.All(await scene.ChatTextsAsync(ana), text => Assert.DoesNotContain(Email, text, StringComparison.OrdinalIgnoreCase));
     }
