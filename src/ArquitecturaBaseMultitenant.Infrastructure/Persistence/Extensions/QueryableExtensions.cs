@@ -248,6 +248,44 @@ public static class QueryableExtensions
         Expression<Func<T, long>> id, CancellationToken cancellationToken = default) =>
         ReadCursorAsync(query, request, sortUtc, id, CursorCodec.EncodeNumber, CursorCodec.DecodeNumber, cancellationToken);
 
+    /// <summary>
+    /// Recorre por cursor una lista con el orden de <see cref="ApplySort{T}"/>. El cursor lleva solo la fecha y el Id de la última
+    /// fila: su valor de orden se busca en <paramref name="anchors"/>, las filas que el pedido puede ver sin sus filtros. Así el
+    /// cursor no expone el texto y sigue valiendo si esa fila dejó de cumplir un filtro entre una tanda y otra.
+    /// </summary>
+    public static async Task<CursorResult<T>> ToSortedCursorResultAsync<T>(
+        this IQueryable<T> query, IQueryable<T> anchors, CursorRequest request, SortDescriptor? sort,
+        IReadOnlyDictionary<string, Expression<Func<T, object?>>> sortableFields, SortDescriptor defaultSort,
+        (Expression<Func<T, DateTime>> SortUtc, Expression<Func<T, Guid>> Id) key, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(anchors);
+        ArgumentNullException.ThrowIfNull(request);
+        var tieBreaker = Expression.Lambda<Func<T, object?>>(Expression.Convert(key.Id.Body, typeof(object)), key.Id.Parameters[0]);
+        if (request.After is { } after)
+        {
+            if (!CursorCodec.TryDecode(after, out var position)) throw new InvalidCursorException();
+            var row = Expression.Parameter(typeof(T), "anchor");
+            Expression<Func<CursorPosition>> captured = () => position;
+            var anchor = anchors.Where(Expression.Lambda<Func<T, bool>>(Expression.AndAlso(
+                Expression.Equal(Bind(key.Id, row), Expression.Property(captured.Body, nameof(CursorPosition.Id))),
+                Expression.Equal(Bind(key.SortUtc, row), Expression.Property(captured.Body, nameof(CursorPosition.SortUtc)))), row));
+            if (!await anchor.AnyAsync(cancellationToken)) throw new InvalidCursorException();
+            // Ambos lados de la comparación se resuelven en SQL, con el mismo orden que la lista.
+            var precedes = SortPrecedes(sort, sortableFields, defaultSort, tieBreaker);
+            var before = Expression.Lambda<Func<T, bool>>(precedes.Body, precedes.Parameters[0]);
+            var later = Expression.Call(typeof(Queryable), nameof(Queryable.Any), [typeof(T)],
+                anchor.Expression, Expression.Quote(before));
+            query = query.Where(Expression.Lambda<Func<T, bool>>(later, precedes.Parameters[1]));
+        }
+
+        var rows = await query.ApplySort(sort, sortableFields, defaultSort, tieBreaker)
+            .Take(request.Limit + 1).ToListAsync(cancellationToken);
+        var hasMore = rows.Count > request.Limit;
+        if (hasMore) rows.RemoveAt(request.Limit);
+        return new(rows, hasMore ? CursorCodec.Encode(Accessor(key.SortUtc)(rows[^1]), Accessor(key.Id)(rows[^1])) : null, hasMore);
+    }
+
     private static async Task<CursorResult<T>> ReadCursorAsync<T, TKey>(
         IQueryable<T> query, CursorRequest request, Expression<Func<T, DateTime>> sortUtc,
         Expression<Func<T, TKey>> id, Func<DateTime, TKey, string> encode,

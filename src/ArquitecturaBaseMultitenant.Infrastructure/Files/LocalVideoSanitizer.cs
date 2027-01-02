@@ -2,25 +2,33 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Files;
+using ArquitecturaBaseMultitenant.Application.Models.Files;
 using ArquitecturaBaseMultitenant.Domain.Common;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Files;
 
-/// <summary>El MP4 del teléfono se abre con acceso aleatorio. Solo se libera una nueva codificación verificada de imagen y audio.</summary>
+/// <summary>
+/// El MP4 o MOV del teléfono y el WebM del navegador se abren con acceso aleatorio, cada uno con su lector fijo. Solo se libera una
+/// nueva codificación MP4 verificada de imagen y audio.
+/// </summary>
 internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadline = null) : IVideoSanitizer
 {
     private static string Extension => OperatingSystem.IsWindows() ? ".exe" : string.Empty;
     private string Encoder => Path.Combine(toolDirectory, "ffmpeg" + Extension);
     private string Probe => Path.Combine(toolDirectory, "ffprobe" + Extension);
-    public bool IsAvailable => !string.IsNullOrWhiteSpace(toolDirectory) && Path.IsPathFullyQualified(toolDirectory)
-        && File.Exists(Encoder) && File.Exists(Probe);
+    public VideoToolStatus Status => string.IsNullOrWhiteSpace(toolDirectory) ? VideoToolStatus.NotConfigured
+        : Path.IsPathFullyQualified(toolDirectory) && File.Exists(Encoder) && File.Exists(Probe)
+            ? VideoToolStatus.Ready : VideoToolStatus.Missing;
 
     private static readonly SemaphoreSlim Slot = new(1);
-    private static readonly string[] Encode =
+    private const string Source = "source.video";
+    private static readonly string[] IsoReader = ["-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"];
+    private static readonly string[] WebmReader = ["-f", "matroska"];
+    private static string[] Encode(string mediaType) =>
     [
         "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-max_alloc", "67108864",
-        "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0",
-        "-threads", "1", "-max_pixels", "16777216", "-i", "source.mp4",
+        "-protocol_whitelist", "file", .. mediaType == FileMediaTypes.VideoWebm ? WebmReader : IsoReader,
+        "-threads", "1", "-max_pixels", "16777216", "-i", Source,
         "-map", "0:V:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1",
         "-filter_threads", "1", "-vf", "sidedata=mode=delete,pad=ceil(iw/2)*2:ceil(ih/2)*2",
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-bf", "0", "-threads", "2",
@@ -29,7 +37,7 @@ internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadli
     ];
     private static readonly string[] Inspect =
     [
-        "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0",
+        "-v", "error", "-protocol_whitelist", "file", .. IsoReader,
         "-show_entries", "format=duration:format_tags:stream=codec_type,codec_name:stream_tags:chapter=id",
         "-of", "json", "clean.mp4",
     ];
@@ -37,9 +45,9 @@ internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadli
     public async Task<TimeSpan?> SanitizeAsync(Stream source, Stream clean, string mediaType, long maxBytes, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        if (mediaType != FileMediaTypes.VideoMp4 || !source.CanRead || !source.CanSeek || source.Length is <= 0
+        if (!FileMediaTypes.ConvertibleVideos.Contains(mediaType) || !source.CanRead || !source.CanSeek || source.Length is <= 0
             || source.Length > maxBytes || !clean.CanWrite || !clean.CanSeek || clean.Length != 0 || clean.Position != 0
-            || !IsAvailable) return null;
+            || Status != VideoToolStatus.Ready) return null;
         var encoder = Encoder;
         var probe = Probe;
 
@@ -48,7 +56,7 @@ internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadli
         try
         {
             await Slot.WaitAsync(timeout.Token);
-            try { return await ConvertAsync(source, clean, maxBytes, encoder, probe, timeout.Token); }
+            try { return await ConvertAsync(source, clean, mediaType, maxBytes, encoder, probe, timeout.Token); }
             finally { Slot.Release(); }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return null; }
@@ -58,18 +66,17 @@ internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadli
         }
     }
 
-    private static async Task<TimeSpan?> ConvertAsync(Stream source, Stream clean, long limit, string encoder,
+    private static async Task<TimeSpan?> ConvertAsync(Stream source, Stream clean, string mediaType, long limit, string encoder,
         string probe, CancellationToken ct)
     {
         var header = new byte[32];
         source.Position = 0;
         var count = await source.ReadAtLeastAsync(header, header.Length, false, ct);
         source.Position = 0;
-        if (count < header.Length || FileAudioVideoInspection.Inspect(source, header)?.MediaType != FileMediaTypes.VideoMp4)
-            return null;
+        if (count < header.Length || !FileAudioVideoInspection.HoldsConvertibleVideo(source, header, mediaType)) return null;
         source.Position = 0;
         var folder = Directory.CreateTempSubdirectory("video-");
-        var inputPath = Path.Combine(folder.FullName, "source.mp4");
+        var inputPath = Path.Combine(folder.FullName, Source);
         var outputPath = Path.Combine(folder.FullName, "clean.mp4");
         try
         {
@@ -79,7 +86,7 @@ internal sealed class LocalVideoSanitizer(string toolDirectory, TimeSpan? deadli
             }
             await using (var output = Create(outputPath))
             {
-                if (!await BoundedVideoProcess.RunAsync(encoder, folder.FullName, Encode, output, limit, ct)
+                if (!await BoundedVideoProcess.RunAsync(encoder, folder.FullName, Encode(mediaType), output, limit, ct)
                     || output.Length == 0) return null;
             }
             using var report = new MemoryStream();

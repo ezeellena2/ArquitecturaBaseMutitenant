@@ -329,6 +329,9 @@ jobs:
           docker info
 
       # Los analizadores y el contrato los controla «Compilar y tests rápidos» sobre el mismo código: acá no se repiten.
+      # Sin FFmpeg las pruebas de video se saltean en verde.
+      - name: Instalar FFmpeg para las pruebas de video
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && ffmpeg -version | head -1
       - name: Compilar la integración
         id: compilar
         run: >-

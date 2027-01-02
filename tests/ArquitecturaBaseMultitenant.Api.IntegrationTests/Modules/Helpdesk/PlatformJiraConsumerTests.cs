@@ -79,7 +79,7 @@ public sealed partial class PlatformJiraConsumerTests
             Assert.Equal(Convert.ToBase64String(Encoding.UTF8.GetBytes("servicio@example.test:prueba-dos")), request.Headers.Authorization!.Parameter);
             using var document = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var fields = document.RootElement.GetProperty("fields");
-            Assert.Equal("operador", fields.GetProperty("reporter").GetProperty("id").GetString());
+            Assert.False(fields.TryGetProperty("reporter", out _));
             Assert.Equal("SOP", fields.GetProperty("project").GetProperty("key").GetString());
             Assert.Equal("10016", fields.GetProperty("issuetype").GetProperty("id").GetString());
             return new HttpResponseMessage(HttpStatusCode.Created)

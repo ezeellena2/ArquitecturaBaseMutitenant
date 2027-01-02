@@ -57325,7 +57325,7 @@
         "tags": [
           "Soporte"
         ],
-        "description": "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso.",
+        "description": "Lista los pedidos propios del período de membresía actual. Open incluye recibidos y en curso. sort admite createdAt, title, type, status y number, con un guion adelante para invertirlo. Al cambiarlo se empieza sin after.",
         "parameters": [
           {
             "name": "search",
@@ -57400,6 +57400,13 @@
               "items": {
                 "$ref": "#/components/schemas/HelpdeskRequestStatus"
               }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -57884,7 +57891,7 @@
         "tags": [
           "Soporte"
         ],
-        "description": "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante.",
+        "description": "Incluye pedidos privados y cerrados de la organización. Se puede filtrar por solicitante. sort admite createdAt, title, type, status y number, con un guion adelante para invertirlo. Al cambiarlo se empieza sin after.",
         "parameters": [
           {
             "name": "search",
@@ -57960,6 +57967,13 @@
               "items": {
                 "$ref": "#/components/schemas/HelpdeskRequestStatus"
               }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -73426,6 +73440,7 @@
                       "videoMaxBytes": 104857600,
                       "videoMaxDurationSeconds": 300,
                       "videoGrantsPerHour": 10,
+                      "videoTools": "Ready",
                       "classificationCurrency": "USD",
                       "dailyClassificationBudget": null,
                       "monthlyClassificationBudget": null
@@ -73787,6 +73802,7 @@
                       "videoMaxBytes": 104857600,
                       "videoMaxDurationSeconds": 300,
                       "videoGrantsPerHour": 10,
+                      "videoTools": "Ready",
                       "classificationCurrency": "USD",
                       "dailyClassificationBudget": {
                         "amount": 0,
@@ -271825,6 +271841,10 @@
             "format": "int32",
             "default": 10
           },
+          "videoTools": {
+            "description": "Si falta FFmpeg, los topes de video se guardan pero nadie puede adjuntar uno.",
+            "$ref": "#/components/schemas/VideoToolStatus"
+          },
           "classificationCurrency": {
             "type": [
               "null",
@@ -286448,6 +286468,15 @@
           }
         },
         "description": "La versión que quedó después de un guardado: el xmin que EF trae del mismo UPDATE (o INSERT) que escribió la fila o,\nen «Tus datos», la versión propia del perfil. El front la toma como base del próximo guardado, nunca la de una\nrelectura (docs/rules/concurrencia.md)."
+      },
+      "VideoToolStatus": {
+        "enum": [
+          "Ready",
+          "NotConfigured",
+          "Missing"
+        ],
+        "type": "string",
+        "description": "Si la instalación puede procesar videos. Sin las dos herramientas no se ofrece ninguna carga."
       },
       "WhatsAppAgentDetailResponse": {
         "required": [

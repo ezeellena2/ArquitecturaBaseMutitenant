@@ -88,6 +88,16 @@ public sealed class SortIndexTests(ApiFactory factory)
             new("AssistantAgentRepository.Sort", "isPrimary", new("tenant", "AssistantAgents", "IsPrimary")),
             new("AssistantAgentRepository.Sort", "status", new("tenant", "AssistantAgents", "IsActive")),
         ],
+        ["Helpdesk"] =
+        [
+            // La lista reúne los pedidos con los incidentes de Sistema, siempre de una organización. El número ordena primero por
+            // su largo, para que SOP-9 vaya antes que SOP-10.
+            new("HelpdeskRequestReader.Sort", "createdAt", new("tenant", "HelpdeskRequests", "CreatedAtUtc")),
+            new("HelpdeskRequestReader.Sort", "title", new("tenant", "HelpdeskRequests", "Title")),
+            new("HelpdeskRequestReader.Sort", "type", new("tenant", "HelpdeskRequests", "Type")),
+            new("HelpdeskRequestReader.Sort", "status", new("tenant", "HelpdeskRequests", "Status")),
+            new("HelpdeskRequestReader.Sort", "number", null),
+        ],
         ["WhatsApp"] =
         [
             // WhatsApp: un equipo cuenta sus integrantes; una plantilla resume su categoría, su estado y su fecha con lo que dijo Meta;
