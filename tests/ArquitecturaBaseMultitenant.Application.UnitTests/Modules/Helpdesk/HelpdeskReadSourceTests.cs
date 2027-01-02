@@ -38,7 +38,8 @@ public sealed class HelpdeskReadSourceTests
         Assert.Equal(1, read.Version);
         Assert.Equal(permission, Assert.Single(read.Permissions));
         Assert.True(read.Exposure.Allows(CapabilityChannel.Assistant, read.Access));
-        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        Assert.Equal(key == Own, read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, Access.Consumer));
         Assert.Equal(mcp, read.Exposure.Allows(CapabilityChannel.Mcp, read.Access));
         Assert.False(CapabilityArguments.IsValid(JsonSerializer.SerializeToElement(new { tenantId = scene.Actor.TenantId }), read.Parameters));
         Assert.Equal(key == All, CapabilityArguments.IsValid(
@@ -181,13 +182,13 @@ public sealed class HelpdeskReadSourceTests
     [Theory]
     [InlineData("my_helpdesk_messages", true, false)]
     [InlineData("org_helpdesk_request", false, true)]
-    public void Conversation_reads_are_distinct_and_never_open_whatsapp(string key, bool assistant, bool mcp)
+    public void Conversation_reads_keep_technical_replies_out_of_personal_channels(string key, bool assistant, bool mcp)
     {
         using var scene = new Scene();
         var read = Assert.Single(scene.Source.Capabilities, c => c.Key == key);
         Assert.Equal(assistant, read.Exposure.Allows(CapabilityChannel.Assistant, read.Access));
         Assert.Equal(mcp, read.Exposure.Allows(CapabilityChannel.Mcp, read.Access));
-        Assert.False(read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
+        Assert.Equal(key == "my_helpdesk_messages", read.Exposure.Allows(CapabilityChannel.WhatsApp, read.Access));
         Assert.Equal(mcp ? Permissions.Helpdesk.ReadAll : Permissions.Helpdesk.Request, Assert.Single(read.Permissions));
         Assert.Equal("id", Assert.Single(read.Parameters).Name);
     }

@@ -35,7 +35,15 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
         return turn;
     }
 
-    public async Task<Result<LinkedPersonAnswer>> ReadAsync(LinkedPersonTurn turn, CancellationToken ct)
+    public Task<Result<LinkedPersonAnswer>> ReadAsync(LinkedPersonTurn turn, CancellationToken ct) =>
+        ReadAsync(turn, null, ct);
+
+    Task<Result<LinkedPersonAnswer>> ILinkedPersonAssistant.ReadAsync(LinkedPersonTurn turn,
+        Func<CancellationToken, Task<bool>> channelAllowed, CancellationToken ct) =>
+        ReadAsync(turn, channelAllowed, ct);
+
+    private async Task<Result<LinkedPersonAnswer>> ReadAsync(LinkedPersonTurn turn,
+        Func<CancellationToken, Task<bool>>? channelAllowed, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(turn);
@@ -48,6 +56,12 @@ internal sealed class LinkedPersonAssistantRequester(IExecutionActorContext acto
         if (reply is null || reply.Receipt != turn || !await AuthorizedAsync(actor, turn.Origin, ct))
             return AccessErrors.Wrong;
         ct.ThrowIfCancellationRequested();
+        if (channelAllowed is not null)
+        {
+            var channelIsCurrent = await channelAllowed(ct);
+            ct.ThrowIfCancellationRequested();
+            if (!channelIsCurrent || !SameActor(actor)) return AccessErrors.Wrong;
+        }
         var answer = reply.Answer;
         if (answer.State is LinkedPersonAnswerState.Pending or LinkedPersonAnswerState.Failed
             or LinkedPersonAnswerState.Stopped or LinkedPersonAnswerState.Expired)
