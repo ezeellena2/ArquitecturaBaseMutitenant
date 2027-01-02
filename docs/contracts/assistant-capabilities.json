@@ -230,6 +230,33 @@
       ]
     },
     {
+      "key": "my_notice_history",
+      "version": 1,
+      "access": "business",
+      "permissions": [],
+      "routes": [
+        "GET api/notifications/entries",
+        "GET api/notifications/entries/{id}"
+      ],
+      "screen": "business.notices",
+      "exposure": "person",
+      "channels": [
+        {
+          "channel": "assistant",
+          "on": true
+        },
+        {
+          "channel": "whatsapp",
+          "on": true
+        },
+        {
+          "channel": "mcp",
+          "on": false,
+          "reason": "Una credencial MCP es un sistema, no una persona."
+        }
+      ]
+    },
+    {
       "key": "my_notices",
       "version": 1,
       "permissions": [],

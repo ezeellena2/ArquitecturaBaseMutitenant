@@ -7,6 +7,9 @@ public interface INotificationReadRepository
 {
     void Add(NotificationRead read);
 
+    /// <summary>Quita una marca para volver a ponerla con otra fecha: estas filas no se editan.</summary>
+    Task DeleteAsync(Guid userId, string notificationId, CancellationToken cancellationToken);
+
     /// <summary>Borra los de una cuenta que se da de baja, por condición, en el tramo global de su baja.</summary>
     Task DeleteForAccountAsync(Guid userId, CancellationToken cancellationToken);
 

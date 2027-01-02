@@ -32,6 +32,7 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                     PlatformSettings.EffectiveLogoUrl(settings.EmailLogoUrl, branding.LogoUrl), branding.SenderAddress)
                 {
                     IntegrationFeedbackRetentionDays = settings.IntegrationFeedbackRetentionDays,
+                    NoticeHistoryRetentionDays = settings.NoticeHistoryRetentionDays,
                     OutboxValidity = settings.OutboxValidity,
                 };
         });
@@ -69,6 +70,14 @@ internal sealed class PlatformSettingsService(IPlatformSettingsReader reader, IP
                 var rateLimits = request.RateLimits?.ToLimits(settings.RateLimits.IntegrationCall);
                 if (rateLimits is not null) AddRateLimitChanges(changes, settings.RateLimits, rateLimits);
                 AddRuleChanges(changes, settings, request);
+                if (request.NoticeHistoryRetentionDays is { } days)
+                {
+                    if (settings.Version != request.Version) return Domain.Common.RequestErrors.ConcurrencyConflict;
+                    var previous = settings.NoticeHistoryRetentionDays;
+                    var retention = settings.UpdateNoticeHistoryRetention(days);
+                    if (retention.IsFailure) return retention.Error;
+                    changes.AddCount("noticeHistoryRetentionDays", previous, days);
+                }
                 var changed = settings.Update(request.ConsumerSignup!.Value, request.BusinessSignup!.Value,
                     request.MaxOwnedOrganizations!.Value, salesEmail.Value, supportEmail.Value, rateLimits);
                 if (changed.IsFailure) return changed.Error;

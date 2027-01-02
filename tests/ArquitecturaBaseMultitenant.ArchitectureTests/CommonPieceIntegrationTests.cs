@@ -89,6 +89,7 @@ public sealed partial class CommonPieceIntegrationTests
         new("whatsapp", type => Implements(type, [.. NoticeChannels, typeof(IConversationAgent), typeof(IStructuredFormSource)])
             || Uses(type, NoticeChannels)),
         new("resolver", type => Implements(type, typeof(IPendingItemSource), typeof(INotificationSource))),
+        new("novedades", type => Implements(type, typeof(INoticeHistorySource)) || Uses(type, typeof(INoticeHistoryWriter))),
         // Las tarjetas del núcleo las arma Inicio, sin puerto: se reconocen por su nombre.
         new("inicio", type => Implements(type, typeof(IModuleHomeCardSource), typeof(IConsumerInteractionSource))
             || type.Name is "OrganizationHomeAreasBuilder" or "MemberHomeCompaniesBuilder"),

@@ -220,6 +220,10 @@ internal static class PersistenceRegistration
         services.AddScoped<INotificationReadRepository, NotificationReadRepository>();
         services.AddScoped<IReadSavepoint, ReadSavepoint>();
         services.AddScoped<INotificationReadReader, NotificationReadReader>();
+        services.AddScoped<INoticeHistoryRepository, NoticeHistoryRepository>();
+        services.AddScoped<INoticeHistoryReader, NoticeHistoryReader>();
+        services.AddScoped<INoticeHistoryRetentionReader, NoticeHistoryRetentionReader>();
+        services.AddScoped<INoticeEntryCleanupRepository, NoticeEntryCleanupRepository>();
     }
 
     // El tenant y el actor se fijan antes de que EF abra la conexión: TenantConnectionInterceptor escribe app.tenant_id

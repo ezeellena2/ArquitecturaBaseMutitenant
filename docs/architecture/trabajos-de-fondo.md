@@ -137,7 +137,7 @@ flowchart TD
 | `messaging.outbox-retention` | `30 3 * * *` | borra los envíos del outbox a los 30 días de terminados | `OutboxRetentionJob` |
 | `identity.retention` | `10 3 * * *` | borra códigos, ingresos, tokens y comprobantes para cancelar una baja vencidos | `IdentityRetentionJob` |
 | `invitations.retention` | `20 3 * * *` | borra las invitaciones cerradas y las que vencieron sin aceptarse, con el plazo cumplido, salvo la vencida de quien tiene datos cargados | `InvitationRetentionJob` |
-| `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana | `NotificationReadCleanupJob` |
+| `notifications.read-cleanup` | `25 3 * * *` | borra las marcas de leído de la campana y las novedades vencidas | `NotificationReadCleanupJob` |
 | `rate-limit.counter-cleanup` | `0 3 * * *` | borra los contadores de cuotas vencidos | `RateLimitCounterCleanupJob` |
 | `idempotency.cleanup` | `35 3 * * *` | borra las claves de idempotencia vencidas | `IdempotencyCleanupJob` |
 | `files.safety-net` | `15 4 * * *` | concilia el diario del almacén y vuelve a pedir los borrados que nadie está haciendo: los que fallaron un día entero, quedaron en revisión, tienen la reserva vencida o se perdieron con la cola. Ese pedido corre también al arrancar, una hora después y al volver RabbitMQ. La conciliación del diario, no | `StoredFileSafetyNetJob` |

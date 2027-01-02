@@ -69,7 +69,7 @@ public sealed class NoticeReadTests(ApiFactory factory)
         var ct = TestContext.Current.CancellationToken;
         await using var scope = factory.Services.CreateAsyncScope();
         var source = scope.ServiceProvider.GetServices<IReadCapabilitySource>().OfType<NoticeReadSource>().Single();
-        var read = Assert.Single(source.Capabilities);
+        var read = Assert.Single(source.Capabilities, capability => capability.Key == "my_notices");
         var arguments = new CapabilityArguments(JsonSerializer.SerializeToElement(new { }));
         foreach (var requested in new[] { read, read with { Version = read.Version + 1 }, read with { Key = "other" } })
         {

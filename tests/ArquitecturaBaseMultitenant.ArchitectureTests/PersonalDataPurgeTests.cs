@@ -40,6 +40,7 @@ public sealed class PersonalDataPurgeTests
         ["identity.LoginInvitations"] = Purged("trigger sync_login_invitation", "la proyección de las invitaciones pendientes: sale cuando la invitación deja de estarlo"),
         ["platform.PendingTenantOwners"] = Purged("trigger forget_pending_tenant_owner", "sale cuando la invitación del Dueño deja de estar pendiente"),
         ["identity.NotificationReads"] = Purged("NotificationReadCleanupJob", "a los 90 días de abiertos, y los de la cuenta con su baja"),
+        ["tenant.NoticeEntries"] = Purged("NotificationReadCleanupJob", "al cumplir el plazo que llevaba al guardarse, y las de un período al terminar la membresía, también por la baja (NoticeEntriesMembershipEndParticipant)"),
         ["platform.IdempotencyKeys"] = Purged("IdempotencyCleanupJob", "al vencer la clave"),
         ["tenant.DurableIdempotencyBindings"] = Purged("IdempotencyCleanupJob", "al vencer el plazo de retención durable, y los de la cuenta con su baja (DurableIdempotencyDeletionParticipant)"),
         ["tenant.WindowQuotaCounters"] = Purged("RateLimitCounterCleanupJob", "al vencer la ventana; el sujeto se guarda como HMAC por organización y propósito"),

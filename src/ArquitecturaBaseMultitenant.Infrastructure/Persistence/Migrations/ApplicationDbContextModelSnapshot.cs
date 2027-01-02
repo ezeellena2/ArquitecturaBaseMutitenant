@@ -7425,6 +7425,63 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.ToTable("OutboxMessages", "platform");
                 });
 
+            modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Notifications.NoticeEntry", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MembershipPeriodId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OccurrenceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OriginId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SavedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SubjectLabel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TenantId", "MembershipPeriodId", "Kind", "OccurrenceId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "MembershipPeriodId", "OccurredAtUtc", "Id");
+
+                    b.ToTable("NoticeEntries", "tenant");
+                });
+
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Platform.AccountRecoveryNotice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8154,6 +8211,11 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ModifiedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("NoticeHistoryRetentionDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(90);
+
                     b.Property<int>("OutboxAccountNoticesAndAlertsHours")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -8446,7 +8508,10 @@ namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "CreatedAtUtc", "Id");
 
-                    b.ToTable("Members", "tenant");
+                    b.ToTable("Members", "tenant", t =>
+                        {
+                            t.HasCheckConstraint("CK_Members_OpenPeriod", "(\"Status\" IN ('Active', 'Inactive')) = (\"PeriodId\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("ArquitecturaBaseMultitenant.Domain.Tenancy.ReservedTenantSlug", b =>

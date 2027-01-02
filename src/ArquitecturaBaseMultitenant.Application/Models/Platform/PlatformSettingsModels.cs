@@ -14,6 +14,7 @@ public sealed record PlatformSettingsResponse(ConsumerSignupMode ConsumerSignup,
     string AppName, string SenderName, string? EmailLogoUrl, string? SenderAddress)
 {
     public int IntegrationFeedbackRetentionDays { get; init; } = PlatformSettingsLimits.DefaultIntegrationFeedbackRetentionDays;
+    public int NoticeHistoryRetentionDays { get; init; } = PlatformSettings.DefaultNoticeHistoryRetentionDays;
     public required OutboxValidityResponse OutboxValidity { get; init; }
 }
 
@@ -30,6 +31,7 @@ public sealed record UpdatePlatformSettingsRequest(ConsumerSignupMode? ConsumerS
     public int? ClosedInvitationRetentionDays { get; init; }
     public int? IntegrationFeedbackRetentionDays { get; init; }
     public OutboxValidityInput? OutboxValidity { get; init; }
+    public int? NoticeHistoryRetentionDays { get; init; }
     public string? AppName { get; init; }
     public string? SenderName { get; init; }
     public string? EmailLogoUrl { get; init; }

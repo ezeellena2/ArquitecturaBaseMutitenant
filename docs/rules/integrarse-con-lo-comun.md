@@ -19,6 +19,7 @@ Una **pieza común** es algo que se hizo una vez y sirve en todos lados, como la
 | revisar una acción en el Asistente, Claude u otra IA compatible | `vista` | Por cada operación de la pantalla, indicar qué se puede preparar y confirmar, con qué identidad, o el motivo de exclusión. Reutilizar la vista de acción sin duplicar el formulario | [E3 y F7](../plans/inteligencia-artificial/etapas/ia-base-comun/spec-parte-tareas.md#front) |
 | recibirlo o contestarlo en el teléfono | `whatsapp` | los canales `IAccountNoticeChannel` e `IInvitationChannel`, sin nombrar WhatsApp | `AccountNoticeIssuer.cs` |
 | enterarse de que algo espera su decisión | `resolver` | `IPendingGroupSource` para «Para resolver», `INotificationSource` para la campana | `OrganizationUserPendingItems.cs` |
+| encontrar después lo que ya pasó | `novedades` | `INoticeHistoryWriter` en la transacción del hecho e `INoticeHistorySource` para mostrarla ([ficha](../features/notificaciones.md#novedades-guardadas)) | `FormApprovalNoticeIssuer.cs` y `FormDecisionNoticeHistorySource.cs` |
 | verlo apenas entra | `inicio` | `IModuleHomeCardSource`; lo de una persona, `IConsumerInteractionSource` | `WhatsAppModuleHomeCardSource.cs` |
 | ver el cambio de otro sin recargar | `en-vivo` | `ILiveNoticeOutbox`, en la misma transacción, y su `ILiveNoticeTopicGuard` | `FormDocumentNoticeIssuer.cs` |
 | pedir datos con un formulario que arma la organización | `formularios` | `IStructuredFormSource` e `IStructuredRecordSink`; prevé que esté apagado | `WhatsAppFormSendService.cs` |
@@ -38,7 +39,6 @@ En el mismo PR: sumá su fila acá, declarala en `CommonPieceIntegrationTests` y
 
 | Pieza | Para qué | Plan |
 |---|---|---|
-| Novedades | encontrar después lo que ya pasó | [N1](../plans/notificaciones/etapas/n01-bandeja/plan.md) |
 | Recordatorios y demoras | «recordame esto» y «avisame si se demora» | [N2](../plans/notificaciones/etapas/n02-escalamientos/plan.md) |
 | Soporte | pedir ayuda o reportar una falla desde donde estás | [Soporte](../plans/soporte/plan.md) |
 | Marca | los colores y el logo de cada organización | [Marca](../plans/marca/plan.md) |

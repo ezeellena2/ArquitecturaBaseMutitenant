@@ -1,5 +1,6 @@
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Capabilities;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Legal;
+using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,6 +13,13 @@ internal static class NotificationsRegistration
     {
         services.AddScoped<IAssistantScreenSource, NotificationScreenSource>();
         services.AddScoped<NotificationListBuilder>();
+        services.AddScoped<NoticeHistoryBuilder>();
+        services.AddScoped<NotificationReadWriter>();
+        services.AddScoped<INoticeHistoryWriter, NoticeHistoryWriter>();
+        services.AddScoped<INoticeHistoryService, NoticeHistoryService>();
+        services.AddScoped<INotificationSource, NoticeHistoryNotificationSource>();
+        services.AddScoped<ILiveNoticeTopicGuard, NoticeHistoryLiveNoticeGuard>();
+        services.AddScoped<IMembershipEndParticipant, NoticeEntriesMembershipEndParticipant>();
         services.AddScoped<IReadCapabilitySource, NoticeReadSource>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ILiveNoticeService, LiveNoticeService>();

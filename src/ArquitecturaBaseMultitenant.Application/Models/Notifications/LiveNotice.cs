@@ -18,6 +18,7 @@ public enum LiveNoticeKind
     FormDocumentChanged,
     PlatformModuleRequest,
     Helpdesk,
+    NoticeHistory,
 }
 
 public enum LiveNoticeAudience

@@ -211,6 +211,8 @@ public sealed partial class TenantScopeUsageTests
             "ArquitecturaBaseMultitenant.Infrastructure.Modules.Integrations.IntegrationCredentialExpirySafetyNetParticipant",
             IntegrationFeedbackRetentionJob,
             InvitationRetentionJob,
+            // N1: las novedades vencidas, en las organizaciones que descubre la base.
+            "ArquitecturaBaseMultitenant.Infrastructure.BackgroundJobs.NotificationReadCleanupJob",
             OutboxRetentionJob,
             OutboxDeliveryProcessor,
             "ArquitecturaBaseMultitenant.Infrastructure.Messaging.Email.EmailChannelSender",

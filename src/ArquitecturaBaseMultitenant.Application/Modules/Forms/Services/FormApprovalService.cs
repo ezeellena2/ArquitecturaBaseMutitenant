@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 
+/// <summary>Decide una solicitud una sola vez: bloquea a las personas antes que a la respuesta y avisa en la misma transacción.</summary>
 internal sealed class FormApprovalService(IFormRecordRepository records, IFormApprovalRepository approvals,
     ICurrentUser currentUser, IRequestValidator validator, FormActionRoleGuard roles,
     FormActionPlanBuilder plan, FormApprovalNoticeIssuer notices, IUnitOfWork unitOfWork, TimeProvider clock,
@@ -29,7 +30,7 @@ internal sealed class FormApprovalService(IFormRecordRepository records, IFormAp
 
             var saved = await unitOfWork.ExecuteInTransactionAsync<Result<(FormApprovalTask Task, FormRecordState State)>>(async token =>
             {
-                var approver = await roles.LockApproverAsync(userId, token);
+                var approver = await roles.LockApproverAsync(userId, recordId, token);
                 if (approver.IsFailure) return approver.Error;
                 if (!approver.Value) return Forbidden;
 
@@ -57,7 +58,7 @@ internal sealed class FormApprovalService(IFormRecordRepository records, IFormAp
                 task.RecordDecision(approved, reason, userId, nowUtc);
                 record.ResolveApproval(approved);
                 await plan.EnqueueEventAsync(record, approved ? FormRuleEvent.Approved : FormRuleEvent.Rejected, nowUtc, token);
-                notices.Add();
+                await notices.AddDecisionAsync(record, task, token);
                 return (task, record.State);
             }, CommitPolicy.OnSuccess, ct);
 

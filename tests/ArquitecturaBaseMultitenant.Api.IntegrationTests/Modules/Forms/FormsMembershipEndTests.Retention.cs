@@ -354,7 +354,7 @@ public sealed partial class FormsMembershipEndTests
         await SeedValuesAsync(tenantId, memberId);
         await ExpireLongAgoAsync(tenantId, invitationId);
         Assert.Equal(1L, await ScalarAsync(tenantId, """
-            WITH entered AS (UPDATE tenant."Members" SET "Status" = 'Active', "JoinedAtUtc" = now() WHERE "Id" = @id RETURNING 1)
+            WITH entered AS (UPDATE tenant."Members" SET "Status" = 'Active', "PeriodId" = gen_random_uuid(), "JoinedAtUtc" = now() WHERE "Id" = @id RETURNING 1)
             SELECT count(*) FROM entered
             """, memberId));
 

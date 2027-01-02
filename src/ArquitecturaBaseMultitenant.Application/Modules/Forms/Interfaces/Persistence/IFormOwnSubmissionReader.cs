@@ -7,4 +7,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Interfaces.Persi
 public interface IFormOwnSubmissionReader
 {
     Task<PagedResult<FormOwnSubmissionRow>> ListAsync(Guid userId, FormOwnSubmissionRequest request, CancellationToken ct);
+
+    /// <summary>De esos formularios, los que siguen publicados: son los de «Mis respuestas».</summary>
+    Task<IReadOnlyCollection<Guid>> ListVisibleFormsAsync(IReadOnlyCollection<Guid> formIds, CancellationToken ct);
+
+    /// <summary>De esas respuestas, las propias que todavía se pueden abrir.</summary>
+    Task<IReadOnlyCollection<Guid>> ListPresentAsync(Guid userId, IReadOnlyCollection<Guid> recordIds, CancellationToken ct);
 }

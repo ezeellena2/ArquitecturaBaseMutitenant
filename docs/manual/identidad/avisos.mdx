@@ -1,16 +1,18 @@
 ---
 title: "Cómo ver tus avisos"
 sidebarTitle: "Avisos"
-description: "La campana junta lo que te espera: un método que te falta, aprobaciones y otros pendientes."
+description: "La campana junta lo que te espera. En tu organización, además, encontrás lo que ya pasó con tus solicitudes."
 orden: 10
 icon: "bell"
 ---
 
 La campana te muestra los **Avisos**: cosas que esperan algo de vos, en el perfil en el que estás. Por ejemplo, que tu cuenta depende solo del correo de una empresa, o, si sos operador de la plataforma, una organización que espera aprobación. Se actualiza sola mientras usás la app.
 
+En una organización, **Avisos** tiene dos partes. **Atención** es lo que espera una decisión tuya. **Novedades** es lo que ya pasó, por ejemplo **Se aprobó tu solicitud S-000082**, y queda guardado por un plazo.
+
 ## Dónde está
 
-- **En la computadora**: la campana de la barra de arriba, al lado de tu menú. Si hay avisos sin leer, muestra cuántos.
+- En la computadora, abrí la campana de la barra de arriba, al lado de tu menú. Si hay avisos sin leer, muestra cuántos. Elegí **Ver avisos** para recorrer la lista en una página. En una organización también está **Avisos** en el menú.
 - En el celular, tocá la campana de la barra superior. Desde el Inicio personal también podés entrar por **Avisos**. La banda identifica la cuenta y la flecha vuelve a la pantalla anterior.
 
 En una organización, si tenés **Pedir ayuda a Soporte**, podés abrir [Preferencias de avisos](/manual/organizacion/soporte#elegir-los-avisos-de-soporte) desde la campana aunque no haya novedades.
@@ -27,6 +29,8 @@ El Asistente consulta los avisos en el idioma de tu cuenta. Si elegiste inglés,
 
 Si el Asistente indica que faltó una parte, la lista es incompleta. Volvé a preguntar o revisá el área correspondiente. Solo identifica el área cuando pudo comprobar que tenés acceso.
 
+Para lo que ya pasó, preguntá «¿Me aprobaron la 82?» o «¿Qué me aprobaron este mes?». Busca en tus novedades de la organización. Si no aparece, puede haber pasado el plazo que se guardan.
+
 ## Antes de empezar
 
 1. Tenés que haber entrado. Cada perfil (Personal, cada organización y Plataforma) tiene sus propios avisos.
@@ -39,10 +43,28 @@ Si el Asistente indica que faltó una parte, la lista es incompleta. Volvé a pr
 
 <Steps>
   <Step title="Abrí la campana">
-    Tocá la campana. Se abre **Avisos**, del más nuevo al más viejo. Los que no leíste van en negrita y con un punto.
+    Tocá la campana. Se abre **Avisos**. Cuando hay novedades, primero ves lo que espera tu **Atención** y después las **Novedades**. Los avisos sin leer van en negrita y con un punto.
   </Step>
   <Step title="Tocá un aviso">
     El aviso queda leído y te lleva a su destino, por ejemplo **Mi cuenta**. Abrirlo no aprueba una solicitud ni resuelve la tarea. Si otra persona ya la resolvió o cambió tu acceso, el destino puede dejar de estar disponible.
+  </Step>
+</Steps>
+
+### Encontrar una novedad
+
+<Frame caption="Novedades, con la búsqueda, los filtros y el plazo que se guardan.">
+  <img src="/manual/identidad/img/avisos-novedades.jpg" alt="Novedades de la organización: una solicitud aprobada sin leer, una rechazada y otra guardada." />
+</Frame>
+
+<Steps>
+  <Step title="Abrí Avisos y elegí Novedades">
+    Entrá con el perfil de la organización. **Novedades** lista primero lo más reciente, con la fecha completa.
+  </Step>
+  <Step title="Buscá o filtrá">
+    Escribí el número o el formulario. «82» encuentra la S-000082 y la V-000082, y «S-82» solo la primera. También podés ver las que no leíste, las aprobadas, las rechazadas o las guardadas.
+  </Step>
+  <Step title="Abrila o guardala">
+    Al abrirla queda leída. Con **Guardar** la encontrás después en **Guardadas**. Guardarla no cambia la fecha en que se borra.
   </Step>
 </Steps>
 
@@ -54,6 +76,21 @@ Si el Asistente indica que faltó una parte, la lista es incompleta. Volvé a pr
 ## Comportamientos no obvios
 
 <AccordionGroup>
+  <Accordion title="Cuánto se guarda una novedad">
+    El plazo lo fija Plataforma y la pantalla te dice el vigente. Empieza en 90 días. Si cambia, vale para las novedades nuevas: las anteriores conservan su fecha, que ves al abrir cada una.
+  </Accordion>
+  <Accordion title="Qué no dice una novedad">
+    Dice el resultado, el número y el formulario. Si te la rechazaron, el motivo está en la solicitud. No recibís novedades de lo que decidiste vos.
+  </Accordion>
+  <Accordion title="Si dejaste la organización y volviste">
+    Ves solo lo que pasó desde que volviste. Las novedades anteriores se borran cuando salís.
+  </Accordion>
+  <Accordion title="Si Formularios está apagado o perdiste el permiso">
+    Las novedades de Formularios dejan de verse. Si tenías alguna y el módulo está apagado, la pantalla lo dice. Cuando lo prendan vuelven las que no vencieron.
+  </Accordion>
+  <Accordion title="Si falta una parte de la lista">
+    Podés abrir los avisos que sí llegaron. Si ves «No pudimos leer las aprobaciones», por ejemplo, puede haber solicitudes que esperan tu decisión. Tocá **Reintentar** para actualizar la lista. Reintentar deja los avisos sin leer como estaban.
+  </Accordion>
   <Accordion title="Agregá un correo personal o tu WhatsApp">
     Si solo podés entrar con correos que administra una organización, aparece **Agregá un correo personal o tu WhatsApp para no perder tu cuenta si dejás la empresa**. Tocalo, sumá un método en [Mi cuenta](/manual/identidad/mi-cuenta) y el aviso se va.
   </Accordion>
@@ -75,7 +112,8 @@ Si el Asistente indica que faltó una parte, la lista es incompleta. Volvé a pr
 
 | Mensaje | Qué hacer |
 |---|---|
-| «No hay avisos.» | La campana no recibió avisos para este perfil. Si esperás uno, comprobá el pendiente en su pantalla. Un módulo puede fallar sin que la campana muestre un error. |
+| «No hay avisos.» | La lista se cargó y no hay avisos para este perfil. Si esperás uno, comprobá el pendiente en su pantalla. |
+| «No pudimos leer una parte.» | La lista está incompleta. Tocá **Reintentar**. Solo vas a ver el nombre del área si se pudo confirmar tu acceso. |
 | «No pudimos cargar los avisos.» | Tocá **Reintentar**. Mientras falla la actualización, se ocultan los avisos anteriores. Si hay una versión nueva de la aplicación, podés seguir viendo ese aviso. |
 | «Seguimos sin poder cargar los avisos. Probá de nuevo en un rato.» | Esperá unos minutos y volvé a abrir la campana. |
 
@@ -105,7 +143,16 @@ Usá datos ficticios en un entorno de prueba. Para los rechazos y las fallas de 
 
 1. Cambiá a otra organización sin esos pendientes y volvé a abrir la campana. Los avisos de la primera organización no deben aparecer.
 2. Volvé a la primera y repetí con una cuenta sin el permiso indicado. Comprobá que el aviso no aparezca. Repetí con el permiso y el módulo apagado en el entorno de prueba.
-3. En computadora, comprobá que la lista se abra sobre la pantalla actual. En celular, abrí **Avisos** y usá **Volver** para regresar.
+3. En computadora, comprobá que la lista se abra sobre la pantalla actual. Elegí **Ver avisos** y verificá que conserve el perfil. En celular, abrí **Avisos** y usá **Volver** para regresar.
+
+### Novedades de tus solicitudes
+
+1. Con dos cuentas de prueba, cargá con una la respuesta de un formulario que pida aprobación y aprobala con la otra. En la primera, el aviso tiene que aparecer sin recargar.
+2. Buscala por su número y por el formulario, guardala y comprobá que esté en **Guardadas**. Abrí la app en otra pestaña y verificá que figure leída.
+3. Repetilo en el celular y solo con el teclado en la computadora. Al cerrar la ficha, el foco vuelve a la fila.
+4. Con la otra cuenta, pegá la dirección de esa novedad. No tiene que mostrar nada.
+5. Quitá a la primera persona de la organización y volvé a invitarla. **Novedades** tiene que estar vacía.
+6. Apagá Formularios en el entorno de prueba. La pantalla tiene que decir que está apagado a quien tenía novedades. Prendelo y comprobá que vuelvan.
 
 ### Error de carga
 
@@ -117,7 +164,7 @@ En una sesión de prueba sin avisos cargados ni actualización de la aplicación
 
 ## Qué se está preparando
 
-El diseño del [Centro de avisos](/features/notificaciones-comunicaciones) incluye un historial, recordatorios y comunicaciones configurables. Estas funciones todavía no están disponibles en la aplicación. Los pasos anteriores corresponden a la campana actual.
+El diseño del [Centro de avisos](/features/notificaciones-comunicaciones) incluye recordatorios, avisos de demoras y comunicaciones configurables. Todavía no están disponibles en la aplicación.
 
 ## Seguí con
 

@@ -386,9 +386,9 @@ public sealed class NotificationsTests(ApiFactory factory)
             return Task.CompletedTask;
         }
 
-        // La comprobación de la marca (un EXISTS con la cuenta), no la lista de la campana.
+        // La lectura de la marca con la cuenta. Al marcar, la lista de la campana no la consulta.
         private bool IsCheck(DbCommand command) => _userId is { } userId
-            && command.CommandText.Contains("EXISTS", StringComparison.Ordinal)
+            && command.CommandText.StartsWith("SELECT", StringComparison.Ordinal)
             && command.CommandText.Contains("\"NotificationReads\"", StringComparison.Ordinal)
             && command.Parameters.Cast<DbParameter>().Any(parameter => parameter.Value is Guid value && value == userId);
     }

@@ -17,6 +17,8 @@ public sealed partial class MembershipPeriodContractTests
 
     static MembershipPeriodContractTests()
     {
+        Consumers.Add("tenant.NoticeEntries",
+            "ArquitecturaBaseMultitenant.Application.Services.Notifications.NoticeEntriesMembershipEndParticipant");
         AddHelpdeskConsumers(Consumers);
         AddWhatsAppConsumers(Consumers);
     }

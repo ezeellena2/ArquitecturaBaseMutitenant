@@ -14,7 +14,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.Forms.Services;
 internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader members, IFormApprovalReader approvals,
     IUserStatusReader accounts, ILoginMethodRepository accountLocks, IMemberRepository memberLocks)
 {
-    internal async Task<Result<bool>> LockApproverAsync(Guid userId, CancellationToken ct)
+    internal async Task<Result<bool>> LockApproverAsync(Guid userId, Guid recordId, CancellationToken ct)
     {
         // Conserva el orden de las bajas y los cambios de rol: cuenta, borrado y miembro antes de bloquear la respuesta.
         await accountLocks.LockUserAsync(userId, ct);
@@ -23,7 +23,11 @@ internal sealed class FormActionRoleGuard(IRoleReader roles, IMemberNoticeReader
         if (identity.Value.Any(status => status.HasDeletionStarted) || await accounts.GetStatusAsync(userId, ct) != UserStatus.Active)
             return false;
         if (await memberLocks.GetByUserIdAsync(userId, ct) is not { } member) return false;
-        await memberLocks.LockAsync(member.Id, ct);
+        // La decisión deja una novedad a quien cargó y su escritura bloquea a ese miembro. Van los dos acá y en orden: si dos personas se
+        // aprueban a la vez lo que cargó la otra, ninguna espera con lo que la otra necesita.
+        Guid[] ids = await approvals.FindRespondentAsync(recordId, ct) is { } respondent && respondent != userId
+            && await memberLocks.GetByUserIdAsync(respondent, ct) is { } recipient ? [member.Id, recipient.Id] : [member.Id];
+        foreach (var id in ids.Order()) await memberLocks.LockAsync(id, ct);
         return true;
     }
 

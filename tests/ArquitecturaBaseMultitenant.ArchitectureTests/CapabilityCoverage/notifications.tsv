@@ -1,2 +1,4 @@
 # Ruta, canal y motivo. pendiente-mcp identifica deuda histórica, no una exclusión de canal.
 POST api/notifications/{id}/read	mcp	Exclusión: estado de lectura de la campana personal.
+PUT api/notifications/entries/{id}/saved	todos	Guardar una novedad es de la persona, en su pantalla. N2 lo suma al Asistente con notices.save.
+DELETE api/notifications/entries/{id}/saved	todos	Guardar una novedad es de la persona, en su pantalla. N2 lo suma al Asistente con notices.save.

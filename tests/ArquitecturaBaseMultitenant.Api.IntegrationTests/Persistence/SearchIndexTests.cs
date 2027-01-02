@@ -31,6 +31,9 @@ public sealed class SearchIndexTests(ApiFactory factory)
         // RoleReader reutiliza la consulta base al contar los filtros de C3.
         new("tenant", "Roles", "Name"),
         new("tenant", "Roles", "Description"),
+        // NoticeHistoryReader filtra antes por el período y por lo que cada área deja ver.
+        new("tenant", "NoticeEntries", "Label"),
+        new("tenant", "NoticeEntries", "SubjectLabel"),
     ];
 
     // OrganizationAuditReader busca con SQL en el texto de los cambios: "Changes" es jsonb y ApplySearch no lo pasa a

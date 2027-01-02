@@ -1,4 +1,3 @@
-using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Notifications;
 using ArquitecturaBaseMultitenant.Application.Common.Exceptions;
 using ArquitecturaBaseMultitenant.Application.Common.Logging;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.Request;
@@ -15,12 +14,12 @@ namespace ArquitecturaBaseMultitenant.Application.Services.Notifications;
 
 /// <summary>
 /// La campana (base de la 12), en los tres accesos. Arma los avisos al leer: junta lo que aporta cada
-/// <see cref="INotificationSource"/> con el alcance de quien mira, calculado una sola vez por pedido, y guarda solo cuáles
+/// <see cref="INotificationSource"/> con el alcance de quien mira, calculado una sola vez por pedido, y guarda cuáles
 /// abrió cada cuenta. Una fuente que falla, o que entrega un aviso fuera del contrato, queda afuera sin tumbar a las demás.
 /// </summary>
-internal sealed class NotificationService(NotificationListBuilder builder, INotificationReadReader reads,
-    INotificationReadRepository readWrites, IPermissionService permissions, IPlatformPermissionService platformPermissions,
-    ICurrentUser currentUser, ILiveNoticeOutbox liveNotices, IUnitOfWork unitOfWork, TimeProvider timeProvider, ILogger<NotificationService> logger)
+internal sealed class NotificationService(NotificationListBuilder builder, NoticeHistoryBuilder history, INotificationReadReader reads,
+    NotificationReadWriter writer, IPermissionService permissions, IPlatformPermissionService platformPermissions,
+    ICurrentUser currentUser, IUnitOfWork unitOfWork, TimeProvider timeProvider, ILogger<NotificationService> logger)
     : INotificationService
 {
     internal const int CleanupBatchSize = 1000;
@@ -30,9 +29,11 @@ internal sealed class NotificationService(NotificationListBuilder builder, INoti
         {
             if (await ContextAsync(cancellationToken) is not { } context) return AccessErrors.Wrong;
             var (visible, missing) = await builder.ListAsync(context, logger, cancellationToken);
-            var read = visible.Length == 0 ? [] : (await reads.ListReadIdsAsync(context.UserId,
-                [.. visible.Select(item => item.Id)], cancellationToken)).ToHashSet(StringComparer.Ordinal);
-            NotificationItem[] items = [.. visible.Select(item => item with { Read = read.Contains(item.Id) })];
+            string[] attention = [.. visible.Where(item => item.Group != NotificationItem.News).Select(item => item.Id)];
+            var read = await reads.ListReadsAsync(context.UserId, attention, cancellationToken);
+            // Un aviso agrupado conserva su id: está leído si no pasó nada después de abrirlo.
+            NotificationItem[] items = [.. visible.Select(item => item.Group == NotificationItem.News ? item
+                : item with { Read = read.TryGetValue(item.Id, out var readAtUtc) && readAtUtc >= item.OccurredAtUtc })];
             return new NotificationListResponse(items, items.Count(item => !item.Read)) { Missing = missing };
         });
 
@@ -41,18 +42,16 @@ internal sealed class NotificationService(NotificationListBuilder builder, INoti
         {
             if (await ContextAsync(cancellationToken) is not { } context) return AccessErrors.Wrong;
             // Un id que no es de un aviso visible de quien mira se ignora: no se guarda ni se distingue en la respuesta.
-            if (string.IsNullOrWhiteSpace(id) || id.Length > TextLimits.NotificationId
-                || !(await builder.ListAsync(context, logger, cancellationToken)).Items.Any(item => item.Id == id)) return Result.Success();
+            if (string.IsNullOrWhiteSpace(id) || id.Length > TextLimits.NotificationId) return Result.Success();
+            // Una novedad se busca por su fila y su período: así también se marca una que ya no entra en los 50.
+            if (context.Access == Access.Business && history.IsEntry(id)) return await MarkEntryAsync(context.UserId, id, cancellationToken);
+            if ((await builder.ListAsync(context, logger, cancellationToken)).Items.FirstOrDefault(item => item.Id == id) is not { } visible)
+                return Result.Success();
             try
             {
                 return await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
-                    if (!await reads.ExistsAsync(context.UserId, id, ct))
-                    {
-                        var mark = NotificationRead.Mark(context.UserId, id, timeProvider.GetUtcNow().UtcDateTime);
-                        readWrites.Add(mark);
-                        liveNotices.Add(LiveNoticeAddress.User(context.UserId), new LiveNotice(LiveNoticeKind.Account, mark.Id));
-                    }
+                    await writer.MarkAsync(context.UserId, visible, ct);
                     return Result.Success();
                 }, CommitPolicy.OnSuccess, cancellationToken);
             }
@@ -65,9 +64,19 @@ internal sealed class NotificationService(NotificationListBuilder builder, INoti
 
     public Task<Result<int>> CleanupExpiredReadsAsync(CancellationToken cancellationToken) =>
         OperationLog.RunAsync(logger, timeProvider, "CleanupNotificationReads", () =>
-            unitOfWork.ExecuteInTransactionAsync(async ct => Result.Success(await readWrites.DeleteExpiredAsync(
+            unitOfWork.ExecuteInTransactionAsync(async ct => Result.Success(await writer.DeleteExpiredAsync(
                 timeProvider.GetUtcNow().UtcDateTime.AddDays(-NotificationRead.RetentionDays), CleanupBatchSize, ct)),
                 CommitPolicy.OnSuccess, cancellationToken));
+
+    private async Task<Result> MarkEntryAsync(Guid userId, string id, CancellationToken cancellationToken)
+    {
+        if (await history.FindAsync(userId, id, cancellationToken) is not { Entry.Read: false } found) return Result.Success();
+        return await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await writer.ChangeEntryAsync(userId, found.PeriodId, found.EntryId, (entry, nowUtc) => entry.MarkRead(nowUtc), ct);
+            return Result.Success();
+        }, CommitPolicy.OnSuccess, cancellationToken);
+    }
 
     /// <summary>Quién mira y los permisos de su acceso, leídos una sola vez: cada fuente decide con ellos.</summary>
     private async Task<NotificationContext?> ContextAsync(CancellationToken cancellationToken)

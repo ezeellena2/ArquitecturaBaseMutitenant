@@ -1,6 +1,8 @@
 # Notificaciones · Plan
 
-**Estado:** pendiente · 26/12/2026. El código arranca cuando avise el coordinador · [spec](spec.md)
+> Premisas · 🔴 0 · 🟡 0
+
+**Estado:** en curso · N0 y las consultas de N1 en `main`. El historial de N1, en revisión. N2 y N3, sin empezar · [spec](spec.md)
 
 **Quién:** lo programa Codex, esta entrega y las que siguen. Lo revisa quien escribió el plan, contra la especificación y la [condición de cierre](../../guides/condicion-de-cierre.md). Arranca con el aviso del coordinador.
 
@@ -153,3 +155,108 @@ Eran 118.054 palabras. Una de cada cuatro, en las etapas, estaba repetida palabr
 | N4 a N12 | igual en lo decidido, sin lo repetido y con lo que esperan de verdad |
 
 **Lo que falta para bajar a la mitad otra vez.** Los nueve `plan.md` de N4 a N12 no sirven hasta que les toque: nombran archivos y pruebas de hace un mes. No tienen ninguna decisión que no esté en su spec. No los borro porque `planes.test.mjs` y `alinear-etapas` exigen las trece parejas. Si el coordinador deja que una etapa lejana tenga solo su spec, se retiran. Lo mismo con las tres fichas que cuentan lo que todavía no existe (`notificaciones-comunicaciones`, `-integracion` y `-entrega`, 12.600 palabras): las nombra el menú del sitio.
+
+
+## 1. Qué es
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Qué resuelve y para quién](../../rules/documentacion.md) | Sí | T1 · N1 a N3 · Que cada persona se entere de lo que le importa, lo encuentre después y elija cómo recibirlo. | `NoticeHistoryService.cs` | AV-01A, AV-02A y AV-03D, cada uno con su resultado exigido. |  |
+| ★ [Qué queda afuera](../../rules/capas-y-flujo.md) | Sí | T2 · K0 de cada etapa · N4 a N12 quedan fuera de este corte. Tampoco hay correos reales sin la cuenta propia. | `NoticeReadSource.cs` | Ninguna ruta, pantalla ni ayuda ofrece algo de N4 a N12. |  |
+| ★ [Qué puede fallar](../../rules/result-y-errores.md) | Sí | T3 · N1 B1 y B6, N2 B2 y N3 B3 · Una fuente rota, la cola perdida y un envío dudoso. | `NoticeHistoryBuilder.cs` | AV-01E, AV-02A con la cola borrada y AV-03A tras un corte. |  |
+
+## 2. Módulo
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Va en el núcleo o es un módulo](../../rules/modulos.md) | Sí | T4 · N1, N2 A y preferencias en el núcleo. N2 B6 crea el módulo Automatizaciones para demoras, resumen y entregas. | `NotificationsRegistration.cs` | ModuleIsolationTests impide que el núcleo nombre a un módulo. |  |
+| ★ [Se quita sin romper nada](../../rules/modulos.md) | Sí | T5 · N2 B13 · Guía para quitar Automatizaciones, con la campana, el historial y los recordatorios intactos. | `FormDecisionNoticeHistorySource.cs` | AV-02E con el módulo apagado y fuera del código. |  |
+| ★ [A quién necesita y quién lo necesita](../../rules/modulos.md) | Sí | T6 · N1 B4 · Usa el período de N0. Deja a Módulos, Soporte y Formularios dónde guardar una novedad. | `INoticeHistoryWriter.cs` | Una escritura desde un pedido y otra desde un trabajo de fondo dejan una novedad cada una. |  |
+| ☆ [Se prende por organización](../../rules/modulos-habilitados.md) | Sí | T7 · N2 B6 · Automatizaciones arranca apagado y lo prende Plataforma. Historial y recordatorios no dependen de eso. | `FormDecisionNoticeHistorySource.cs` | Con el módulo apagado sus rutas dan 404 y los recordatorios llegan. |  |
+| ☆ [Podría separarse como servicio](../../rules/capas-y-flujo.md) | No | La novedad y el hecho se confirman en la misma transacción. Separarlos permitiría uno sin el otro. |  |  |  |
+
+## 3. Datos y seguridad
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [De quién es cada dato](../../rules/multitenancy.md) | Sí | T8 · N1 B4, N2 B1 y B7, N3 B1 · Lo propio lleva organización y período. Las reglas de la organización van en otras tablas. | `NoticeEntryConfiguration.cs` | AV-01B y AV-02C. Lo ajeno da 404 y lo propio no aparece en vistas de la organización. |  |
+| ★ [Permisos](../../rules/permisos.md) | Sí | T9 · N2 B7 y B11, N3 B5 · Lo propio pide la sesión. Lo de la organización pide su permiso y el del área. | `FormDecisionNoticeHistorySource.cs` | AV-02F. Con automations.read solo, 403 en todo. |  |
+| ★ [Base y migración, con dos versiones a la vez](../../rules/persistencia-ef.md) | Sí | T10 · N1 B4 y B9, N2 B1, B2 y B6, N3 B1 y B2 · Se agrega antes de borrar y cada mensaje nuevo se lee antes de emitirse. | `MembershipPeriodMigrationTests.cs` | Ida y vuelta de cada migración. La versión anterior sigue leyendo la campana. |  |
+| ★ [Datos personales, exportar, baja de la cuenta y fin de la membresía](../../rules/datos-personales.md) | Sí | T11 · N1 B8, N2 B4 y B8, N3 B1 · Cada tabla con período se borra al salir o dar de baja. | `NoticeEntriesMembershipEndParticipant.cs` | PersonalDataPurgeTests y una salida real que deja cero filas del período. |  |
+| ★ [Auditoría](../../rules/auditoria.md) | Sí | T12 · N1 B9, N2 B7 · Se auditan el plazo y las reglas de la organización. Lo propio no, porque lo vería la organización. | `PlatformSettingsService.cs` | Cambiar el plazo deja un solo registro con el valor anterior y el nuevo. |  |
+| ★ [Crecimiento e históricos a diez años](../../rules/ciclo-de-vida.md) | Sí | T13 · N1 B4, B5 y B8 · Crecimiento ilimitado de novedades, 1.000 diarias de 600 B por fila con índices y sin adjuntos · Escala 10 años, 3.650.000 escritas y 90.000 vivas por organización con 90 días · Operación campana y lista por cursor · Historia la misma tabla hasta su vencimiento · Índices organización, período, fecha e Id, y vencimiento · Retención de 30 a 365 días fijada por Plataforma, borrado por tandas de 1.000 · Aislamiento RLS, período de la sesión y limpieza por organización | `NoticeHistoryReader.cs` | Volumen con 90.000 novedades vivas en una organización. La primera página hace la misma cantidad de consultas que con diez y usa el índice. Una organización con muchas vencidas no frena la limpieza de otra. |  |
+
+## 4. Reglas del negocio
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Validaciones y errores](../../rules/validacion.md) | Sí | T14 · N1 B5 y B9, N2 B4, N3 B1 · Cursor, fechas, plazos y topes con sus errores de Result. | `ListNoticeEntriesRequestValidator.cs` | Plazo de 20 o 400 días rechazado. Un recordatorio en el pasado da 422. |  |
+| ★ [Dos personas a la vez y no repetir](../../rules/concurrencia.md) | Sí | T15 · N1 B4 y B7, N2 B2 y B10, N3 B2 · Clave única por efecto y bloqueo de miembros en orden. | `NoticeHistoryRepository.cs` | Dos copias deciden a la vez y queda una novedad. Dos decisiones cruzadas terminan las dos. |  |
+| ☆ [Fechas, montos, monedas, teléfonos e identificación fiscal](../../rules/fechas-y-zonas.md) | Sí | T16 · N2 B1, N3 B2 · Instantes UTC y zona elegida por la persona, con la hora que no existe corrida y avisada. No hay montos. | `NoticeEntry.cs` | TimeZoneServiceTests con una hora que no existe y otra repetida. |  |
+| ☆ [Límites que se cambian en pantalla](../../rules/validacion.md) | Sí | T17 · N1 B9 y F4, N2 B4, B6 y F3 · Plazo del historial, topes de recordatorios y de reglas. | `PlatformSettingsPage.tsx` | AV-01G. Bajar un tope no borra lo que ya está. |  |
+
+## 5. Pantallas
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Diseño aprobado](../../rules/documentacion.md) | Sí | T18 · N1 F1 y F2, N2 F1 a F6, N3 F1 a F4 · Tableros aprobados, con los ajustes de diseno.md. | `NoticeHistoryList.tsx` | Comparar con el tablero en computadora y celular. |  |
+| ★ [Textos y traducciones](../../rules/textos-y-traducciones.md) | Sí | T19 · N1 B1, N2 B3 y N3 B3 · El servidor arma el texto en español e inglés desde los recursos de cada área. | `NotificationListBuilder.cs` | ResourceParityTests y una consulta en cada idioma. |  |
+| ★ [Paginado, búsqueda y filtros](../../rules/paginado-y-busqueda.md) | Sí | T20 · N1 B5, N2 B4 y N3 B5 · Todas las listas van por cursor con desempate por identificador. | `NoticeHistoryReader.cs` | Dos novedades de la misma hora aparecen una sola vez al pasar de página. |  |
+| ★ [Celular y accesibilidad](../../rules/tests.md) | Sí | T21 · N1 F2, N2 F1 y F2, N3 F1 · Teclado, foco y lectura en 390 y 1440. | `NoticeDetail.tsx` | NotificationsPage.test.tsx abre por teclado y vuelve a la fila. |  |
+| ☆ [Marca](../../rules/integrarse-con-lo-comun.md) | Sí | T22 · N1 F2 · Colores y tonos del sistema. El correo de N3 usa el logo que deje Marca. | `NoticeDetail.tsx` | Mirar Avisos en las cuatro marcas. |  |
+| ☆ [Inicio](../../rules/integrarse-con-lo-comun.md) | No | Se entra por el menú y por la campana. Las tarjetas de Inicio siguen como están. |  |  |  |
+| ☆ [Ver cambios sin recargar](../../rules/concurrencia.md) | Sí | T23 · N1 B8 · Señal por cuenta y período, que solo recibe la sesión de esa organización. | `NoticeHistoryLiveNoticeGuard.cs` | La sesión de otra organización de la misma cuenta no recibe la señal. |  |
+
+## 6. Avisos
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Campana y «Para resolver»](../../rules/integrarse-con-lo-comun.md) | Sí | T24 · N1 B6 · Primero lo que espera y después las novedades, hasta 50. | `NoticeHistoryNotificationSource.cs` | NotificationServiceTests con pendientes y novedades juntos. |  |
+| ☆ [Correo](../../rules/emails.md) | Sí | T25 · N3 B2 y B3 · Un resumen por día, apagado hasta tener la cuenta propia. | `EmailChannelSender.cs` | AV-03D y AV-03F con correo local. |  |
+| ☆ [WhatsApp](../../rules/integrarse-con-lo-comun.md) | Después | N7 · Avisar por el WhatsApp de la organización, fuera de este corte. |  |  |  |
+| ☆ [Recordatorios y demoras](../../rules/trabajos-de-fondo.md) | Sí | T26 · N2 B1 a B13 · Recordatorios propios y avisos de aprobaciones demoradas. | `FormActionTurnWriter.cs` | AV-02A y AV-02B con reloj controlado. |  |
+
+## 7. IA
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Preguntar](../../rules/capas-y-flujo.md) | Sí | T27 · N1 B2 y B10, N2 B5 y B12, N3 B8 · Cada etapa sale con sus lecturas. | `NoticeReadSource.cs` | Las preguntas de canales, con y sin permiso. Preguntar no marca leído. |  |
+| ★ [Pedir que lo haga](../../rules/capas-y-flujo.md) | Sí | T28 · N2 B5 y B12, N3 B8 · Crear y cambiar lo propio con botón de confirmación. En N1 solo se consulta. | `RoleActionSource.cs` | Dos toques guardan una vez y el segundo dice que ya está hecho. |  |
+| ★ [Ícono en la pantalla](../../rules/capas-y-flujo.md) | Sí | T29 · N1 B10, N2 F7 · Avisos, recordatorios y reglas declaran su pantalla. | `NotificationScreenSource.cs` | Preguntar parado en Avisos responde sobre Avisos. |  |
+| ★ [Usarlo desde Claude u otra IA](../../rules/integrarse-con-lo-comun.md) | Sí | T30 · N2 B12 y N3 B8 · Solo reglas y entregas de la organización, con vista genérica. Lo propio no, porque la credencial no representa a la persona. | `ReadCapabilityCatalogTests.cs` | Una credencial no encuentra lo propio ni puede activar una regla. |  |
+| ★ [Ayuda](../../rules/documentacion.md) | Sí | T31 · N1 B10, N2 B5 y B12, N3 B8 · Artículo de Avisos ampliado en cada entrega. | `notices.es.md` | Preguntar cómo encontrar una novedad lleva a la guía. |  |
+| ★ [MCP](../../rules/api-http.md) | Sí | T32 · N2 B12, N3 B8 · Lecturas de la organización y borradores, con permiso del área. | `ReadCapabilityCatalogTests.cs` | my_notice_history no se lista y llamarla responde como inexistente. |  |
+| ☆ [Por WhatsApp](../../rules/permisos.md) | Sí | T33 · N1 B10, N2 B5 · El empleado identificado consulta y crea lo suyo con los mismos permisos. | `ModuleChannelQuestionsTests.cs` | El mismo dato que en el Asistente, y nada sin permiso. |  |
+| ☆ [Reportes](../../rules/paginado-y-busqueda.md) | Sí | T34 · N2 B12 y N3 B8 · automation_waits y notice_deliveries, solo de la organización. | `FormSubmissionDatasetSource.cs` | El total coincide con la pantalla y no cuenta nada propio. |  |
+
+## 8. Por detrás
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ☆ [RabbitMQ](../../rules/rabbitmq.md) | Sí | T35 · N2 B2 y B10, N3 B2 · Un turno por organización, nunca a más de un día y repuesto al arrancar. | `FormActionTurnWriter.cs` | Borrar la cola con algo pendiente y reiniciar. Llega una vez. |  |
+| ☆ [Hangfire](../../rules/trabajos-de-fondo.md) | Sí | T36 · N1 B8, N2 B10 · Limpieza diaria de lo vencido, solo donde hay algo. | `NotificationReadCleanupJob.cs` | Borra la vencida y conserva la vigente, también con la organización suspendida. |  |
+| ☆ [Caché en Redis](../../rules/cache.md) | No | Cada lectura revisa lo que la persona puede ver ahora. Redis solo reparte la señal en vivo. |  |  |  |
+| ☆ [Cuotas](../../rules/cuotas.md) | Sí | T37 · K1 de cada etapa · Cuotas generales de la API, y un tope de resúmenes por día en N3 B3. | `NoticeEntriesController.cs` | AV-03D. Un código de ingreso sale aunque se agoten los resúmenes. |  |
+| ☆ [Archivos](../../rules/archivos.md) | Sí | T38 · N3 B6 · La descarga de entregas usa StoredFiles y vuelve a revisar el permiso. | `IStoredFileService.cs` | AV-03B. Con un permiso menos no baja. |  |
+| ☆ [Formularios](../../rules/integrarse-con-lo-comun.md) | Sí | T39 · N1 B7, N2 B3 y B9 · Formularios informa decisiones y esperas por puertos del núcleo. | `FormApprovalNoticeIssuer.cs` | AV-01D y AV-02B. |  |
+| ★ [Paneles de Plataforma, si hay trabajos](../../rules/trabajos-de-fondo.md) | Sí | T40 · N1 B8, N2 B2 y B10, N3 B2 · Cada trabajo y cada turno figura con su nombre. | `NotificationReadCleanupJob.cs` | El panel muestra la corrida y su falla sin avisos privados. |  |
+| ★ [Registros](../../rules/logs.md) | Sí | T41 · N1 B5, N2 B3, N3 B3 · Operación y cantidad, nunca textos, correos ni enlaces. | `NoticeHistoryService.cs` | OperationLogTests y una fuente caída que deja rastro. |  |
+| ★ [Volumen y varias copias](../../rules/rendimiento.md) | Sí | T42 · N1 B5 y B8, N2 B2, N3 B2 · Cursor, tandas y turnos por organización. | `NoticeEntryCleanupRepository.cs` | Mil vencidos de una organización no frenan a otra. |  |
+
+## 9. Código
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Capas](../../rules/capas-y-flujo.md) | Sí | T43 · N1 B5 y las equivalentes de N2 y N3 · Controlador, servicio, puerto y lector. | `NoticeHistoryService.cs` | LayerDependencyTests y ControllerServiceRepositoryTests. |  |
+| ★ [SOLID y responsabilidades](../../rules/capas-y-flujo.md) | Sí | T44 · N1 B5 · Armar la lista, escribir la novedad y marcarla son piezas distintas. | `NoticeHistoryBuilder.cs` | ServiceDependencyCountTests y MethodSizeTests. |  |
+| ★ [Patrones y piezas que ya existen](../../rules/duplicacion.md) | Sí | T45 · N1 B5, N2 B2 y N3 B3 · Reutilizar cursor, turnos por organización y política de correo. | `CursorRequestValidator.cs` | DuplicateCodeTests sin subir la línea base. |  |
+| ★ [Inyección de dependencias](../../rules/capas-y-flujo.md) | Sí | T46 · N1 B5, N2 B6 · Cada capa registra lo suyo y cada módulo el suyo. | `NotificationsRegistration.cs` | La app arranca y resuelve los servicios con y sin el módulo. |  |
+| ☆ [Librería antes que código propio](../../rules/duplicacion.md) | No | Cursor, turnos, correo y trabajos programados ya están resueltos en el proyecto con sus librerías. |  |  |  |
+
+## 10. Cierre
+
+| Pregunta | Decisión | Tarea o motivo | Ejemplo | Cómo se comprueba | Cierre |
+|---|---|---|---|---|---|
+| ★ [Pruebas que pueden fallar](../../rules/tests.md) | Sí | T47 · Todas las tareas · Cada regla con su prueba antes del código. | `NoticeHistoryWriterTests.cs` | Cada caso AV tiene una prueba que falla si se quita la regla. |  |
+| ★ [Manual y documentación](../../rules/documentacion.md) | Sí | T48 · N1 F2, N2 y N3 · Avisos, Configuración y la página nueva de Automatizaciones con su «Para probar». | `avisos.mdx` | El control de manual de GitHub en cada commit. |  |
+| ★ [Qué se le muestra a Ezequiel](../../rules/tests.md) | Sí | T49 · Cierre de cada etapa · Aprobar desde otra sesión, recordar, demorar y recibir el resumen en correo local. | `avisos.mdx` | Lista de casos paso por paso, al final y todos juntos. |  |

@@ -31,6 +31,7 @@ internal sealed class PlatformSettingsConfiguration : IEntityTypeConfiguration<P
         builder.Property(settings => settings.OutboxBroadcastsHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);
         builder.Property(settings => settings.OutboxAccountNoticesAndAlertsHours).HasDefaultValue(PlatformOutboxValidity.DefaultStandardHours);
         builder.Property(settings => settings.OutboxMandatoryLegalNoticesHours).HasDefaultValue(PlatformOutboxValidity.DefaultMandatoryLegalNoticesHours);
+        builder.Property(settings => settings.NoticeHistoryRetentionDays).HasDefaultValue(PlatformSettings.DefaultNoticeHistoryRetentionDays);
         builder.Property(settings => settings.AppName).HasMaxLength(PlatformSettingsLimits.NameMaxLength);
         builder.Property(settings => settings.SenderName).HasMaxLength(PlatformSettingsLimits.NameMaxLength);
         builder.Property(settings => settings.EmailLogoUrl).HasMaxLength(PlatformSettingsLimits.LogoUrlMaxLength);

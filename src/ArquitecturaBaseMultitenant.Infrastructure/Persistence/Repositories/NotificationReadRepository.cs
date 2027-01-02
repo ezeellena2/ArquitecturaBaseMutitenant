@@ -5,12 +5,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArquitecturaBaseMultitenant.Infrastructure.Persistence.Repositories;
 
+/// <summary>Guarda y borra qué avisos abrió cada cuenta. La aplicación no puede editar estas filas.</summary>
 internal sealed class NotificationReadRepository(ApplicationDbContext context) : INotificationReadRepository
 {
     public void Add(NotificationRead read)
     {
         context.RequireTransaction();
         context.NotificationReads.Add(read);
+    }
+
+    public async Task DeleteAsync(Guid userId, string notificationId, CancellationToken cancellationToken)
+    {
+        context.RequireTransaction();
+        await context.Database.ExecuteSqlAsync($"""
+            DELETE FROM identity."NotificationReads" WHERE "UserId" = {userId} AND "NotificationId" = {notificationId}
+            """, cancellationToken);
     }
 
     /// <summary>
