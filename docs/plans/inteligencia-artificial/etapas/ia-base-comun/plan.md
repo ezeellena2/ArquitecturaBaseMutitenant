@@ -2,7 +2,7 @@
 
 > Premisas · 🔴 0 · 🟡 0
 
-**Estado:** en curso · 30/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú y W1 integrados. Siguen H1 y la pantalla de E2 (F6).
+**Estado:** en curso · 30/12/2026 · `ia-base-comun`. E1a, E1b, selección, Resolver, Menú y W1 integrados. Siguen H1 y verificar E2, con la pantalla (F6) lista.
 
 **Responsables:** IA lleva H1 y el catálogo de acciones. Traspaso lleva W2 y la entrada de WhatsApp. [Revisión independiente](../../../../guides/condicion-de-cierre.md).
 
@@ -17,7 +17,7 @@ Siete entregas. Cada una deja algo que se puede usar y entra sola, con su PR del
 | **E1a · El contrato y el ícono** (la primera) | tocar el ícono en cualquier pantalla y preguntar sobre lo que se está viendo. Las demás áreas ya pueden declarar lo suyo | la tanda 0 |
 | **E1b · Los catálogos, la ayuda y el control** | ver todo lo que se puede pedir, que explique los pasos, conectar por MCP y que complete solo las 17 que guarda | E1a |
 | [Motor](#motor) · Respuestas y menú | Responder con datos autorizados aun sin caso y ofrecer opciones | E1b y selección integradas. Resolver y Menú integrados |
-| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877, Motor y W1 integrados. W2 a W6 listos en el servidor. Falta F6 |
+| E2 · Preguntar por WhatsApp | un empleado que lo permitió consulta desde su teléfono | KAN-876/877, Motor y W1 integrados. W2 a W6 listos en el servidor y F6 en el front. Falta verificarla |
 | E3 · Hacer con un botón | «invitá a Ana», en la app y por WhatsApp | E1a y selección integradas. F7 reutiliza la vista de acciones de [#284](https://github.com/ezeellena2/ArquitecturaBaseMutitenant/pull/284). WhatsApp espera E2 |
 | E4 · Plataforma completa | reportes del operador y cambios preparados | E1a; los cambios, H1 |
 | E5 · Operadores fuera de la web | consultas de operador y cambios por P5 | Consultas por WhatsApp tras E2 |
@@ -131,7 +131,7 @@ Probar con dobles el límite mensual (`MonthlyLimit`), la falla y el agotamiento
 | F3 · El ícono y el panel (E1a) | Hecha | [Foco y lector](spec-parte-tareas.md#front) |
 | F4 · «Qué podés pedirme» (E1b) | Hecha | [Catálogo restringido](spec-parte-tareas.md#front) |
 | F5 · «Conectar por MCP» (E1b) | Hecha | [Secreto protegido](spec-parte-tareas.md#front) |
-| F6 · Permitir WhatsApp (E2) | Pendiente | [Cortar el acceso](spec-parte-tareas.md#front) |
+| F6 · Permitir WhatsApp (E2) | Código listo, sin verificar contra un servidor real | [Cortar el acceso](spec-parte-tareas.md#front) |
 | F7 · Confirmar con la vista común (E3) | Pendiente | [Dos pestañas](spec-parte-tareas.md#front) |
 | F8 · El operador (E4) | Pendiente | [Segundo factor vencido](spec-parte-tareas.md#front) |
 | F9 · Fuera de la web (E5) | Pendiente | [Secreto único](spec-parte-tareas.md#front) |
