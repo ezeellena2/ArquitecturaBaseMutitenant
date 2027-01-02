@@ -123,6 +123,8 @@ K0 · `fc6931873` y front `09a981ea`. `PlatformFeatureWriter` llama a `OnModuleC
 
 K1 ya está integrado. El 31/12/2026 se aprobó B13 solo para corte técnico temporal o mantenimiento. Una pausa comprobada de la entrada o de su respuesta todavía vigente permite devolver a la atención humana el pedido que vence sin salir, una sola vez. El vínculo tiene que seguir vigente en esa organización y ese chat. Una toma, una respuesta o una resolución posterior lo invalidan. El rechazo del proveedor, el acuse incierto y los vencimientos sin constancia de pausa no lo habilitan. No se asigna operador ni se genera un pase u otra salida. KAN-825 conserva el tratamiento separado del apagado por organización.
 
+**Cómo quedó B13.** `WhatsAppTechnicalPauseState` guarda la constancia de la pausa en la entrada y en la respuesta. Al cerrarse una respuesta vencida sin salir, `WhatsAppPausedReplyWriter` devuelve el chat a la espera de su equipo, también si venció el plazo propio del bot con la ventana todavía abierta. Durante un corte técnico el turno del asistente no reclama ráfagas y vuelve al minuto, sin gastar intentos. Una ráfaga que llega con las 24 horas vencidas también pasa a espera humana, aunque no tenga otra constancia: el asistente ya no puede contestarla y antes quedaba sin que nadie la viera.
+
 ## Entrega 4 · Mercado Pago en Prueba
 
 **Antes hay que decidir** qué pasa con el cobro de una organización suspendida. Hoy seguiría pagando: no puede entrar a darse de baja y Plataforma solo consulta. Recomiendo que Plataforma pueda darla de baja desde la ficha de la suscripción, con motivo y segundo factor. Esa misma baja es la que corta un módulo pago: «Apagar» no alcanza mientras se siga cobrando.

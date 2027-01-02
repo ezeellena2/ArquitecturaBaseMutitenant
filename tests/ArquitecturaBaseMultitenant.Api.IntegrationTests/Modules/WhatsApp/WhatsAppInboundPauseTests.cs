@@ -41,6 +41,7 @@ public sealed class WhatsAppInboundPauseTests
     [Theory]
     [InlineData("emergency")]
     [InlineData("expired")]
+    [InlineData("assistant-expired")]
     [InlineData("maintenance")]
     [InlineData("second-cut")]
     public Task Technical_pause_preserves_order_and_checks_each_bot_dispatch(string scenario) => CheckRecoveryAsync(scenario);
@@ -81,7 +82,7 @@ public sealed class WhatsAppInboundPauseTests
         else _availability.Set(organization.Id, TenantAvailabilityState.Maintenance);
         var phone = NewPhone();
         // La única respuesta se prepara con segundos de ventana por delante, sin agotar la vigencia propia del bot.
-        var age = scenario == "expired" ? (int)(WhatsAppChatBase.Window - WaitOf(TenantAvailabilityState.Maintenance)).TotalSeconds - 30 : 10;
+        var age = scenario is "expired" or "assistant-expired" ? (int)(WhatsAppChatBase.Window - WaitOf(TenantAvailabilityState.Maintenance)).TotalSeconds - 30 : 10;
         var first = Text(phone, "Hola", age + 2);
         var last = Text(phone, "¿Abren hoy?", age);
         await ReceiveAsync(world, organization, first, last);
@@ -107,7 +108,14 @@ public sealed class WhatsAppInboundPauseTests
         var outbound = await db.Set<WhatsAppChatMessage>().AsNoTracking()
             .SingleAsync(row => row.Direction == WhatsAppMessageDirection.Outbound, Ct);
         Assert.NotNull(outbound.OutboxMessageId);
-        if (scenario == "expired")
+        if (scenario == "assistant-expired")
+            await world.SaveAsync(organization.Id, async (services, token) =>
+            {
+                var open = await services.GetRequiredService<ApplicationDbContext>().Set<WhatsAppChat>().SingleAsync(token);
+                open.ChangeAttention(WhatsAppAttentionMode.Assistant, pinned: false, changedBy: null, clock.GetUtcNow().UtcDateTime);
+                open.TrackAutomaticReply(outbound.OutboxMessageId.Value);
+            });
+        if (scenario is "expired" or "assistant-expired")
         {
             var deadline = Assert.NotNull((await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(Ct)).WindowOpenUntilUtc);
             clock.Freeze(deadline - clock.GetUtcNow().UtcDateTime);
@@ -135,10 +143,12 @@ public sealed class WhatsAppInboundPauseTests
             clock.Freeze(TimeSpan.FromMinutes(1));
             await WhatsAppFormSendTests.DrainOutboxAsync(other.Services);
         }
-        var blocked = scenario is "expired" or "reconnect" or "quota";
+        var blocked = scenario is "expired" or "assistant-expired" or "reconnect" or "quota";
         Assert.Equal(blocked ? 0 : 1, posts);
         var chat = await db.Set<WhatsAppChat>().AsNoTracking().SingleAsync(Ct);
         if (blocked) Assert.NotNull(chat.WaitsForPersonSince(assistantAttends: true));
+        Assert.Equal(scenario == "assistant-expired", chat.WaitingAfterPauseMessageId is not null);
+        Assert.Null(chat.AssigneeUserId);
     }
 
     private sealed class CountPosts(Action observed) : DelegatingHandler

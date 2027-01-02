@@ -43,10 +43,8 @@ public sealed class OutboxMessage : Entity
 
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseExpiresAtUtc { get; private set; }
-    private bool? _deferredForPause;
-    private bool? _expiredBeforeSend;
-    public bool? DeferredForPause => _deferredForPause;
-    public bool? ExpiredBeforeSend => _expiredBeforeSend;
+    public bool? DeferredForPause { get; private set; }
+    public bool? ExpiredBeforeSend { get; private set; }
     public string? ProviderMessageId { get; private set; }
     public string? LastErrorCode { get; private set; }
 
@@ -229,7 +227,7 @@ public sealed class OutboxMessage : Entity
                 if (deferDelay is { } wait && wait < TimeSpan.Zero)
                     throw new ArgumentOutOfRangeException(nameof(deferDelay));
                 if (LeaseExpiresAtUtc > nowUtc && DiscardAfterUtc > nowUtc && pausedReplyExpiresAtUtc > nowUtc)
-                    _deferredForPause = true;
+                    DeferredForPause = true;
                 LastErrorCode = safeCode;
                 Status = OutboxStatus.Pending;
                 Attempts = Math.Max(0, Attempts - 1);
@@ -238,7 +236,7 @@ public sealed class OutboxMessage : Entity
                 return true;
             default:
                 if (expiredBeforeSend && outcome == OutboxAttemptOutcome.Rejected && LeaseExpiresAtUtc > nowUtc)
-                    _expiredBeforeSend = true;
+                    ExpiredBeforeSend = true;
                 LastErrorCode = safeCode;
                 EndFailure(nowUtc, baseDelay, outcome == OutboxAttemptOutcome.Retry ? maxAttempts : Attempts);
                 ClearLease();

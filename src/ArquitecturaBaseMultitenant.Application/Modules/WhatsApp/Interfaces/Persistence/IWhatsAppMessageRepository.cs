@@ -11,6 +11,11 @@ public interface IWhatsAppMessageRepository
     Task LockStreamAsync(string phoneNumberId, string wamid, CancellationToken ct);
     Task LockEventAsync(string phoneNumberId, string wamid, string eventType, CancellationToken ct);
     Task<WhatsAppMessage?> GetEventAsync(string phoneNumberId, string wamid, string eventType, CancellationToken ct);
+    /// <summary>
+    /// Si esa respuesta venció sin llegar a Meta después de una pausa técnica, la suya o la de la entrada que contestaba. Un rechazo, un
+    /// acuse incierto o un vencimiento común no cuentan.
+    /// </summary>
+    Task<bool> ExpiredAfterPauseAsync(Guid outboxMessageId, string? inboundWamid, CancellationToken ct);
     Task<Guid?> GetOutboxUserIdAsync(Guid outboxMessageId, CancellationToken ct);
     Task<Guid?> FindServiceNoticeAsync(string phoneNumberId, string quotedWamid, CancellationToken ct);
     Task<IReadOnlyList<WhatsAppMessage>> ListDeliveryEventsAsync(string phoneNumberId, string wamid, CancellationToken ct);

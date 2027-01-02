@@ -47,8 +47,7 @@ public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
     public int Attempts { get; private set; }
     public Guid? LeaseId { get; private set; }
     public DateTime? LeaseUntilUtc { get; private set; }
-    private bool? _deferredForPause;
-    public bool? DeferredForPause => _deferredForPause;
+    public bool? DeferredForPause { get; private set; }
     public DateTime? NextAttemptAtUtc { get; private set; }
     public uint Version { get; private set; }
 
@@ -173,7 +172,7 @@ public sealed class WhatsAppMessage : Entity, IVersioned, IGrowsWithoutBound
     {
         if (nowUtc.Kind != DateTimeKind.Utc || delay <= TimeSpan.Zero) throw new ArgumentException("Invalid postponement.");
         if (LeaseId != leaseId || ProcessedAtUtc is not null) return false;
-        if (technicalPause && LeaseUntilUtc > nowUtc) _deferredForPause = true;
+        if (technicalPause && LeaseUntilUtc > nowUtc) DeferredForPause = true;
         Attempts = Math.Max(0, Attempts - 1); Status = WhatsAppMessageStatus.Pending; LeaseId = null; LeaseUntilUtc = null;
         NextAttemptAtUtc = nowUtc + delay;
         return true;

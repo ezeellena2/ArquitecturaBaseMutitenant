@@ -9,8 +9,6 @@ public sealed class WhatsAppChatAttentionTests
 
     [Theory]
     [InlineData("automatic")]
-    [InlineData("ordinary")]
-    [InlineData("pending")]
     [InlineData("taken")]
     [InlineData("released")]
     [InlineData("phone")]
@@ -37,13 +35,11 @@ public sealed class WhatsAppChatAttentionTests
         if (scenario == "reply") chat.RecordOutbound(later, "Otra respuesta");
         if (scenario == "new-input") chat.RecordInbound(later, "Otra pregunta");
         var closed = StartUtc + WhatsAppChatBase.Window;
-        Assert.False(chat.RestorePausedReply(inbound, Guid.NewGuid(), true, closed));
-        Assert.False(chat.RestorePausedReply(inbound, reply, true, closed.AddTicks(-1)));
-        var restore = chat.RestorePausedReply(inbound, reply, scenario != "ordinary",
-            scenario == "pending" ? later : closed);
+        Assert.False(chat.RestorePausedReply(inbound, Guid.NewGuid(), closed));
+        var restore = chat.RestorePausedReply(inbound, reply, closed);
         Assert.Equal(scenario == "automatic", restore);
         if (!restore) return;
-        Assert.False(chat.RestorePausedReply(inbound, reply, true, closed.AddSeconds(1)));
+        Assert.False(chat.RestorePausedReply(inbound, reply, closed.AddSeconds(1)));
         Assert.Equal(closed, chat.WaitsForPersonSince(assistantAttends: true));
         Assert.True(chat.AwaitingReply);
         Assert.Equal(WhatsAppAttentionMode.Assistant, chat.AttentionMode);
@@ -51,6 +47,21 @@ public sealed class WhatsAppChatAttentionTests
         Assert.Null(chat.AssigneeUserId);
         chat.RecordPhoneEcho(closed.AddSeconds(2), "Atendido");
         Assert.Null(chat.WaitsForPersonSince(assistantAttends: true));
+    }
+
+    [Fact]
+    public void An_entry_the_assistant_never_reached_waits_for_a_person_only_after_its_window_closes()
+    {
+        var chat = Open();
+        chat.SetInitialAttention(WhatsAppAttentionMode.Assistant);
+        var inbound = Guid.NewGuid();
+        chat.RecordInbound(StartUtc, "Consulta");
+        var closed = StartUtc + WhatsAppChatBase.Window;
+        Assert.False(chat.RestoreExpiredInbound(inbound, closed.AddTicks(-1)));
+        Assert.True(chat.RestoreExpiredInbound(inbound, closed));
+        Assert.Equal(closed, chat.WaitsForPersonSince(assistantAttends: true));
+        Assert.Equal(inbound, chat.WaitingAfterPauseMessageId);
+        Assert.False(chat.RestoreExpiredInbound(inbound, closed.AddSeconds(1)));
     }
 
     [Theory]

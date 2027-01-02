@@ -12,6 +12,12 @@ internal sealed class WhatsAppAssistantTurnPolicy(WhatsAppModulePolicy modules, 
 
     internal bool Owns(RunWhatsAppAssistantTurns turn) => turn.TenantId is not null && turn.TenantId == OrganizationInScope();
 
+    /// <summary>Cada cuánto vuelve el turno durante un corte técnico. La configuración no avisa cuando termina.</summary>
+    internal static readonly TimeSpan PauseDelay = TimeSpan.FromMinutes(1);
+
+    /// <summary>Con un corte técnico la ráfaga espera: no es un módulo apagado, que la descarta.</summary>
+    internal bool IsPaused => modules.IsTemporarilyPaused;
+
     internal async Task<bool> CanRunAsync(CancellationToken ct) =>
         await modules.IsCurrentEnabledAsync(ct) && await modules.IsAssistantCurrentEnabledAsync(ct);
 

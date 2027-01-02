@@ -173,7 +173,8 @@ internal sealed partial class WhatsAppConversationReader(ApplicationDbContext co
         var tenantId = tenant.RequiredTenantId;
         return context.Set<WhatsAppChat>().AsNoTracking()
             .Where(chat => chat.TenantId == tenantId && chat.TeamId != null && chat.AssigneeUserId == null && chat.WaitingSinceUtc != null
-                && (chat.AttentionMode == WhatsAppAttentionMode.Person || (!assistantAttends && chat.AwaitingReply)));
+                && (chat.AttentionMode == WhatsAppAttentionMode.Person || chat.WaitingAfterPauseMessageId != null
+                    || (!assistantAttends && chat.AwaitingReply)));
     }
 
     public Task<bool> ExistsPendingOutboundAsync(Guid chatId, CancellationToken ct)
