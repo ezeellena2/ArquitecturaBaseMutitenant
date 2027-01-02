@@ -145,6 +145,7 @@ internal sealed class AssistantTurnBuilder(IAssistantTurnRepository turns, IAssi
         var protectedSubjects = await privacy.CheckAsync(Owner, bound.SubjectUserIds, ct);
         if (protectedSubjects.IsFailure) return protectedSubjects.Error;
         var work = await turns.GetWorkAsync(id, false, ct);
+        if (work is not null && !await policy.IsChannelCurrentAsync(work, ct)) return AssistantErrors.TurnAccessRevoked;
         return work is not null && !work.IsTerminal && work.LeaseId == lease && !work.StopRequested && work.DeadlineAtUtc > clock.GetUtcNow().UtcDateTime;
     }
     private static AssistantTurnSnapshot Restore(string json, uint version)

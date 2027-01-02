@@ -58,6 +58,43 @@ internal sealed class WhatsAppAssistantActionRepository(ApplicationDbContext db,
         db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleOrDefaultAsync(action => action.TenantId == tenant.RequiredTenantId
             && action.ChatId == chatId && action.MessageId == messageId, ct);
 
+    public Task<WhatsAppAssistantAction?> FindLatestAsync(Guid chatId, string kind, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking()
+            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId && action.Kind == kind)
+            .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id).FirstOrDefaultAsync(ct);
+
+    public Task<WhatsAppAssistantAction?> FindPersonQuestionAsync(Guid chatId, Guid messageId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking().SingleOrDefaultAsync(action => action.TenantId == tenant.RequiredTenantId
+            && action.ChatId == chatId && action.TurnId == messageId && action.Kind == WhatsAppPersonActionKind.Question, ct);
+
+    public async Task<WhatsAppAssistantAction?> GetPersonQuestionForUpdateAsync(Guid chatId, Guid messageId, CancellationToken ct)
+    {
+        db.RequireTransaction();
+        return await db.Set<WhatsAppAssistantAction>().FromSqlInterpolated($"""
+            SELECT * FROM tenant."WhatsAppAssistantActions"
+            WHERE "TenantId" = {tenant.RequiredTenantId} AND "ChatId" = {chatId} AND "TurnId" = {messageId}
+              AND "Kind" = {WhatsAppPersonActionKind.Question} FOR UPDATE
+            """).SingleOrDefaultAsync(ct);
+    }
+
+    public Task<Guid?> FindWaitingPersonQuestionAsync(Guid chatId, DateTime sinceUtc, Guid? exceptMessageId, CancellationToken ct) =>
+        db.Set<WhatsAppAssistantAction>().AsNoTracking()
+            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId && action.DecidedAtUtc > sinceUtc
+                && action.Kind == WhatsAppPersonActionKind.Question && action.ConsolidatedAtUtc == null && action.Details != null
+                && (exceptMessageId == null || action.TurnId != exceptMessageId))
+            .OrderBy(action => action.DecidedAtUtc).ThenBy(action => action.Id).Select(action => (Guid?)action.TurnId).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<WhatsAppAssistantAction>> ListPersonRowsAsync(Guid chatId, string kind, DateTime sinceUtc, int take,
+        CancellationToken ct) =>
+        await db.Set<WhatsAppAssistantAction>().AsNoTracking()
+            .Where(action => action.TenantId == tenant.RequiredTenantId && action.ChatId == chatId && action.DecidedAtUtc >= sinceUtc
+                && action.Kind == kind)
+            .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id).Take(take).ToListAsync(ct);
+
+    public Task<bool> IsSentAsync(Guid outboxMessageId, CancellationToken ct) =>
+        db.OutboxMessages.AsNoTracking().AnyAsync(message => message.TenantId == tenant.RequiredTenantId && message.Id == outboxMessageId
+            && message.Status == OutboxStatus.Sent, ct);
+
     public Task<bool> IsTerminalFailureAsync(Guid outboxMessageId, CancellationToken ct) =>
         db.OutboxMessages.AsNoTracking().AnyAsync(message => message.TenantId == tenant.RequiredTenantId && message.Id == outboxMessageId &&
             (message.Status == OutboxStatus.Uncertain || message.Status == OutboxStatus.Cancelled ||

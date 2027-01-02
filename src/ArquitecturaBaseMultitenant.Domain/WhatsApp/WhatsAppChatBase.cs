@@ -137,6 +137,16 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         }
     }
 
+    /// <summary>
+    /// El Asistente de quien escribió contestó todo lo que el chat tenía sin contestar: deja de esperar a una persona. Quien llama comprobó
+    /// antes, con el chat bloqueado, que no quede nada más.
+    /// </summary>
+    public void CompletePrivateAnswers()
+    {
+        AwaitingReply = false;
+        StopWaiting();
+    }
+
     protected virtual bool HasLastFormMessage => false;
 
     protected virtual bool InAssistantMode => false;

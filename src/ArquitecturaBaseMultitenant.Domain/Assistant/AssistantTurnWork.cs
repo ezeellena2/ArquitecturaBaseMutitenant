@@ -35,7 +35,9 @@ public sealed class AssistantTurnWork : Entity
     /// esperan a la copia que los conoce y, si nadie los toma antes de su plazo, vencen y devuelven el cupo. La 2 es la de un
     /// turno que ofrece acciones (0068 §6): una copia anterior no sabe ofrecerlas, así que no lo toma.
     /// </summary>
-    public const int CurrentEngineVersion = CompanyChoiceEngineVersion;
+    public const int CurrentEngineVersion = PersonChannelEngineVersion;
+    // Una copia previa lo correría como una pregunta del Inicio, con lecturas excluidas de WhatsApp y sin volver a mirar el permiso del chat.
+    public const int PersonChannelEngineVersion = 8;
     // Una copia previa no sabe reconstruir la consulta elegida y podría tomar la etiqueta por texto libre.
     public const int CompanyChoiceEngineVersion = 7;
     public const int ContextEngineVersion = 6;
@@ -47,6 +49,8 @@ public sealed class AssistantTurnWork : Entity
     /// <summary>La versión de un turno sin acciones: la sigue tomando la copia anterior (0060).</summary>
     public const int WithoutActionsEngineVersion = 1;
     public int EngineVersion { get; private set; }
+    /// <summary>El canal por el que preguntó la persona dueña del turno; null en la app. Limita qué puede leer cada herramienta.</summary>
+    public AssistantTurnChannel? Channel { get; private set; }
     public AssistantHomeAuthoringKind? AuthoringHandoffKind { get; private set; }
     public Guid? AuthoringHandoffProposalId { get; private set; }
     /// <summary>0064 §11: un <c>traceparent</c> W3C, la única forma que entra.</summary>
@@ -66,7 +70,8 @@ public sealed class AssistantTurnWork : Entity
     public static AssistantTurnWork Create(Guid turnId, Guid owner, Access access, Guid? tenantId, TenantKind? kind,
         string culture, string timeZoneId, DateTime? sessionStartedAtUtc, Guid modelId, string providerModelId,
         string effort, AssistantKeyFunding funding, DateTime nowUtc, DateTime deadlineAtUtc, bool offersActions = false, bool includesAudio = false,
-        bool offersAuthoring = false, bool offersAuthoringHandoff = false, bool hasContext = false, bool hasCompanyChoice = false)
+        bool offersAuthoring = false, bool offersAuthoringHandoff = false, bool hasContext = false, bool hasCompanyChoice = false,
+        AssistantTurnChannel? channel = null)
     {
         new AssistantFinancialBinding(owner, access, tenantId).Validate();
         if (turnId == Guid.Empty || modelId == Guid.Empty || nowUtc.Kind != DateTimeKind.Utc ||
@@ -80,11 +85,8 @@ public sealed class AssistantTurnWork : Entity
         ArgumentException.ThrowIfNullOrWhiteSpace(effort);
         if (offersAuthoringHandoff && (access != Access.Business || offersAuthoring))
             throw new ArgumentException("Only an ordinary business turn can offer an authoring handoff.");
-        var engine = hasCompanyChoice ? CompanyChoiceEngineVersion
-            : hasContext ? ContextEngineVersion
-            : offersAuthoringHandoff ? HomeAuthoringHandoffEngineVersion
-            : includesAudio || offersAuthoring ? HomeMediaEngineVersion
-            : offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion;
+        if (channel is { } source && (!Enum.IsDefined(source) || access != Access.Business || offersActions || offersAuthoring || offersAuthoringHandoff))
+            throw new ArgumentException("A channel question is an ordinary business turn without actions or authoring.");
         return new(turnId)
         {
             OwnerUserId = owner,
@@ -94,15 +96,25 @@ public sealed class AssistantTurnWork : Entity
             Culture = culture,
             TimeZoneId = timeZoneId,
             SessionStartedAtUtc = sessionStartedAtUtc,
+            Channel = channel,
             ModelId = modelId,
             ProviderModelId = providerModelId,
             Effort = effort,
             Funding = funding,
-            EngineVersion = engine,
+            EngineVersion = channel is not null ? PersonChannelEngineVersion : EngineFor(offersActions, includesAudio || offersAuthoring,
+                offersAuthoringHandoff, hasContext, hasCompanyChoice),
             CreatedAtUtc = nowUtc,
             DeadlineAtUtc = deadlineAtUtc,
         };
     }
+
+    private static int EngineFor(bool offersActions, bool usesHomeMedia, bool offersAuthoringHandoff, bool hasContext, bool hasCompanyChoice) =>
+        hasCompanyChoice ? CompanyChoiceEngineVersion
+        : hasContext ? ContextEngineVersion
+        : offersAuthoringHandoff ? HomeAuthoringHandoffEngineVersion
+        : usesHomeMedia ? HomeMediaEngineVersion
+        : offersActions ? WithActionsEngineVersion : WithoutActionsEngineVersion;
+
     public static AssistantTurnWork CreateChannel(Guid turnId, AssistantFinancialBinding channel,
         string culture, string timeZoneId, Guid modelId, string providerModelId, string effort, AssistantKeyFunding funding,
         DateTime nowUtc, DateTime deadlineAtUtc, bool offersAuthoring = false)

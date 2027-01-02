@@ -42,6 +42,16 @@ icon: "settings"
   </Step>
 </Steps>
 
+## El WhatsApp de los empleados
+
+En **WhatsApp de los empleados**, prendé **Pueden consultar desde su WhatsApp** y tocá **Guardar cambios**. Viene apagado. Prenderlo no alcanza para que alguien consulte: cada persona lo [permite una vez desde su cuenta](/manual/asistente/preguntar#preguntar-por-whatsapp) y necesita el permiso **Usar el asistente**.
+
+Las respuestas salen con los permisos de quien pregunta y gastan de los mismos topes. Si lo apagás, los chats siguen como antes de prenderlo. Quien ya lo había permitido lo sigue viendo en **Mi cuenta**, solo para cortarlo. Si no lo corta y lo volvés a prender, su Asistente vuelve a contestarle. La opción aparece solo si Plataforma habilitó la función y tu organización tiene WhatsApp.
+
+<Frame caption="La organización lo prende y después lo permite cada persona.">
+  <img src="/manual/asistente/img/whatsapp-de-los-empleados.jpg" alt="Configuración del Asistente con la caja WhatsApp de los empleados prendida, arriba de la clave, el modelo y los topes." />
+</Frame>
+
 ## En Plataforma
 
 **General**, **Modelos permitidos**, **Topes** y **WhatsApp y retención** son un mismo formulario: podés pasar de una a otra sin perder lo escrito y se guardan juntas. Si algo está mal, **Guardar cambios** te lleva al campo por corregir. Si es un número, el mensaje dice de cuánto a cuánto puede ser. Para ir a **Funcionamiento** o **Catálogo** con cambios sin guardar, la pantalla pregunta antes: **Seguir editando** te deja donde estabas, con lo que escribiste, y **Salir sin guardar** lo descarta.
@@ -151,6 +161,7 @@ Usá una organización y una Plataforma de prueba. Ninguno de estos pasos necesi
 - **Motivo de transcripción.** En **Funcionamiento**, usá una clave ficticia y repetila dentro del motivo. Guardá y comprobá en el registro de seguridad que no figure la clave ni el texto enviado. Volvé a guardar con un motivo sin la clave y verificá que se conserve.
 
 - **Clave rechazada.** En una organización con la clave propia permitida, elegí **La nuestra**, tocá **Agregar**, pegá una clave inválida y guardá: el diálogo tiene que decir «Anthropic rechazó la clave.» y la configuración anterior queda como estaba.
+- **WhatsApp de los empleados.** Prendé **Pueden consultar desde su WhatsApp** y salí sin guardar: al volver sigue apagado. Prendelo y guardá: a un empleado con el permiso **Usar el asistente** le aparece **Tu Asistente por WhatsApp** en **Mi cuenta**. Permitilo con ese empleado y con otro no. Apagalo y guardá: al que lo permitió la caja le queda con **Cortar** y sin **Permitir**, y al otro le desaparece. Cortalo y volvé a entrar a **Mi cuenta**: tampoco tiene que estar.
 - **Topes compartidos.** Elegí **La de la plataforma** y guardá: los topes tienen que decir «Los topes los fija Plataforma.»
 - **Secciones.** En Plataforma, cambiá **Consultas por persona por día** en **Topes** y pasá a **WhatsApp y retención**: no tiene que preguntar nada. Borrá los días sin actividad, volvé a **Topes** y guardá: tiene que llevarte al campo vacío. Con cambios sin guardar, tocá **Catálogo**: ahí sí tiene que preguntar. Elegí **Seguir editando**: el cuadro se cierra, no vuelve y lo escrito sigue. Repetí cerrándolo con **Escape**, y también desde **Funcionamiento**. **Salir sin guardar** abre la otra sección.
 - **Máximos.** En **Topes**, poné 999999999999 en **Consultas por persona por día** y guardá: tiene que decir «Ingresá un número entero de 1 a 2.147.483.647.». Corregilo y, en **WhatsApp y retención**, poné 31 días: tiene que decir «Ingresá un número entero de 1 a 30.». Mientras haya un error no se guarda nada.

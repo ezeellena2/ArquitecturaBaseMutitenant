@@ -55,6 +55,7 @@ internal sealed partial class AssistantTurnWriter(IAssistantTurnRepository turns
         {
             var allowed = await policy.AuthorizeAsync(usesConsulted ? _consulted : [], ct);
             if (allowed.IsFailure) return allowed.Error;
+            if (!await policy.IsChannelCurrentAsync(work, ct)) return AssistantErrors.TurnAccessRevoked;
         }
         return (turn, work);
     }

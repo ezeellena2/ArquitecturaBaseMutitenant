@@ -47,6 +47,9 @@ public interface IAssistantTurnRepository
     Task<AssistantTurnTitleRow?> ReadTitleAsync(Guid owner, Access access, Guid id, CancellationToken ct);
     Task<bool> TurnExistsAsync(Guid owner, Access access, Guid id, CancellationToken ct);
     Task<IAssistantTurn?> GetAsync(Guid owner, Access access, Guid turnId, bool forUpdate, CancellationToken ct);
+    /// <summary>De qué chat vino la pregunta de un turno de la organización; null si fue de la app o si se borró la conversación.</summary>
+    Task<AssistantChannelQuestionRow?> FindChannelQuestionAsync(Guid owner, Guid turnId, CancellationToken ct) =>
+        Task.FromResult<AssistantChannelQuestionRow?>(null);
     Task<Guid?> FindActiveAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct);
     Task<IAssistantConversation?> GetConversationAsync(Guid owner, Access access, Guid id, uint? version, CancellationToken ct);
     Task<IReadOnlyList<AssistantHistoryMessageRow>> ListHistoryPrivacyAsync(Guid owner, Access access, Guid conversationId, CancellationToken ct);

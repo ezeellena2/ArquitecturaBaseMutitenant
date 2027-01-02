@@ -54,7 +54,11 @@ internal sealed class AssistantCapabilityTool(ReadCapability capability, IReadCa
             // Se conserva la empresa autorizada y, en «Para resolver», el alcance de cada fila que llegó al modelo.
             IReadOnlySet<Guid> companies = parsed.Id("companyId") is { } company
                 ? new HashSet<Guid> { company } : ReadOnlySet<Guid>.Empty;
-            return tool with { Requirement = AssistantReadRequirement.Of(capability, companies, projection) };
+            var requirement = AssistantReadRequirement.Of(capability, companies, projection);
+            return tool with
+            {
+                Requirement = requirement is null ? null : requirement with { Proof = AssistantReadProof.Of(capability, parsed.Json, projection) },
+            };
         }, cancellationToken));
 
     /// <summary>Ejecución dedicada a los accesos rápidos del Inicio (<see cref="Services.AssistantQuickService"/>).</summary>

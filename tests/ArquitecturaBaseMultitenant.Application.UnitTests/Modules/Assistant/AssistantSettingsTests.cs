@@ -372,7 +372,7 @@ public sealed partial class AssistantSettingsTests
             var limits = new ModuleLimitResolver([new AssistantModuleLimitContributor(this)]);
             var options = Options.Create(new AssistantOptions { Authoring = new AssistantAuthoringOptions { ProviderModelId = authoringModelId } });
             Policy = new(this, this, this, this, this, connection, limits, new AssistantAuthoringModelPolicy(options, useOperational ? this : null));
-            Builder = new(this, this, this, this, connection, limits);
+            Builder = new(this, this, this, this, connection, limits, TestDoubles.InterfaceStub.Of<ArquitecturaBaseMultitenant.Application.Interfaces.Services.IFeatureService>([]), options);
         }
         public Task<AssistantOperationsResponse> ReadAsync(CancellationToken ct) => Task.FromResult(Operations);
         public Task<string?> ReadSpeechKeyAsync(CancellationToken ct) => Task.FromResult<string?>(null);

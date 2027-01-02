@@ -55,11 +55,36 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
                 message.Transcript ?? message.Text!)).ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<WhatsAppInboundRow>> ListInboundAsync(Guid chatId, DateTime sinceUtc, int take, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return await db.Set<WhatsAppChatMessage>().AsNoTracking().Where(message => message.TenantId == tenantId && message.ChatId == chatId
+                && message.CreatedAtUtc >= sinceUtc && message.Direction == WhatsAppMessageDirection.Inbound)
+            .OrderBy(message => message.CreatedAtUtc).ThenBy(message => message.Id).Take(take)
+            .Select(message => new WhatsAppInboundRow(message.Id, message.CreatedAtUtc, message.Transcript != null,
+                message.Transcript ?? (message.Kind == WhatsAppChatMessageKind.Text ? message.Text : null))).ToListAsync(ct);
+    }
+
+    public Task<bool> HasPersonReplySinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<WhatsAppChatMessage>().AsNoTracking().AnyAsync(message => message.TenantId == tenantId && message.ChatId == chatId
+            && message.CreatedAtUtc >= sinceUtc && message.Direction == WhatsAppMessageDirection.Outbound
+            && message.Status != WhatsAppChatMessageStatus.Failed && (message.AuthorUserId != null || message.SentFromPhone), ct);
+    }
+
+    public Task<bool> HasHandoffSinceAsync(Guid chatId, DateTime sinceUtc, CancellationToken ct)
+    {
+        var tenantId = tenant.RequiredTenantId;
+        return db.Set<WhatsAppChatModeChange>().AsNoTracking().AnyAsync(change => change.TenantId == tenantId && change.ChatId == chatId
+            && change.ChangedAtUtc >= sinceUtc && change.Reason == WhatsAppChatModeChangeReason.Handoff, ct);
+    }
+
     public async Task<IReadOnlyList<ConversationPriorAction>> ListPriorActionsAsync(Guid chatId, CancellationToken ct)
     {
         var tenantId = tenant.RequiredTenantId;
         var rows = await db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(action => action.TenantId == tenantId && action.ChatId == chatId
-                && action.State == WhatsAppAssistantActionState.Applied)
+                && action.State == WhatsAppAssistantActionState.Applied && !WhatsAppPersonActionKind.All.Contains(action.Kind))
             .OrderByDescending(action => action.DecidedAtUtc).ThenByDescending(action => action.Id).Take(10)
             .Select(action => new { action.Kind, action.CaseId, action.DefinitionId, action.DecidedAtUtc }).ToListAsync(ct);
         var prior = new List<ConversationPriorAction>(rows.Count);
@@ -74,6 +99,8 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
     {
         var tenantId = tenant.RequiredTenantId;
         var current = db.Set<WhatsAppAssistantAction>().AsNoTracking().Where(action => action.TenantId == tenantId && action.ChatId == chatId);
+        // Lo que hizo el Asistente de la persona no es una decisión del bot sobre este chat.
+        var decisions = current.Where(action => action.State == WhatsAppAssistantActionState.Applied && !WhatsAppPersonActionKind.All.Contains(action.Kind));
         var scoped = from chat in db.Set<WhatsAppChat>().AsNoTracking()
                      where chat.TenantId == tenantId && chat.Inbox == inbox && chat.Id == chatId
                      join action in current on chat.Id equals action.ChatId
@@ -82,8 +109,7 @@ internal sealed class WhatsAppAssistantTurnReader(ApplicationDbContext db, ITena
                          && action.State == WhatsAppAssistantActionState.Suggested && action.ConsolidatedAtUtc == null
                          && action.DefinitionId != null && action.DecidedAtUtc > sinceUtc && action.Details != null
                          && (kind != WhatsAppFormSuggestionKind.Operator || chat.TakenAtUtc == null || action.DecidedAtUtc >= chat.TakenAtUtc)
-                         && (action.Kind != WhatsAppFormSuggestionKind.Assistant || !current.Any(decision =>
-                             decision.State == WhatsAppAssistantActionState.Applied && decision.DecidedAtUtc > action.DecidedAtUtc))
+                         && (action.Kind != WhatsAppFormSuggestionKind.Assistant || !decisions.Any(decision => decision.DecidedAtUtc > action.DecidedAtUtc))
                      orderby action.DecidedAtUtc descending, action.Id descending
                      select new { action.Id, action.DefinitionId, action.Details, chat.ChannelId };
         var rows = await scoped.Take(StructuredRecordSuggestionLimits.PerRecord).ToArrayAsync(ct);

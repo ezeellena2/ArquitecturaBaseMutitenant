@@ -20,7 +20,7 @@ internal sealed class WhatsAppAssistantAccessReader(ApplicationDbContext db, ITe
     {
         var organization = tenant.RequiredTenantId;
         var chat = await chats.FindAsync(chatId, ct);
-        if (chat?.MemberUserId is not { } account || chat.Attended || tenant.TenantId != organization
+        if (chat?.MemberUserId is not { } account || tenant.TenantId != organization
             || await members.FindByUserIdAsync(account, ct) is not
             { Status: MemberStatus.Active, UserStatus: UserStatus.Active, PeriodId: { } period } member
             || member.TenantId != organization || member.UserId != account

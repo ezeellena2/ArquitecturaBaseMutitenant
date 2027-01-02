@@ -182,6 +182,7 @@ public static class AssistantModule
         services.AddScoped<AssistantOperationsWriter>();
         services.AddScoped<AssistantRuntimePolicy>();
         services.AddScoped<IEmployeeAssistantAccess, EmployeeAssistantAccessPolicy>();
+        services.AddScoped<IEmployeeAssistantConsent, EmployeeAssistantConsentPolicy>();
         services.AddScoped<AssistantSettingsBuilder>();
         services.AddScoped<AssistantSettingsSelectionPolicy>();
         services.AddScoped<AssistantSettingsWriter>();
@@ -212,6 +213,13 @@ public static class AssistantModule
         services.AddScoped<AssistantTurnAdmissionGuard>();
         services.AddScoped<AssistantTurnSignalIssuer>();
         services.AddScoped<AssistantTurnQueueGuard>();
+        services.AddScoped<AssistantPersonChannelGuard>();
+        services.AddScoped<AssistantChannelReadsBuilder>();
+        services.AddScoped<AssistantPersonReplyBuilder>();
+        services.AddScoped<IAssistantPersonTurnService, AssistantPersonTurnService>();
+        services.AddScoped<Interfaces.Integrations.ILinkedPersonTurnSource, LinkedPersonTurnRequester>();
+        services.AddScoped<ILinkedPersonAssistant, LinkedPersonAssistantRequester>();
+        services.AddScoped<ILinkedPersonClassifier, AssistantPersonIntentRequester>();
     }
 
     private static void AddProposalWriters(IServiceCollection services)

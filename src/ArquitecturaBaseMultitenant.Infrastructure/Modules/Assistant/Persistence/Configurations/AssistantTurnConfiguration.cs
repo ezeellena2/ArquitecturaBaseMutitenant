@@ -22,6 +22,8 @@ internal sealed class AssistantTurnConfiguration : IEntityTypeConfiguration<Assi
         builder.Property(value => value.EventsJson).HasColumnType("jsonb");
         // 0068 §6: la lista sellada de acciones del turno; nula en los turnos sin acciones y en los de antes.
         builder.Property(value => value.OfferedActions).HasColumnType("jsonb");
+        // Claves, permisos, empresas y huellas de lo que consultó una respuesta de un canal. Texto: el tope lo pone la entidad.
+        builder.Property(value => value.ChannelReads).HasColumnType("text");
         builder.Property(value => value.ContextMessageIds).HasColumnType("uuid[]");
         builder.Property(value => value.AdmissionVersion).HasConversion<long?>().HasColumnType("bigint");
     }

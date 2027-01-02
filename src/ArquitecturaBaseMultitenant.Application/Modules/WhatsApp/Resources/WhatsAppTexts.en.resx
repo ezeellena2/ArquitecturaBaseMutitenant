@@ -1134,6 +1134,65 @@
   <data name="Template.HelpdeskUpdate.Body" xml:space="preserve"><value>There is an update on a support request from {{1}} in ArquitecturaBase. You can view it using the button.</value></data>
   <data name="ServiceNotice.Body" xml:space="preserve"><value>There is an update on a support request.</value></data>
   <data name="ServiceNotice.Link" xml:space="preserve"><value>View request</value></data>
+  <data name="Person.PrivateReply" xml:space="preserve">
+    <value>The Assistant replied privately</value>
+  </data>
+  <data name="Person.Consent" xml:space="preserve">
+    <value>To answer with data from {0}, allow it once from your account.</value>
+  </data>
+  <data name="Person.ConsentPhone" xml:space="preserve">
+    <value>To answer with data from {0}, allow it once from your account:
+{1}
+
+Your question will wait for an hour.</value>
+  </data>
+  <data name="Person.Attended" xml:space="preserve">
+    <value>A person is taking care of this chat. To ask your Assistant, open the app.</value>
+  </data>
+  <data name="Person.AttendedPhone" xml:space="preserve">
+    <value>A person is taking care of this chat. To ask your Assistant, open the app:
+{0}</value>
+  </data>
+  <data name="Person.InApp" xml:space="preserve">
+    <value>I answered you in the app:
+{0}</value>
+  </data>
+  <data name="Person.AnswerLink" xml:space="preserve">
+    <value>{0}
+
+See it in the app: {1}</value>
+  </data>
+  <data name="Person.Revoked" xml:space="preserve">
+    <value>I can no longer show you that.</value>
+  </data>
+  <data name="Person.Failed" xml:space="preserve">
+    <value>I could not read it right now. Try again in a while.</value>
+  </data>
+  <data name="Person.DailyLimit" xml:space="preserve">
+    <value>You used your {0} queries for today in {1}. They come back on {2} at {3}.</value>
+  </data>
+  <data name="Person.MonthlyLimit" xml:space="preserve">
+    <value>{0} reached its limit of queries for this month. Ask whoever manages the Assistant to review it.</value>
+  </data>
+  <data name="Person.ListButton" xml:space="preserve">
+    <value>Choose</value>
+  </data>
+  <data name="Person.Terms" xml:space="preserve">
+    <value>You need to accept the new terms first.</value>
+  </data>
+  <data name="Person.TermsPhone" xml:space="preserve">
+    <value>You need to accept the new terms first:
+{0}</value>
+  </data>
+  <data name="Person.Changed" xml:space="preserve">
+    <value>That changed since I looked it up. Ask me again and I'll tell you how it is now.</value>
+  </data>
+  <data name="Person.ConsentPhoneAnswered" xml:space="preserve">
+    <value>To answer with data from {0}, allow it once from your account:
+{1}
+
+Then ask me again.</value>
+  </data>
   <data name="Channel.WhatsApp" xml:space="preserve"><value>via WhatsApp</value></data>
   <data name="Action.assistants.remove@1.Confirm" xml:space="preserve"><value>Deactivate</value></data>
   <data name="Action.unansweredtopics.dismiss@1.Confirm" xml:space="preserve"><value>Dismiss</value></data>

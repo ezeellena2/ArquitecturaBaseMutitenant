@@ -1,3 +1,4 @@
+using ArquitecturaBaseMultitenant.Application.Models.Conversations;
 using ArquitecturaBaseMultitenant.Application.Interfaces.Integrations.StructuredData;
 using ArquitecturaBaseMultitenant.Application.Common.Pagination;
 using System.Globalization;
@@ -24,6 +25,35 @@ internal sealed class AssistantConversationReader(ApplicationDbContext context, 
     // mensajes, su GET y su exportación son 409, no recibe un turno y se puede borrar.
     private static readonly string[] KnownRoles = AssistantKnownMessages.Roles;
     private static readonly AssistantPersistedMessageStatus[] KnownStatuses = AssistantKnownMessages.Statuses;
+
+    // Una conversación del canal es de un día. Los dos días cubren el mensaje que la cola repite pasada la medianoche.
+    private static readonly TimeSpan ChannelReplayWindow = TimeSpan.FromDays(2);
+    private const int MaxChannelMessages = 40;
+
+    public async Task<AssistantChannelConversationRow> FindChannelConversationAsync(Guid ownerUserId, LinkedPersonOrigin origin,
+        DateTime sinceUtc, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(origin);
+        var organization = tenant.RequiredTenantId;
+        var oldest = sinceUtc - ChannelReplayWindow;
+        var role = nameof(AssistantMessageRole.User);
+        var rows = await (from message in context.Set<AssistantMessage>().AsNoTracking()
+                          join parent in context.Set<AssistantConversation>().AsNoTracking()
+                              on new { message.TenantId, Id = message.ConversationId } equals new { parent.TenantId, parent.Id }
+                          where parent.TenantId == organization && parent.OwnerUserId == ownerUserId && parent.Access == Access.Business
+                              && parent.CreatedAtUtc >= oldest && message.Role == role
+                          orderby message.CreatedAtUtc descending, message.Id descending
+                          select new { message.Id, message.ConversationId, message.ContextJson, parent.CreatedAtUtc, parent.Version }).ToArrayAsync(ct);
+        var questions = rows.Select(row => new { Row = row, Origin = AssistantMessageContextStorage.TryReadChannel(row.ContextJson) }).ToArray();
+        var admitted = questions.FirstOrDefault(row => row.Origin?.MessageId == origin.MessageId && row.Origin.ChatId == origin.ChatId)?.Row;
+        var turn = admitted is null ? null : await context.Set<AssistantTurn>().AsNoTracking()
+            .Where(row => row.TenantId == organization && row.UserMessageId == admitted.Id).Select(row => (Guid?)row.Id).SingleOrDefaultAsync(ct);
+        var latest = questions.FirstOrDefault(row => row.Origin?.ChatId == origin.ChatId && row.Row.CreatedAtUtc >= sinceUtc)?.Row;
+        var open = latest is not null && questions.First(row => row.Row.ConversationId == latest.ConversationId).Row.Id == latest.Id
+            && await context.Set<AssistantMessage>().CountAsync(row => row.TenantId == organization
+                && row.ConversationId == latest.ConversationId, ct) < MaxChannelMessages;
+        return new(open ? latest!.ConversationId : null, open ? latest!.Version : 0, turn, admitted?.ConversationId);
+    }
 
     public async Task<AssistantConversationSummaryResponse?> FindByIdAsync(Guid ownerUserId, Access access, Guid conversationId, CancellationToken ct)
     {

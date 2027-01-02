@@ -15,7 +15,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Forms/Persistence/Reposit
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Helpdesk/Persistence/Repositories/HelpdeskSyncRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/Integrations/Persistence/Repositories/IntegrationFeedbackRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/PlatformWhatsAppChatRepository.cs | 1
-src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppAssistantActionRepository.cs | 2
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppAssistantActionRepository.cs | 3
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppBroadcastRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatFileRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppChatRepository.cs | 4
@@ -36,6 +36,7 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/2026122621
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261229123402_HelpdeskRequests.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/PersonalDataExports.Routes.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20261216012125_DispatchTurnReservations.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Migrations/20270102060202_WhatsAppPersonQuestionRoutes.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountDeletionRepository.cs | 2
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/AccountRecoveryRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ConsumerDataRetentionRepository.cs | 1
@@ -43,3 +44,4 @@ src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/Platform
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/RoleRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/Repositories/ScheduledJobRunRepository.cs | 1
 src/ArquitecturaBaseMultitenant.Infrastructure/Persistence/UnitOfWork.cs | 1
+src/ArquitecturaBaseMultitenant.Infrastructure/Modules/WhatsApp/Persistence/WhatsAppAssistantConsentRepository.cs | 1

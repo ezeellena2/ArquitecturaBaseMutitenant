@@ -22,6 +22,7 @@ internal sealed class AssistantTurnWorkConfiguration : IEntityTypeConfiguration<
         builder.Property(row => row.ProviderModelId).HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.Culture).HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.TimeZoneId).HasMaxLength(TextLimits.ShortName);
+        builder.Property(row => row.Channel).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.EngineVersion).HasDefaultValue(1);
         builder.Property(row => row.AuthoringHandoffKind).HasConversion<string>().HasMaxLength(TextLimits.ShortName);
         builder.Property(row => row.TraceParent).HasMaxLength(AssistantTurnWork.TraceParentLength);

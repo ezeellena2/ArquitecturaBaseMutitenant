@@ -26,7 +26,7 @@ internal static class AssistantToolSelectionPolicy
     {
         var tokens = IdentifierNormalizer.ToAsciiIdentifier(question.Text, ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var words = Stems(tokens);
-        var asksForReport = words.Overlaps(Reports);
+        var asksForReport = words.Overlaps(Reports) || GroupsByPeriod(tokens);
         var screen = question.Context?.Screen;
         var keys = offered.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
         var reads = catalog.All.Where(tool => keys.Contains(tool.Key)
@@ -102,6 +102,11 @@ internal static class AssistantToolSelectionPolicy
     private static readonly HashSet<string> Help = new(
         "ayuda guia como pasos explicar usar significa decir pasa corre ejecutar programar help guide how why steps explain meaning mean use instructions move run schedule".Split(' '),
         StringComparer.Ordinal);
+    // «Altas por mes»: una cuenta por período la arma un reporte, no una lista.
+    private static bool GroupsByPeriod(string[] tokens) => tokens.Zip(tokens.Skip(1)).Any(pair =>
+        pair.First is "por" or "cada" or "per" or "by" or "each" && Periods.Contains(pair.Second));
+
+    private static readonly HashSet<string> Periods = new("dia semana mes trimestre ano day week month quarter year".Split(' '), StringComparer.Ordinal);
     private static readonly HashSet<string> Reports = Words("reporte informe grafico tabla agrupa agrupar agrupado tendencia comparar exportar desglose report chart table group breakdown trends compare export");
     /// <summary>
     /// Si pide un cambio, por cómo usa el verbo y no por la palabra suelta. Un verbo con pronombre («sacale») o en infinitivo cuenta
