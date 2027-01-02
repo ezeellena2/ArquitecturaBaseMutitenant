@@ -8,7 +8,7 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <summary>Consolida el intento fallido y devuelve el cupo cuando no llegó a salir. Con el envío terminado, sigue lo que lo esperaba.</summary>
 internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, IWhatsAppAssistantActionRepository actions,
     IWhatsAppChatRepository chats, WhatsAppAssistantCounterGuard counter, WhatsAppAssistantTurnIssuer turns,
-    WhatsAppPersonHandoffWriter people, TimeProvider clock)
+    WhatsAppPersonHandoffWriter people, WhatsAppPausedReplyWriter paused, TimeProvider clock)
 {
     internal async Task RecordAsync(Guid outboxMessageId, bool expired, CancellationToken ct)
     {
@@ -23,6 +23,9 @@ internal sealed class WhatsAppAssistantSettlementWriter(ITenantContext tenant, I
         if (action.TryReleaseQuota(nowUtc))
             await counter.ReleaseAsync(new(new((WindowQuotaPurpose)action.QuotaPurpose!.Value, action.QuotaWindowKey!, action.QuotaSubjectHash!), 1), ct);
     }
+
+    internal Task RestorePausedAsync(WhatsAppChatMessage outbound, Guid outboxMessageId, CancellationToken ct) =>
+        paused.RestoreAsync(outbound, outboxMessageId, ct);
 
     /// <summary>
     /// El menú de equipos que el chat espera no salió (falló o se descartó en la cola, E24): deja de esperar y el último

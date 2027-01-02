@@ -15,8 +15,10 @@ namespace ArquitecturaBaseMultitenant.Application.Modules.WhatsApp.Services;
 /// <see cref="TenantFeatureRow.IsModuleEnabled"/> con el valor de entrada del catálogo.
 /// </summary>
 internal sealed class WhatsAppModulePolicy(ITenantFeatureCache features, ITenantFeatureReader stored, IFeatureCatalog catalog, ITenantContext tenant,
-    TimeProvider clock) : IWhatsAppModuleState
+    TimeProvider clock, IFeatureEmergencySwitch emergency) : IWhatsAppModuleState
 {
+    public bool IsTemporarilyPaused => emergency.IsDisabled(WhatsAppFeature.Key);
+
     internal Task<bool> IsCurrentEnabledAsync(CancellationToken ct) => IsEnabledAsync(tenant.RequiredTenantId, ct);
 
     /// <summary>
@@ -27,7 +29,7 @@ internal sealed class WhatsAppModulePolicy(ITenantFeatureCache features, ITenant
 
     /// <summary>Lo que dice la base, sin pasar por la caché.</summary>
     internal async Task<bool> IsStoredEnabledAsync(Guid organizationId, CancellationToken ct) =>
-        IsOn(WhatsAppFeature.Key, await stored.ListAsync(organizationId, ct));
+        !IsTemporarilyPaused && IsOn(WhatsAppFeature.Key, await stored.ListAsync(organizationId, ct));
 
     internal Task<bool> IsAssistantCurrentEnabledAsync(CancellationToken ct) =>
         IsFeatureEnabledAsync(tenant.RequiredTenantId, "assistant", ct);
@@ -35,7 +37,11 @@ internal sealed class WhatsAppModulePolicy(ITenantFeatureCache features, ITenant
     public Task<bool> IsDocumentReviewEnabledAsync(Guid organizationId, CancellationToken ct) =>
         IsFeatureEnabledAsync(organizationId, "forms", ct);
 
-    public Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct) =>
+    public async Task<bool> IsEnabledAsync(Guid organizationId, CancellationToken ct) =>
+        !IsTemporarilyPaused && await HasGrantAsync(organizationId, ct);
+
+    /// <summary>La pausa técnica no quita el derecho a recibir. Solo la admisión y el aplazamiento de entrada lo distinguen.</summary>
+    internal Task<bool> HasGrantAsync(Guid organizationId, CancellationToken ct) =>
         IsFeatureEnabledAsync(organizationId, WhatsAppFeature.Key, ct);
 
     private async Task<bool> IsFeatureEnabledAsync(Guid organizationId, string key, CancellationToken ct) =>

@@ -13,7 +13,7 @@ Son dos situaciones distintas:
 | Lo que llega mientras dura | Se guarda y espera | Se acusa y se descarta, como hoy (KAN-57) |
 | Al volver | Sigue solo | Una persona revisa lo que había quedado de antes |
 
-**Por confirmar.** Qué hace el bot con lo que llegó durante un corte es la misma pregunta que la del mantenimiento, la [decisión 2 del inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto). Está escrito con la recomendada: contesta en orden, si sigue abierta la ventana de 24 horas.
+**Aprobado el 31/12/2026 · B13.** Durante el corte técnico o mantenimiento conservar la entrada del número habilitado sin gastar intentos. Al volver, procesar por orden de conversación y revalidar las reglas del canal y las 24 horas al despachar. Una respuesta como máximo aunque el webhook o la señal se repitan y compitan dos copias. Si ya no corresponde responder automáticamente, queda para atención humana. [Decisión 2 del inventario](../almacenamiento/10-almacenamiento-hibrido/inventario.md#decisiones-de-producto). No cambia el derecho al módulo ni se abre E10-H.
 
 ### KAN-825 · Reactivación de WhatsApp
 

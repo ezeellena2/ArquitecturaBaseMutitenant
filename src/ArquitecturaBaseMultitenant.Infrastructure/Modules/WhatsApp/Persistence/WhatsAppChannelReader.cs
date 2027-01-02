@@ -146,13 +146,25 @@ internal sealed class WhatsAppChannelReader(ApplicationDbContext context, ITenan
             value.ConsultationsEnabled, value.UsageTimeZoneId, value.CompanyId))
         .SingleOrDefaultAsync(ct);
 
-    public Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct) =>
-        (channelId is { } id
+    public async Task<WhatsAppSendingChannelRow?> FindSendingAsync(Guid? channelId, string phoneNumberId, CancellationToken ct)
+    {
+        var current = await (channelId is { } id
             ? context.Set<WhatsAppChannel>().AsNoTracking().Where(value => value.Id == id)
             : Active().Where(value => value.PhoneNumberId == phoneNumberId))
-        .Select(value => new WhatsAppSendingChannelRow(value.Id, value.PhoneNumberId, value.WabaId, value.OrganizationId, value.Status,
-            value.EncryptedToken, value.RestrictedUntilUtc, value.IsPermanentlyRestricted))
-        .SingleOrDefaultAsync(ct);
+            .Select(value => new
+            {
+                Number = new WhatsAppSendingChannelRow(value.Id, value.PhoneNumberId, value.WabaId, value.OrganizationId, value.Status,
+                    value.EncryptedToken, value.RestrictedUntilUtc, value.IsPermanentlyRestricted),
+                value.UsageTimeZoneId,
+            }).SingleOrDefaultAsync(ct);
+        if (current?.Number.Status != WhatsAppNumberStatus.PaymentMissing) return current?.Number;
+
+        // El número puede haber perdido el medio de pago o agotado el cupo mientras esperaba en la cola.
+        var month = WhatsAppChannel.UsageMonth(zones.ConvertToLocal(clock.GetUtcNow().UtcDateTime, current.UsageTimeZoneId));
+        var exhausted = await context.Set<WhatsAppChannelUsage>().AsNoTracking().AnyAsync(usage =>
+            usage.ChannelId == current.Number.Id && usage.Month == month && usage.ServiceDelivered >= WhatsAppFeature.FreeServiceMessagesPerMonth, ct);
+        return current.Number with { ServiceQuotaExhausted = exhausted };
+    }
 
     public async Task<IReadOnlyList<WhatsAppTemplateAccountRow>> ListTemplateAccountsAsync(bool platform, CancellationToken ct) =>
         Accounts(await UsableFirst(platform ? Active().Where(value => value.OrganizationId == null) : Organization())

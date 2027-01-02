@@ -37,7 +37,8 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
     public Task<bool> HasPostponedInboundAsync(DateTime nowUtc, CancellationToken ct) =>
         PendingInbound(context.Set<WhatsAppMessage>().AsNoTracking()).AnyAsync(message => message.NextAttemptAtUtc > nowUtc, ct);
 
-    public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit, CancellationToken ct)
+    public Task PostponeReadyAsync(Guid organizationId, Guid claimedId, DateTime nowUtc, DateTime resumeAtUtc, int limit,
+        bool technicalPause, CancellationToken ct)
     {
         context.RequireTransaction();
         return context.Database.ExecuteSqlAsync($"""
@@ -48,7 +49,8 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
                   AND m."NextAttemptAtUtc" <= {nowUtc} AND (m."LeaseUntilUtc" IS NULL OR m."LeaseUntilUtc" <= {nowUtc})
                 ORDER BY m."Id" LIMIT {limit} FOR UPDATE OF m SKIP LOCKED
             )
-            UPDATE identity."WhatsAppMessages" SET "NextAttemptAtUtc" = {resumeAtUtc}
+            UPDATE identity."WhatsAppMessages" SET "NextAttemptAtUtc" = {resumeAtUtc},
+                "DeferredForPause" = CASE WHEN {technicalPause} THEN TRUE ELSE "DeferredForPause" END
             WHERE "Id" IN (SELECT "Id" FROM ready)
             """, ct);
     }
@@ -284,6 +286,13 @@ internal sealed class WhatsAppMessageRepository(ApplicationDbContext context) : 
          where message.PhoneNumberId == phoneNumberId && message.Wamid == quotedWamid && message.EventType == "accepted"
              && sent.Channel == WhatsAppServiceNoticeReply.Channel && sent.Status == Domain.Messaging.OutboxStatus.Sent
          select message.OutboxMessageId).SingleOrDefaultAsync(ct);
+
+    public Task<bool> ExpiredAfterPauseAsync(Guid outboxMessageId, string? inboundWamid, CancellationToken ct) =>
+        context.OutboxMessages.AsNoTracking().AnyAsync(value => value.Id == outboxMessageId
+            && value.Status == Domain.Messaging.OutboxStatus.Failed
+            && (value.ExpiredBeforeSend == true || value.LastErrorCode == Domain.Messaging.OutboxMessage.ExpiredCode)
+            && (value.DeferredForPause == true || context.Set<WhatsAppMessage>().Any(inbound => inbound.Wamid == inboundWamid
+                && inbound.EventType == WhatsAppMessage.InboundEventType && inbound.DeferredForPause == true)), ct);
 
     public Task<Guid?> GetOutboxUserIdAsync(Guid outboxMessageId, CancellationToken ct)
     {

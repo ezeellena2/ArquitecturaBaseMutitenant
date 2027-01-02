@@ -39,6 +39,7 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
             await formNotices.ObserveOutboxAsync(outbound, ct);
             await liveNotices.OrganizationAsync([outbound.ChatId], ct);
             await assistant.RecordMenuAsync(outbound, ct);
+            await assistant.RestorePausedAsync(outbound, outboxMessageId, ct);
         }
         await assistant.RecordAsync(outboxMessageId, expired: false, ct);
     }
@@ -46,7 +47,10 @@ internal sealed class WhatsAppDeliveryStatusWriter(IWhatsAppMessageRepository me
     internal async Task RecordAssistantExpiryAsync(Guid outboxMessageId, CancellationToken ct)
     {
         if (tenant.TenantId is not null && await chats.GetOutboundAsync(outboxMessageId, ct) is { } outbound)
+        {
             await assistant.RecordMenuAsync(outbound, ct);
+            await assistant.RestorePausedAsync(outbound, outboxMessageId, ct);
+        }
         await assistant.RecordAsync(outboxMessageId, expired: true, ct);
     }
 

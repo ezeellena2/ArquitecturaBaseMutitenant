@@ -39,7 +39,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     /// modo: esperan a una persona los que tienen algo sin responder. El mismo criterio está en SQL en el lector de conversaciones.
     /// </summary>
     public DateTime? WaitsForPersonSince(bool assistantAttends) =>
-        IsTaken || InAssistantMode && (assistantAttends || !AwaitingReply) ? null : WaitingSinceUtc;
+        IsTaken || InAssistantMode && !AwaitingAfterPause && (assistantAttends || !AwaitingReply) ? null : WaitingSinceUtc;
 
     /// <summary>
     /// Alguien la sigue: la tomó una persona o la espera un equipo. El bot no se mete, y la respuesta a la plantilla de un
@@ -62,7 +62,11 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     public void RecordInbound(DateTime occurredAtUtc, string? preview, bool answeredFromPhone = false)
     {
         RequireUtc(occurredAtUtc);
-        if (LastInboundAtUtc is null || occurredAtUtc > LastInboundAtUtc) LastInboundAtUtc = occurredAtUtc;
+        if (LastInboundAtUtc is null || occurredAtUtc >= LastInboundAtUtc)
+        {
+            LastInboundAtUtc = occurredAtUtc;
+            ClearPausedReply();
+        }
         if (occurredAtUtc >= LastMessageAtUtc)
         {
             LastMessageAtUtc = occurredAtUtc;
@@ -81,6 +85,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         LastMessageAtUtc = nowUtc;
         LastMessagePreview = Preview(preview);
         AwaitingReply = false;
+        ClearPausedReply();
         // Contestó el asistente: lo próximo que escriba la otra parte empieza a esperar de nuevo.
         if (InAssistantMode) WaitingSinceUtc = null;
         OnNonFormMessageRecorded();
@@ -151,6 +156,16 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
 
     protected virtual bool InAssistantMode => false;
 
+    protected virtual bool AwaitingAfterPause => false;
+
+    protected virtual void ClearPausedReply() { }
+
+    protected void ResumeWaiting(DateTime nowUtc)
+    {
+        WaitForPerson(nowUtc);
+        AwaitingReply = true;
+    }
+
     /// <summary>
     /// Una persona lo dio por resuelto y la otra parte no volvió a escribir: no espera a nadie, aunque su último mensaje siga sin
     /// respuesta.
@@ -165,7 +180,11 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     protected virtual void OnAnsweredFromPhone() { }
 
     /// <summary>Deja de esperar a una persona sin que nadie lo tome.</summary>
-    protected void StopWaiting() => WaitingSinceUtc = null;
+    protected void StopWaiting()
+    {
+        WaitingSinceUtc = null;
+        ClearPausedReply();
+    }
 
     /// <summary>La retención de los chats (272): la vista previa del último mensaje vencido se borra con él.</summary>
     public void ClearPreview() => LastMessagePreview = null;
@@ -184,6 +203,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     /// </summary>
     public void ReleaseToAssistant()
     {
+        ClearPausedReply();
         AssigneeUserId = null; TakenAtUtc = null; WaitingSinceUtc = null;
     }
 
@@ -201,6 +221,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
         RequireUtc(nowUtc);
         if (AssigneeUserId is { } current && current != userId) return Result.Failure(Error.Conflict(WhatsAppErrors.ConversationTakenByOtherCode, "Taken by other."));
         if (AssigneeUserId == userId) return Result.Success();
+        ClearPausedReply();
         AssigneeUserId = userId; TakenAtUtc = nowUtc; WaitingSinceUtc = null;
         return Result.Success();
     }
@@ -213,6 +234,7 @@ public abstract class WhatsAppChatBase : Entity, IVersioned
     {
         if (teamId == Guid.Empty || userId == Guid.Empty) throw new ArgumentException("Empty identifiers are invalid.");
         RequireUtc(nowUtc);
+        ClearPausedReply();
         var previousWaitingSinceUtc = IsTaken ? null : WaitingSinceUtc;
         if (teamId is not null) TeamId = teamId;
         AssigneeUserId = userId;

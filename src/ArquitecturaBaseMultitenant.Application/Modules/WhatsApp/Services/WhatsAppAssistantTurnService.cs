@@ -34,7 +34,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
     public Task<OrganizationTurnItem?> ClaimNextDueAsync(DateTime nowUtc, DateTime claimedUntilUtc, CancellationToken ct) =>
         OperationLog.RunQuietValueAsync(logger, clock, "ClaimWhatsAppAssistantBurst", async () =>
         {
-            if (policy.OrganizationInScope() is null) return null;
+            if (policy.OrganizationInScope() is null || policy.IsPaused) return null;
             var claimed = await unitOfWork.ExecuteInTransactionAsync(async c => Result.Success(
                 await chats.ClaimNextDueAsync(WhatsAppTurnItemKind.AssistantBurst, nowUtc, claimedUntilUtc, c)), CommitPolicy.OnSuccess, ct);
             return claimed.Value;
@@ -78,11 +78,18 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         {
             await using var send = issuer.Begin<RunWhatsAppAssistantTurns>();
             send.Settle(await unitOfWork.ExecuteInTransactionAsync(c => send.RequeueAsync(turn, turnId, delayUntil,
-                async t => policy.Owns(turn) ? await chats.FindNextDueAtUtcAsync(WhatsAppTurnItemKind.AssistantBurst, t) : null,
+                async t => policy.Owns(turn) ? NextPass(await chats.FindNextDueAtUtcAsync(WhatsAppTurnItemKind.AssistantBurst, t)) : null,
                 (id, lane) => turn with { TurnId = id, Lane = lane }, c),
                 CommitPolicy.OnSuccess, ct));
             return send.Delay;
         });
+
+    private DateTime? NextPass(DateTime? dueAtUtc)
+    {
+        if (dueAtUtc is not { } due || !policy.IsPaused) return dueAtUtc;
+        var resumeAtUtc = clock.GetUtcNow().UtcDateTime + WhatsAppAssistantTurnPolicy.PauseDelay;
+        return due > resumeAtUtc ? due : resumeAtUtc;
+    }
 
     public Task<Result> ResumeTurnAsync(CancellationToken ct) =>
         OperationLog.RunAsync(logger, clock, "ResumeWhatsAppAssistantTurns", async () =>
@@ -118,6 +125,7 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
     /// </summary>
     private async Task<Result?> RunBurstAsync(RunWhatsAppAssistantTurn message, bool park, CancellationToken ct)
     {
+        if (policy.IsPaused) return null;
         if (await CurrentChatAsync(message, ct) is not { } chat) return await ParkAsync(message, park, ct);
         if (await employees.TryAskAsync(chat, message, ct)) return await ParkAsync(message, park, ct);
         if (await PrepareAsync(chat, message, ct) is not { } turn)
@@ -262,7 +270,11 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
     private Task<Result> StoreAsync(RunWhatsAppAssistantTurn message, WhatsAppPreparedConversationTurn? prepared,
         ConversationProposal? proposal, WhatsAppNeedsPersonReason? reason, bool park, CancellationToken ct) =>
         unitOfWork.ExecuteInTransactionAsync(async token =>
-            ParkUnanswered(message, park, await StoreInTransactionAsync(message, prepared, proposal, reason, token)),
+        {
+            // El corte empezó mientras el asistente pensaba: la ráfaga se reintenta al volver.
+            if (policy.IsPaused) return Result.Failure(WhatsAppErrors.ConversationReadOnly);
+            return ParkUnanswered(message, park, await StoreInTransactionAsync(message, prepared, proposal, reason, token));
+        },
             CommitPolicy.OnSuccess, ct);
 
     private async Task<(Result Result, WhatsAppChat? Chat)> StoreInTransactionAsync(RunWhatsAppAssistantTurn message,
@@ -272,6 +284,9 @@ internal sealed class WhatsAppAssistantTurnService(IWhatsAppChatRepository chats
         var chat = await chats.GetByIdForUpdateAsync(message.ChatId, token);
         if (chat is null || !WhatsAppAssistantTurnPolicy.IsCurrent(chat, message))
             return (Result.Success(), chat);
+
+        // Tras un corte puede llegar con las 24 horas vencidas. Sin esto el chat quedaría sin contestar y sin que nadie lo vea.
+        if (!chat.IsWindowOpen(clock.GetUtcNow().UtcDateTime)) await writer.RestoreExpiredAsync(chat, message.MessageId, token);
 
         // Sin turno ni motivo de fallo no hay nada que emitir (incluido un descarte de oferta mixta).
         if ((prepared is null && reason is null) || !await policy.CanRunAsync(token))

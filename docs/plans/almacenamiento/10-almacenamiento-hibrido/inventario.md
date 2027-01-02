@@ -365,8 +365,7 @@ Cada una hace falta antes de la tarea que la usa. K1 no decidió ninguna.
    - **Recomendada:** sigue viendo todo lo anterior y lo nuevo aparece unos segundos después de dicho. Su copia queda en la base central, también la de una empresa con base propia.
    - Otra: cada mensaje aparece en el momento, pero las conversaciones con esa empresa desaparecen durante el mantenimiento. Darse de baja o quitar el teléfono pasa a depender de que cada base responda.
 2. **Al terminar el mantenimiento, ¿el bot contesta lo que los clientes escribieron mientras tanto?** (H07)
-   - **Recomendada:** sí, en orden y si sigue abierta la ventana de 24 horas. Ejemplo: escriben 10:05, el mantenimiento termina 11:00 y el bot contesta 11:01. Con K1 pasa esto mientras no se elija la otra: lo que esperó sigue por el camino de siempre.
-   - Otra: los mensajes entran al chat sin respuesta y esperan a una persona.
+   - **Aprobada el 31/12/2026.** Tras mantenimiento o corte técnico se retoma en orden por conversación, sin duplicar respuestas. Al despachar deben seguir vigentes las 24 horas y el permiso del canal. En caso contrario queda para atención humana. Se aplica en [Módulos, B13](../../modulos-y-suscripciones/spec-parte-pasos-y-verificar.md#entrega-3--whatsapp-apagado-y-de-vuelta), sin iniciar H07 ni cambiar el apagado por organización.
 3. **¿Se pueden borrar los catálogos que una organización ya tenía cuando se muda?** (H08)
    - **Recomendada:** no. Se dan de baja, como hoy en producción, y se explica que el historial quedó incompleto. Los que cree después se van a poder borrar cuando se habilite.
    - Otra: un operador los vuelve a acreditar durante el traslado.

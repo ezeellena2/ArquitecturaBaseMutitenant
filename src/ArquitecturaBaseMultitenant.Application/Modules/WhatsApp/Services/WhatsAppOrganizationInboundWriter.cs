@@ -106,6 +106,8 @@ internal sealed class WhatsAppOrganizationInboundWriter(IWhatsAppChatRepository 
         if (current)
             chat.InvalidateAssistantDraft(cancelPending: received.Kind != WhatsAppChatMessageKind.Text);
         chats.Add(received);
+        // La pausa técnica consumió las 24 horas: ya no puede contestar el asistente y el chat tiene que verlo una persona.
+        if (current && message.DeferredForPause == true) chat.RestoreExpiredInbound(received.Id, nowUtc);
         await content.RecordAttachmentAsync(message, received, channel.OrganizationId, ct);
         if (location is not null || contact) return true;
         entry.Received = received;

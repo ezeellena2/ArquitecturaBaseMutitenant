@@ -29,7 +29,7 @@ internal sealed class WhatsAppInboundService(IWhatsAppMessageRepository messages
         {
             if (!consumers.Any()) return Result.Success();
             var postpone = claim.OrganizationId is { } organizationId
-                ? !await module.IsEnabledAsync(organizationId, ct)
+                ? !await module.HasGrantAsync(organizationId, ct)
                 : !await settings.IsEnabledAsync(ct);
             var pause = await retries.FindPauseAsync(claim, ct);
             return await unitOfWork.ExecuteInTransactionAsync(async c =>
